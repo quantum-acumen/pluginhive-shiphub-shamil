@@ -46,9 +46,19 @@ const validateMongoDBUri = (value) => {
   }
 };
 
+export function validatePgDBUri(uri) {
+    const pattern = /^postgres(?:ql)?:\/\/[^:]+:[^@]+@[^:/]+:\d+\/.+$/;
+
+    if (!pattern.test(uri)) {
+        throw new Error('Invalid POSTGRES_URI');
+    }
+    return uri.trim()
+}
+
 export const config = {
   port: validatePort(process.env.PORT || '3000'),
   logLevel: validateLogLevel(process.env.LOG_LEVEL || 'info'),
   apiUrl: process.env.API_URL || 'http://localhost:3000',
-  mongodbUri: validateMongoDBUri(process.env.MONGODB_URI)
+  mongodbUri: validateMongoDBUri(process.env.MONGODB_URI),
+  postgresUri: validatePgDBUri(process.env.POSTGRES_URI)
 };
