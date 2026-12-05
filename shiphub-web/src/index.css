@@ -1,12 +1,27 @@
 .container {
   max-width: 800px;
+  min-height: 97vh;
+
+  display: flex;
+  flex-direction: column;
   margin: 0 auto;
-  padding: 24px;
+  padding: 24px 24px 0 24px;
 }
 
 .container .header {
   text-align: center;
   margin-bottom: 20px;
+}
+
+.content { 
+  padding: 0 8px;
+  border: 2px solid rgb(57, 152, 216);
+}
+
+.content, .order-details, .table-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .modal-overlay {
@@ -19,6 +34,10 @@
 }
 
 .modal-overlay .modal {
+  width: 350px;
+  background-color: #ccd9dc;
+  border-radius: 4px;
+  border: 2px solid rgb(65, 100, 106);
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -34,12 +53,20 @@
 }
 
 .modal-overlay .modal-actions {
+  width: 100%;
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
 }
 
-.container .modal-overlay input {
+.modal-overlay .modal-actions .btn-primary {
+  width: 100%;
+  min-height: 36px;
+}
+
+.container .modal-overlay input, select {
+  width: 100%;
   font-size: 13px;
   padding: 8px;
   border-radius: 4px;
@@ -58,7 +85,7 @@
 .container .btn-primary {
   display: flex;
   color: #fff;
-  background-color: #129ab8;
+  background-color: #1085a0;
   align-items: center;
 }
 
@@ -99,8 +126,16 @@
   border-color: #888; 
 }
 
+.container .order-summary-bar .order-toolbar .search-input {
+  max-width: 140px;
+}
+
+.container .order-summary-bar .order-toolbar .filter-slct {
+  max-width: 100px;
+}
+
 .container .order-summary-bar .counts-container {
-  width: 50%;
+  width: 42%;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -117,9 +152,12 @@
 }
 
 .container .order-details {
-  border: 1px solid #ccc;
   padding: 8px;
-  margin-bottom: 20px;
+  margin-bottom: 4px;
+}
+
+.container .table-content {
+  justify-content: space-between;
 }
 
 .container .status-badge {
@@ -145,118 +183,51 @@
   text-align: left;
 }
 
-.container .detail-modal {
+.container .pagination {
   width: 100%;
-  max-width: 420px;
-  padding: 20px;
-  background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px #0004;
-}
-
-.container .detail-modal-header {
   display: flex;
+  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
+  gap: 4px;
 }
 
-.container .detail-modal-title {
+.container .pagination p {
   margin: 0;
-  font-size: 20px;
-  font-weight: bold;
-}
-
-.container .detail-modal-close {
-  background: none;
-  border: none;
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.container .order-detail-list {
-  margin: 0 0 16px;
-}
-
-.container .order-detail-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid #eee;
-}
-
-.container .order-detail-row:last-child {
-  border-bottom: none;
-}
-
-.container .order-detail-row dt {
-  font-weight: bold;
-}
-
-.container .order-detail-row dd {
-  margin: 0;
-}
-
-.container .status-badge {
-  padding: 2px 8px;
-}
-
-.container .detail-modal .modal-actions {
-
-  display: flex;
-  justify-content: flex-end;
-}
-
-.td-action {
-    text-align: center;
-}
-
-.actions {
-  width: fit-content;
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-  margin-left: 4rem;
+  width: max-content;
   white-space: nowrap;
 }
-
-.shp-btn {
-  padding: 0.375rem 0.75rem;
-  border: 1px solid #3888b7;
-  border-radius: 0.375rem;
-  background-color: #4fa3b8;
-  color: #ffffff;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.25;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+.container .pagination .page {
+  display: flex;
+  gap: 8px;
+  text-wrap: nowrap;
 }
 
-.shp-btn:hover {
-  background-color: #6a8181;
-  border-color: #1d4ed8;
+.container .pagination .item-counts {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 36px;
 }
 
-.shp-btn:focus-visible {
-  outline: 2px solid #93c5fd;
-  outline-offset: 2px;
+.container .pagination .limit {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 4px;
 }
 
-.shp-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.container .pagination .limit input {
+  max-width: 42px;
 }
 
-/* Optional secondary style for "View Order" so primary action stands out */
-.shp-btn--secondary {
-  background-color: #ffffff;
-  color: #374151;
-  border-color: #d1d5db;
+.container .pagination .page .page-action-icon {
+  font-weight: 700;
+  background-color: #129ab8;
+  color: rgb(233, 247, 255);
 }
 
-.shp-btn--secondary:hover {
-  background-color: #f3f4f6;
-  border-color: #9ca3af;
+.container .pagination .page .page-action-icon:disabled {
+  background-color: #d0d0d0;
 }

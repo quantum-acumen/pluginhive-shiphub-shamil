@@ -1,14 +1,20 @@
+import { useNavigate } from 'react-router-dom';
 import { UNCHANGEBLE_STATUSES, type Order } from '../types.ts';
 import StatusBadge from './StatusBadge.tsx';
 
 
 type OrderListProps = Readonly<{
     Orders: Order[];
-    handleMarkAsShipped: (orderId: string) => void; 
-    handleViewOrder: (orderId: string) => void; 
+    handleMarkAsShipped: (orderId: string) => void;
 }>
 
-export default function OrderList({Orders, handleMarkAsShipped, handleViewOrder}:OrderListProps){
+export default function OrderList({Orders, handleMarkAsShipped}:OrderListProps){
+
+     const navigate = useNavigate();
+
+    const handleViewOrder = async (orderId: string)=> {
+       await navigate(`orders/${orderId}`)
+    }
 
     if(Orders.length === 0) { return  <p> No Orders found</p> }
 
@@ -19,7 +25,8 @@ export default function OrderList({Orders, handleMarkAsShipped, handleViewOrder}
                     <th>Order ID</th>
                     <th>Customer</th>
                     <th>Status</th>
-                    <th className='td-action'>Actions</th>
+                    <th>Mark as shipped</th>
+                    <th>Shipments</th>
                 </tr>
             </thead>    
             <tbody>
@@ -32,26 +39,12 @@ export default function OrderList({Orders, handleMarkAsShipped, handleViewOrder}
                                 <span className="status-text"><StatusBadge status={order.status} /></span>
                                 
                             </td>
-                            <td className='td-action-items'>
-                                <div className='actions'>
-                                    <button
-                                    type="button"
-                                    className="shp-btn"
-                                    onClick={() => handleViewOrder(order.id)}
-                                    >
-                                    View Order
-                                    </button>
-
-                                    {!UNCHANGEBLE_STATUSES.includes(order.status) && (
-                                    <button
-                                        type="button"
-                                        className="shp-btn"
-                                        onClick={() => handleMarkAsShipped(order.id)}
-                                    >
-                                        Mark as Shipped
-                                    </button>
-                                    )}
-                                </div>
+                            <td>
+                            {UNCHANGEBLE_STATUSES.includes(order.status) ? null 
+                            : <button className='ship-btn' onClick={() => handleMarkAsShipped(order.id)}>Mark as Shipped</button>}
+                            </td>
+                            <td>
+                                <button className='ship-btn' onClick={() => handleViewOrder(order.id)}> view</button>
                             </td>
                         </tr>
                     )
