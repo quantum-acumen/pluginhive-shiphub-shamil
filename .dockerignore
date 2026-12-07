@@ -1,0 +1,11 @@
+node modules/
+.env/
+
+.git
+.gitignore
+
+Dockerfile/
+docker-compose.yml/
+.dockerignore/
+
+secrets
