@@ -1,0 +1,25 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.button:focus-visible { outline: 2px solid #1085a0; outline-offset: 2px; }
+.button:disabled { opacity: 0.6; cursor: not-allowed; }
+.button[aria-busy='true'] { cursor: progress; }
+
+.md { padding: 8px 14px; font-size: 14px; }
+.sm { padding: 5px 10px; font-size: 13px; font-weight: 500; }
+
+.primary { background: #1085a0; color: #fff; }
+.primary:hover:not(:disabled) { background: #0d6f86; }
+
+.outline { background: transparent; color: #0b5373; border-color: #1085a0; }
+.outline:hover:not(:disabled) { background: #1085a0; color: #fff; }
+
+.link { background: none; color: #0b5373; padding-left: 0; padding-right: 0; font-weight: 500; }
+.link:hover:not(:disabled) { text-decoration: underline; }

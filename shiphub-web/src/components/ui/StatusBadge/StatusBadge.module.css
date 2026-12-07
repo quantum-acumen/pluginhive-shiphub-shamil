@@ -1,0 +1,15 @@
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Each status pairs a tinted background with a dark text colour of the same hue */
+.pending    { background: #fdf0d0; color: #7a5200; }
+.processing { background: #d6ebf5; color: #0b5373; }
+.shipped    { background: #d8f0dd; color: #1d6b32; }
+.delivered  { background: #c4e8cf; color: #14532a; }
+.cancelled  { background: #eee;    color: #555; text-decoration: line-through; }

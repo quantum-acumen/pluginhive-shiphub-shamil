@@ -1,0 +1,29 @@
+.page { display: flex; flex-direction: column; gap: 16px; }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title { margin: 0; font-size: 22px; color: #17313a; }
+
+.filter { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #41646a; }
+.filter select {
+  padding: 7px 10px;
+  border: 1px solid #cfe3e6;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+}
+
+.error {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid #d64545;
+  background: #fef5f5;
+  color: #8f2a2a;
+  font-size: 13px;
+}
