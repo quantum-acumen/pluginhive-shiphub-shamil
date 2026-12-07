@@ -1,0 +1,52 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #41646a; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 4px;
+  background: #d6ebf5;
+  color: #0b5373;
+  font-size: 12px;
+}
+.chipRemove {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.chipRemove:focus-visible { outline: 2px solid #1085a0; border-radius: 2px; }
+
+.box { border: 1px solid #cfe3e6; border-radius: 4px; max-height: 200px; overflow-y: auto; }
+.invalid { border-color: #c25757; }
+
+.list { margin: 0; padding: 0; list-style: none; }
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e6f0f2;
+  font-size: 13px;
+  cursor: pointer;
+}
+.option:hover { background: #f7fbfb; }
+.type { margin-left: auto; font-size: 12px; color: #41646a; }
+
+.empty { margin: 0; padding: 16px; text-align: center; font-size: 13px; color: #41646a; }
+.error { margin: 0; font-size: 12px; color: #c0392b; }
