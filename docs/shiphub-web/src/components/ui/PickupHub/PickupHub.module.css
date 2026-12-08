@@ -1,0 +1,11 @@
+.hub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-style: normal;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.city { font-weight: 600; }
+.label { font-weight: 400; color: #41646a; }
+.line { color: #333; }
