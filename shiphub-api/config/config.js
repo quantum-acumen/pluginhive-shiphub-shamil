@@ -1,64 +1,197 @@
 import dotenv from 'dotenv';
-import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Resolve project root 
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const envPath = path.resolve(__dirname, '../.env');
+const __dirname = dirname(__filename);
+const envPath = resolve(__dirname, '../../.env');
 
-dotenv.config({ path: envPath });
+// Load .env if present (in Docker, compose injects env vars & /run/secrets/* directly)
+if (existsSync(envPath)) {
+  dotenv.config({ path: envPath });
+}
 
-const validatePort = (value) => {
-  const port = Number.parseInt(value, 10);
-  if (Number.isNaN(port) || port <= 0 || port > 65535) {
-    throw new Error(`Invalid PORT configuration: "${value}". Must be a valid integer between 1 and 65535.`);
+export class ConfigValidationError extends Error {
+  constructor(errors) {
+    super(`Invalid configuration:\n${errors.map((item) => `- ${item}`).join('\n')}`);
+    this.name = 'ConfigValidationError';
+    this.errors = errors;
   }
-  return port;
-};
+}
 
-const validateLogLevel = (value) => {
-    const validLogLevels = ['debug', 'info', 'warn', 'error'];
-    if (!validLogLevels.includes(value)) {
-        throw new Error(`Invalid LOG_LEVEL configuration: "${value}". Must be one of ${validLogLevels.join(', ')}.`);
+function readSecretFile(name, filePath, errors) {
+  try {
+    const value = readFileSync(resolve(filePath), 'utf8').trim();
+    if (!value) errors.push(`${name}: secret file is empty`);
+    return value;
+  } catch {
+    errors.push(`${name}: configured secret file could not be read`);
+    return '';
+  }
+}
+
+export function loadConfig({ source = process.env } = {}) {
+  const errors = [];
+  const sources = {};
+
+  function secret(name, minLength = 1, { required = true } = {}) {
+    const fileVariable = `${name}_FILE`;
+    let value = '';
+
+    if (source[fileVariable]) {
+      sources[name] = 'secret file';
+      value = readSecretFile(name, source[fileVariable], errors);
+    } else if (source[name] !== undefined && String(source[name]).trim()) {
+      sources[name] = 'env';
+      value = String(source[name]).trim();
+    } else {
+      sources[name] = 'missing';
+    }
+
+    if (required && !value) {
+      errors.push(`${name}: required; provide ${name} or ${fileVariable}`);
+    } else if (value && value.length < minLength) {
+      errors.push(`${name}: must contain at least ${minLength} characters`);
+    }
+
+    return value;
+  }
+
+  function integer(name, fallback, { min = 1, max = 65535 } = {}) {
+    const raw = source[name];
+    if (raw === undefined || String(raw).trim() === '') {
+      sources[name] = 'default';
+      return fallback;
+    }
+
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < min || value > max) {
+      errors.push(`${name}: must be a whole number from ${min} to ${max}`);
+      return fallback;
+    }
+
+    sources[name] = 'env';
+    return value;
+  }
+
+  function string(name, fallback) {
+    const raw = source[name];
+    if (raw === undefined) {
+      sources[name] = 'default';
+      return fallback;
+    }
+    if (typeof raw !== 'string' || !raw.trim()) {
+      errors.push(`${name}: must be a non-empty string`);
+      return fallback;
+    }
+
+    sources[name] = 'env';
+    return raw.trim();
+  }
+
+  function enumValue(name, fallback, allowed) {
+    const value = string(name, fallback).toLowerCase();
+    if (!allowed.includes(value)) {
+      errors.push(`${name}: must be one of ${allowed.join(', ')}`);
+      return fallback;
     }
     return value;
-}
-
-const validateMongoDBUri = (value) => {
-
-     if (typeof value !== 'string' || !value.trim()) {
-
-      	throw new Error('Invalid MongoDB URI: URI must be a non-empty string');
-    }
-
-     try {
-    const parsed = new URL(value.trim());
-    const validProtocols = ['mongodb:', 'mongodb+srv:'];
-
-    if (!validProtocols.includes(parsed.protocol) || !parsed.hostname) {
-      throw new Error(`Invalid MongoDB URI: ${value}`);
-    }
-
-    return value.trim();
-  } catch {
-    throw new Error(`Invalid MongoDB URI: ${value}`);
   }
-};
 
-export function validatePgDBUri(uri) {
-    const pattern = /^postgres(?:ql)?:\/\/[^:]+:[^@]+@[^:/]+:\d+\/.+$/;
+  const host = string('HOST', '0.0.0.0');
+  const port = integer('PORT', 3000);
+  const logLevel = enumValue('LOG_LEVEL', 'info', ['debug', 'info', 'warn', 'error']);
+  const apiUrl = string('API_URL', `http://localhost:${port}`).replace(/\/$/, '');
+  const shutdownGraceMs = integer('SHUTDOWN_GRACE_MS', 8000, { min: 1000, max: 30000 });
 
-    if (!pattern.test(uri)) {
-        throw new Error('Invalid POSTGRES_URI');
+  // PostgreSQL: supports either explicit POSTGRES_URI or separate PG* + PG_ROOT_PASS_FILE
+  let pgHost = '';
+  let pgPort = 5432;
+  let pgDb = '';
+  let pgUser = '';
+  let pgPass = '';
+  let postgresUri = source.POSTGRES_URI?.trim() || '';
+
+  if (!postgresUri) {
+    pgHost = string('PGHOST', 'postgres');
+    pgPort = integer('PGPORT', 5432);
+    pgDb = string('PGDATABASE', 'shiphub');
+    pgUser = string('PG_ROOT_USER', 'shiphub');
+    pgPass = secret('PG_ROOT_PASS', 8);
+
+    if (pgPass) {
+      postgresUri = `postgresql://${encodeURIComponent(pgUser)}:${encodeURIComponent(pgPass)}@${pgHost}:${pgPort}/${pgDb}`;
+      sources.POSTGRES_URI = 'composed';
     }
-    return uri.trim()
+  } else {
+    sources.POSTGRES_URI = 'env';
+    try {
+      const parsed = new URL(postgresUri);
+      pgHost = parsed.hostname;
+      pgPort = Number(parsed.port) || 5432;
+      pgDb = parsed.pathname.replace(/^\//, '');
+      pgUser = decodeURIComponent(parsed.username);
+      pgPass = decodeURIComponent(parsed.password);
+    } catch {
+      errors.push('POSTGRES_URI: invalid PostgreSQL connection URI');
+    }
+  }
+
+  if (postgresUri && !/^postgres(?:ql)?:\/\/[^:]+:[^@]+@[^:/]+:\d+\/.+$/.test(postgresUri)) {
+    errors.push('POSTGRES_URI: invalid PostgreSQL connection URI');
+  }
+
+  // MongoDB: supports either explicit MONGODB_URI or separate MONGO* + MONGO_ROOT_PASS_FILE
+  let mongodbUri = source.MONGODB_URI?.trim() || '';
+  if (!mongodbUri) {
+    const mongoHost = string('MONGO_HOST', 'mongo');
+    const mongoPort = integer('MONGO_PORT', 27017);
+    const mongoDb = string('MONGO_DB', 'shiphub');
+    const mongoUser = string('MONGO_ROOT_USER', 'admin');
+    const mongoPass = secret('MONGO_ROOT_PASS', 8);
+
+    if (mongoPass) {
+      mongodbUri = `mongodb://${encodeURIComponent(mongoUser)}:${encodeURIComponent(mongoPass)}@${mongoHost}:${mongoPort}/${mongoDb}?authSource=admin`;
+      sources.MONGODB_URI = 'composed';
+    }
+  } else {
+    sources.MONGODB_URI = 'env';
+  }
+
+  if (mongodbUri) {
+    try {
+      const parsed = new URL(mongodbUri);
+      if (!['mongodb:', 'mongodb+srv:'].includes(parsed.protocol) || !parsed.hostname) {
+        errors.push('MONGODB_URI: invalid MongoDB connection URI');
+      }
+    } catch {
+      errors.push('MONGODB_URI: invalid MongoDB connection URI');
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new ConfigValidationError(errors);
+  }
+
+  return {
+    host,
+    port,
+    logLevel,
+    apiUrl,
+    graphqlUrl: `${apiUrl}/graphql`,
+    mongodbUri,
+    postgresUri,
+    postgres: {
+      host: pgHost,
+      port: pgPort,
+      database: pgDb,
+      user: pgUser,
+      password: pgPass,
+    },
+    shutdownGraceMs,
+    sources,
+  };
 }
 
-export const config = {
-  port: validatePort(process.env.PORT || '3000'),
-  logLevel: validateLogLevel(process.env.LOG_LEVEL || 'info'),
-  apiUrl: process.env.API_URL || 'http://localhost:3000',
-  mongodbUri: validateMongoDBUri(process.env.MONGODB_URI),
-  postgresUri: validatePgDBUri(process.env.POSTGRES_URI)
-};
+export const config = loadConfig();

@@ -1,4 +1,5 @@
 import { postgresPool as pool} from "../config/postgres.js";
+import { logger } from "../libs/logger.js";
 
 const sellers = [
     {name: 'Aron Jleventus', email: 'aronle@email.com'},
@@ -8,7 +9,7 @@ const sellers = [
     {name: 'Ishaak Ibra', email: 'ibnibra@email.com'},
 
 ]
-async function sellersSeeder() {
+export async function seedSellers() {
 
     const query = `INSERT INTO sellers (name, email)
     SELECT * FROM UNNEST($1::text[], $2::text[])
@@ -17,9 +18,6 @@ async function sellersSeeder() {
 
     await pool.query(query, [sellers.map((s)=> s.name), sellers.map((s)=>s.email)])
     
-    console.log('Sellers seeded');
+    logger.info('Sellers seeded');
 
-    await pool.end()
 } 
-
-await sellersSeeder();

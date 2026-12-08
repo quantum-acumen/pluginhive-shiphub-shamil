@@ -2,8 +2,6 @@ import { Router } from 'express';
 import { logger } from '../libs/logger.js';
 import { HttpError } from '../libs/http-error.js';
 
-import { getOrderById } from '../stores/order-store.js';
-
 import {
   createShipment,
   getShipmentsByOrderId,
@@ -11,8 +9,9 @@ import {
   storeIdempotencyRecord
 } from '../stores/shipment-store.js';
 
-import {  validateNewShipment } from '../libs/validation.js';
+import {  validateNewShipment } from '../validators/shipment.validator.js'
 import { paginateArrayItems as paginate} from '../libs/pagination.js';
+import { findOrderById } from '../services/order.service.js';
 
 const shipmentRoutes = Router();
 
@@ -22,7 +21,7 @@ shipmentRoutes.post('/:id/shipments', (req, res, next) => {
     const orderId = req.params.id;
 
     // Check whether the order exists
-    const order = getOrderById(orderId);
+    const order =  findOrderById(orderId);
 
     if (!order) {
       return next(new HttpError(404, 'Order not found'));

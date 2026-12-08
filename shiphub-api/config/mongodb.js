@@ -1,14 +1,32 @@
-import mongoose from "mongoose";
-import { config } from "./config.js";
-import { logger } from "../libs/logger.js";
+import mongoose from 'mongoose';
+import { logger } from '../libs/logger.js';
+import { config } from './config.js';
 
-export async function connectDatabase() {
-    
-    const uri = config.mongodbUri;
+export async function connectToMongoDb({ uri = config.mongodbUri, dbName } = {}) {
+    if (!uri || !/^mongodb(\+srv)?:\/\//.test(uri)) {
+        throw new Error('MONGODB_URI must be set and start with mongodb:// or mongodb+srv://');
+    }
 
-    await mongoose.connect(uri)
+    const connectUri = dbName
+        ? uri.replace(/\/([^/?]*)(\?|$)/, `/${dbName}$2`)
+        : uri;
 
-    logger.info('mongoDB connected')
+    await mongoose.connect(connectUri, {
+        serverSelectionTimeoutMS: 5000,
+    });
 
-    
+    const connection = mongoose.connection;
+    logger.info(`Connected to MongoDB at ${connection.host}:${connection.port}, database "${connection.name}"`);
+}
+
+export async function disconnectFromMongodb() {
+    await mongoose.disconnect();
+}
+
+export function isMongoDbConnected() {
+    return mongoose.connection.readyState === 1;
+}
+
+export function getMongoDbConnection() {
+    return mongoose.connection;
 }

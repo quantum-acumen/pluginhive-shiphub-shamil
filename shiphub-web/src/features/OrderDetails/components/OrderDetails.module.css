@@ -1,0 +1,43 @@
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  margin-bottom: 4px;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: #b3dce1;
+  border-radius: 4px;
+}
+
+.title { margin: 0; font-size: 22px; }
+.meta { margin: 4px 0 0; font-size: 13px; color: #2d4a4f; }
+
+.actions { display: flex; align-items: center; }
+
+.primary {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 4px;
+  background: #1085a0;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary:hover { background: #0d6f86; }
+.primary:focus-visible { outline: 2px solid #0b5373; outline-offset: 2px; }
+
+.allShipped { margin: 0; font-size: 13px; font-weight: 600; color: #1d6b32; }
+.notFound { padding: 24px 0; color: #41646a; }
+
+@media (max-width: 600px) {
+  .summary { flex-direction: column; align-items: flex-start; }
+}

@@ -1,0 +1,5 @@
+[10:20:01] KEY: Tab -> FOCUS: button#add-new-order -> SR: "Add New Order, button"
+[10:20:04] KEY: Enter -> ACTION: Opened "New Order" modal/form -> SR: "Create New Order, dialog"
+[10:20:08] KEY: Tab -> FOCUS: input#customer-name -> SR: "Customer name, edit text, required"
+[10:20:13] KEY: Tab -> FOCUS: select#product-item -> SR: "Select product, combo box, collapsed"
+[10:20:18] KEY: Enter -> ACTION: Submitted order form -> SR: "Alert: New order created successfully"

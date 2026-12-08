@@ -1,0 +1,4 @@
+.section { display: flex; flex-direction: column; flex: 1; }
+.heading { margin: 0 0 8px; font-size: 18px; }
+.empty { color: #41646a; padding: 16px 0; }
+.refreshing { opacity: 0.55; pointer-events: none; transition: opacity 0.15s ease; }

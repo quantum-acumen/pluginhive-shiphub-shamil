@@ -1,0 +1,154 @@
+/* Header */
+.navbarHeader {
+  position: sticky;
+  top: 0;
+  z-index: 999;
+  width: 100%;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+/* Top bar */
+.navbar {
+  max-width: 1200px;
+  margin: 0;
+  padding: 0 1rem;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-size: 1.5rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: #1085a0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Manage button */
+.manageBtn {
+  margin-bottom: 0.35rem;
+  padding: 0.25rem;
+  background: transparent;
+  border: none;
+  border-radius: 0.375rem;
+  font-family: inherit;
+  font-size: 1.75rem;
+  font-weight: 500;
+  color: #084857;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.manageBtn:hover,
+.manageBtn.open {
+  color: #1085a0;
+  background-color: #f0f9ff;
+}
+
+/* Drawer (slides down over the page) */
+.extension {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-rows: 0fr;
+  background-color: #f8fafc;
+  box-shadow: 0 12px 24px -4px rgba(8, 72, 87, 0.12);
+  transition: grid-template-rows 0.3s ease-in-out;
+}
+
+.extension.open {
+  grid-template-rows: 1fr;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.extensionInner {
+  overflow: hidden;
+}
+
+.extensionContent {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, calc(50% - 0.5rem)));
+    gap: 1rem;
+}
+
+/* Cards */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.card {
+  display: block;
+  padding: 1rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  text-decoration: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  border-color: #1085a0;
+  box-shadow: 0 4px 12px rgba(8, 72, 87, 0.08);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1rem;
+  color: #084857;
+}
+
+.card:hover .cardTitle {
+  color: #1085a0;
+}
+
+.active .cardTitle {
+  color: #1085a0;
+}
+
+.cardText {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.loginBtn {
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: #087f91;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.loginBtn:hover {
+  background: #066b7b;
+}
