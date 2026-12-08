@@ -1,0 +1,52 @@
+.scroll {
+  overflow-x: auto;
+  border: 1px solid #cfe3e6;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #41646a;
+  background: #f3f8f9;
+  border-bottom: 1px solid #cfe3e6;
+}
+
+.table td {
+  padding: 12px 14px;
+  font-size: 14px;
+  border-bottom: 1px solid #e6f0f2;
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr:hover { background: #f7fbfb; }
+
+/* the alignment classes come after th/td so they win without !important */
+.table .alignLeft   { text-align: left; }
+.table .alignCenter { text-align: center; }
+.table .alignRight  { text-align: right; }
+
+.empty {
+  padding: 32px 0;
+  text-align: center;
+  color: #41646a;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

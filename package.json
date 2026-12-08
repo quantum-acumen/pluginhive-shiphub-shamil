@@ -7,8 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "init-env": "node scripts/init-env.mjs",
-    "dev": "npm run init-env &&concurrently -n api,web -c blue,green \"npm run dev --prefix shiphub-api\" \"npm run dev --prefix shiphub-web\"",
+    "setup": "node scripts/init-env.mjs && npm run install:all",
+    "dev": "docker compose up -d --build",
+    "down": "docker compose down",
     "build": "npm run build --prefix shiphub-web",
     "start:api": "npm run dev --prefix shiphub-api",
     "start:web": "npm run dev --prefix shiphub-web",

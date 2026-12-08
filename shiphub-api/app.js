@@ -1,29 +1,57 @@
-
 import express from 'express';
 import cors from 'cors';
 import { requestLogger } from './middleware/request-logging.js';
-import { errorHandler, notFound } from './middleware/error-handler.js';
+import { createErrorHandler } from './middleware/error-handler.js';
 import routes from './routes/index.js';
+import { createHandler } from 'graphql-http/lib/use/express';;
+import depthLimit from 'graphql-depth-limit';
+import { createContext } from './graphql/context.js';
+import { buildedSchema } from './graphql/index.js';
+import { securityHeaders } from './security/web-security.js';
+import { notFoundHandler } from './middleware/notFound.js';
 
-const app = express();
+export function createApp() {
+    const app = express();
 
-app.use(requestLogger);
-app.use(cors());
-app.use(express.json());
+    app.disable('x-powered-by');
+    app.use(securityHeaders);
+    app.use(requestLogger);
 
-app.get('/health', (req, res) => {
-    res.json({ success: true, message: 'ShipHub API is Healthy' });
-});
+    app.use(cors());
 
-app.get('/', (req, res) => {
-    res.json({ success: true, message: 'ShipHub API is running' });
-});
+    app.use(express.json({
+        limit: '100kb',
+        verify(req, _res, buffer) { req.rawBody = Buffer.from(buffer); },
+    }));
 
-// API routes
-app.use('/', routes);
+    app.get('/health', (req, res) => {
+        res.json({ success: true, message: 'ShipHub API is Healthy' });
+    });
 
-// Error handling
-app.use(notFound);
-app.use(errorHandler);
+    app.get('/', (req, res) => {
+        res.json({ success: true, message: 'ShipHub API is running' });
+    });
 
-export default app;
+    app.use((req, res, next)=> {
+    next();
+    })
+
+    app.all('/graphql', createHandler({
+        schema: buildedSchema,
+        context: createContext,
+        validationRules: [depthLimit(5)]
+    }));
+
+    // API routes
+    app.use('/', routes);
+
+    // Error handling
+    app.use(notFoundHandler);
+    app.use(createErrorHandler({
+        isProduction: process.env.NODE_ENV === 'production',
+    }));
+
+    return app;
+}
+
+export const app = createApp()

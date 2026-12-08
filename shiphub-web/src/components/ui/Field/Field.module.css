@@ -1,0 +1,99 @@
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #41646a;
+}
+
+/* visually hidden, still read by screen readers */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.control {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #8fbcc3;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f3a3f;
+  font-size: 13px;
+  transition: border-color 0.15s ease;
+}
+.control:focus-visible {
+  outline: 2px solid #1085a0;
+  outline-offset: 1px;
+  border-color: #1085a0;
+}
+.control:disabled {
+  background: #f1f5f6;
+  cursor: not-allowed;
+}
+
+.invalid {
+  border-color: #c0392b;
+}
+.invalid:focus-visible {
+  outline-color: #c0392b;
+  border-color: #c0392b;
+}
+
+.err {
+  margin: 0;
+  font-size: 12px;
+  color: #c0392b;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: #5f7f85;
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 90px;
+  line-height: 1.5;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.counter {
+  margin-left: auto;          /* stays right even with no hint or error */
+  font-size: 12px;
+  color: #5f6f76;
+  font-variant-numeric: tabular-nums;
+}
+
+.counterWarn { color: #92400e; }
+.counterMax  { color: #b91c1c; font-weight: 600; }
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

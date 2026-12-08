@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS pickup_addresses (
 
     CONSTRAINT fk_pickup_seller
         FOREIGN KEY (seller_id)
-        REFERENCES sellers(seller_id),
+        REFERENCES sellers(seller_id)
+        ON DELETE CASCADE,
 
     CONSTRAINT chk_pincode
         CHECK (pincode ~ '^[0-9]{6}$'),

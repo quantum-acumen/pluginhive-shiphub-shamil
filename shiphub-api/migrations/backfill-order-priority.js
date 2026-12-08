@@ -1,11 +1,11 @@
 
 import mongoose from 'mongoose';
-import { connectDatabase } from '../config/db.js';
+import { connectToMongoDb } from '../config/db.js';
 import { Order } from '../models/order-model.js';
 
 async function migrate() {
   try {
-    await connectDatabase();
+    await connectToMongoDb();
 
     // Raw MongoDB collection operation: bypasses Mongoose defaults.
     const result = await Order.collection.updateMany(
