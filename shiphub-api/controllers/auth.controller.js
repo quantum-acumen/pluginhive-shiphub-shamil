@@ -1,0 +1,114 @@
+
+import {
+    login,
+    refreshAccessToken,
+    logout,
+} from '../services/auth.service.js';
+
+import {
+    setRefreshCookie,
+    clearRefreshCookie,
+    readCookie,
+    REFRESH_COOKIE,
+} from '../lib/cookie.js';
+
+const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
+
+const cookieOptions = {
+    secure: process.env.NODE_ENV === 'production',
+};
+
+// POST /auth/login
+export async function loginController(req, res, next) {
+    try {
+        const { email, password } = req.body;
+
+        if (
+            typeof email !== 'string' ||
+            typeof password !== 'string' ||
+            !email.trim() ||
+            !password
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and password are required',
+            });
+        }
+
+        const result = await login({ email, password });
+
+        setRefreshCookie(
+            res,
+            result.refreshToken,
+            REFRESH_TOKEN_MAX_AGE,
+            cookieOptions,
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: 'Login successful',
+            data: {
+                user: result.user,
+                accessToken: result.accessToken,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+
+// POST /auth/refresh
+export async function refreshController(req, res, next) {
+    try {
+        const refreshToken = readCookie(req, REFRESH_COOKIE);
+
+        if (!refreshToken) {
+        return res.status(401).json({
+            success: false,
+            message: 'Refresh token is missing',
+        });
+        }
+
+        const result = await refreshAccessToken(refreshToken);
+
+        setRefreshCookie(
+            res,
+            result.refreshToken,
+            REFRESH_TOKEN_MAX_AGE,
+            cookieOptions,
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: 'Token refreshed',
+            data: {
+                user: result.user,
+                accessToken: result.accessToken,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+
+// POST /auth/logout
+export async function logoutController(req, res, next) {
+    try {
+        const refreshToken = readCookie(req, REFRESH_COOKIE);
+
+        if (refreshToken) {
+            await logout(refreshToken);
+        }
+
+        clearRefreshCookie(res, cookieOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: 'Logged out successfully',
+        });
+    } catch (error) {
+        next(error);
+    }
+}

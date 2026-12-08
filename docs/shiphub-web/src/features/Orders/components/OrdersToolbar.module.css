@@ -1,0 +1,28 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.control {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #8fbcc3;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f3a3f;
+  font-size: 13px;
+  transition: border-color 0.15s ease;
+}
+.control:focus-visible {
+  outline: 2px solid #1085a0;
+  outline-offset: 1px;
+  border-color: #1085a0;
+}
+
+.search { width: 220px; max-width: 100%; }
+
+@media (max-width: 520px) {
+  .search { width: 100%; }
+}

@@ -1,6 +1,6 @@
 
 import mongoose from 'mongoose';
-import { connectDatabase } from '../config/mongodb.js';
+import { connectToMongoDb } from '../config/mongodb.js';
 import {Order} from '../models/mongoose-models/order-model.js';
 
 const INDEX_NAME = 'priority_1_createdAt_-1_id_1';
@@ -29,7 +29,7 @@ async function run() {
     // Disable automatic index creation for this experiment.
     mongoose.set('autoIndex', false);
 
-    await connectDatabase();
+    await connectToMongoDb();
 
     // Remove the target index so we can measure the unindexed query.
     try {

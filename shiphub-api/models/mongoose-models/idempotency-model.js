@@ -14,7 +14,7 @@ const idempotencySchema = new mongoose.Schema({
 
   resourceId: {
     type: String,
-    required: true,
+    required: false,
   },
 
   createdAt: {
