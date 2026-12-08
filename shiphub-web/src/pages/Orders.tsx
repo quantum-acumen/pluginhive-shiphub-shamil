@@ -1,14 +1,16 @@
 
-import type { Order, OrderStatus } from '../types.ts';
-import OrderList from './OrderList.tsx';
-import {fetchOrders, updateOrderStatus, createOrder } from '../http/order-apis.ts';
-import {StatusSummary } from './StatusSummary .tsx';
+import type { Order, OrderStatus, PRIORITY } from '../types.ts';
+import OrderList from '../components/OrderList.tsx';
+import {fetchOrders, updateOrderStatus } from '../http/order-apis.ts';
+import {StatusSummary } from '../components/StatusSummary .tsx';
 import { useEffect, useState } from 'react';
+import { AddNewOrder } from '../modals/AddNewOrder.tsx';
 
 
-export default function OrderDetails(){
+export default function Orders(){
 
     const [filterStatus, setFilterStatus] = useState<OrderStatus | ''>('')
+    const [filterPriority, setFilterPriority] = useState<PRIORITY | ''>('')
     const [searchQuery, setSearchQuery] = useState<string>('')
     const [debouncedQuery, setDebouncedQuery] = useState(''); // Updates only after 400ms of inactivity
     const [orders, setOrders] = useState<Order[]>([]);
@@ -16,47 +18,40 @@ export default function OrderDetails(){
     const [loading, setLoading] = useState<boolean>(false)
 
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [customer, setCustomer] = useState('');
-    const [product, setProduct] = useState('');
+
 
     const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const query = event.target.value;
         setSearchQuery(query);
     }
 
-    const handleSelectChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const handleStatusChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
         const selectedStatus = event.target.value as OrderStatus | '';
         setFilterStatus(selectedStatus);
+    }
+
+     const handlePriorityChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+        const selectedStatus = event.target.value as PRIORITY | '';
+        setFilterPriority(selectedStatus);
     }
 
     const handleAddNewOrderToggle = () => {
         setIsModalOpen(prev => !prev)
     }
 
-    const handleAddNewOrder = () => {
-        if (!customer.trim() || !product.trim()) {
-            alert('Please fill in both customer and product fields.');
-            return;
-        }
-        
-        // handling creation of new order without refreshing the whole page.
-        const newOrder = createOrder({ customer, product });
-        newOrder.then(order => {
-            setOrders(prevOrders => [order.data,...prevOrders]);
-            setCustomer('');
-            setProduct('');
-            setIsModalOpen(false);
-        }).catch(err => {
-            console.error('Error creating order:', err);
-            alert('Failed to create order. Please try again.');
-        });
+    const hanldeCreateOrder = (newOrder: Order) => {
+        setOrders(prevOrders => [newOrder,...prevOrders]);
+        setIsModalOpen(false);
     }
+    
 
     const handleMarkAsShipped = async (orderId: string) => {
         try {
             const updatedOrder = await updateOrderStatus(orderId, 'Shipped');
+           
             // Update the order in the local state
-            setOrders(orders.map(order => order.id === orderId ? { ...order, status: updatedOrder.status } 
+            setOrders(orders.map(order => order.id === orderId ? 
+                { ...order, status: updatedOrder?.data?.status ?? order.status} 
                 : order));
         } catch (error) {
             console.error('Error updating order status:', error);
@@ -78,7 +73,11 @@ export default function OrderDetails(){
         const loadOrders = async () => {
             setLoading(true);
 
-            const res = await fetchOrders(filterStatus, debouncedQuery);
+            const res = await fetchOrders({
+                status: filterStatus, 
+                priority: filterPriority, 
+                searchQuery: debouncedQuery
+            });
 
             if (cancelled) return;
 
@@ -92,7 +91,7 @@ export default function OrderDetails(){
         return () => {
             cancelled = true;
         };
-    }, [filterStatus, debouncedQuery]);
+    }, [filterStatus, filterPriority, debouncedQuery]);
 
     return (
         <div className='order-details'>
@@ -100,36 +99,10 @@ export default function OrderDetails(){
         <div className='order-action-bar'>
 
             {isModalOpen && (
-                <div className="modal-overlay">
-                    <div className="modal">
-
-                     <h2 className="modal-title">Add New Order</h2>
-
-                        <input
-                            className='input-field'
-                            placeholder="Customer name"
-                            value={customer}
-                            onChange={e => setCustomer(e.target.value)}
-                        />
-
-                        <input
-                            className='input-field'
-                            placeholder="Product name"
-                            value={product}
-                            onChange={e => setProduct(e.target.value)}
-                        />
-
-                        <div className="modal-actions">
-                            <button  className='btn-primary' onClick={handleAddNewOrderToggle}>
-                                Cancel
-                            </button>
-                            <button  className='btn-primary' onClick={handleAddNewOrder}>
-                                Add Order
-                            </button>
-                        </div>
-
-                    </div>
-                </div>
+                <AddNewOrder 
+                    hanldeCreateOrder={hanldeCreateOrder}
+                    handleAddNewOrderToggle={handleAddNewOrderToggle}
+                />
             )}
 
             <button className='btn btn-primary' onClick={handleAddNewOrderToggle}>
@@ -143,13 +116,22 @@ export default function OrderDetails(){
                     <input type="text" placeholder="Search by customer or product" 
                         className='search-input' onChange={handleSearchChange}
                     />
-                    <select name='status' className='filter-slct' onChange={handleSelectChange}>
-                        <option value="">Select Status</option>
+                    <select name='status' className='filter-slct' onChange={handleStatusChange}>
+                        <option value="">Status</option>
                         <option value=''>All</option>
                         <option value="Pending">Pending</option>
                         <option value="Processing">Processing</option>
                         <option value="Shipped">Shipped</option>
                         <option value="Delivered">Delivered</option>
+                    </select>
+
+                    <select name='priority' className='filter-slct' onChange={handlePriorityChange}>
+                        <option value="">Priority</option>
+                        <option value=''>All</option>
+                        <option value="normal">Normal</option>
+                        <option value="high">High</option>
+                        <option value="low">Low</option>
+                        <option value="invalid">Invalid</option>
                     </select>
                 </div>
 
