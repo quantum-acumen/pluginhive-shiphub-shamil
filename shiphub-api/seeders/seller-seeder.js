@@ -1,23 +1,73 @@
-import { postgresPool as pool} from "../config/postgres.js";
-import { logger } from "../libs/logger.js";
+import { postgresPool as pool } from "../config/postgres.js";
+import { hashPassword } from "../lib/password.js";
+import { logger } from "../lib/logger.js";
+
+const DEFAULT_SELLER_PASSWORD = "password1234";
 
 const sellers = [
-    {name: 'Aron Jleventus', email: 'aronle@email.com'},
-    {name: 'Nooh Mespotamian', email: 'noohmesa@email.com'},
-    {name: 'Idris Habibi', email: 'habibi@email.com'},
-    {name: 'Karthik Amaal', email: 'kamaal@email.com'},
-    {name: 'Ishaak Ibra', email: 'ibnibra@email.com'},
+  { name: "Aron Jleventus", email: "aronle@email.com" },
+  { name: "Nooh Mespotamian", email: "noohmesa@email.com" },
+  { name: "Idris Habibi", email: "habibi@email.com" },
+  { name: "Karthik Amaal", email: "kamaal@email.com" },
+  { name: "Ishaak Ibra", email: "ibnibra@email.com" },
+];
 
-]
 export async function seedSellers() {
+    const client = await pool.connect();
 
-    const query = `INSERT INTO sellers (name, email)
-    SELECT * FROM UNNEST($1::text[], $2::text[])
-    ON CONFLICT (email) DO NOTHING
-    RETURNING *`
+    try {
+        await client.query("BEGIN");
 
-    await pool.query(query, [sellers.map((s)=> s.name), sellers.map((s)=>s.email)])
-    
-    logger.info('Sellers seeded');
+        const defaultPasswordHash = await hashPassword(DEFAULT_SELLER_PASSWORD);
+        const emails = sellers.map((s) => s.email.toLowerCase().trim());
+        const names = sellers.map((s) => s.name);
 
-} 
+    const authQuery = `
+        WITH input_rows AS (
+            SELECT * FROM UNNEST($1::text[], $2::text[]) AS t(email, name)
+        ),
+        inserted AS (
+            INSERT INTO auth_users (email, password_hash, role, is_active)
+            SELECT email, $3, 'SELLER', true
+            FROM input_rows
+            ON CONFLICT (email) DO NOTHING
+            RETURNING user_id, email
+        )
+        SELECT u.user_id, i.name
+        FROM input_rows i
+        JOIN (
+            SELECT user_id, email FROM inserted
+            UNION ALL
+            SELECT user_id, email FROM auth_users WHERE email = ANY($1::text[])
+        ) u ON LOWER(u.email) = LOWER(i.email);
+        `;
+
+        const { rows: userRows } = await client.query(authQuery, [
+            emails,
+            names,
+            defaultPasswordHash,
+        ]);
+
+        if (userRows.length > 0) {
+        const sellerQuery = `
+            INSERT INTO sellers (user_id, name)
+            SELECT * FROM UNNEST($1::int[], $2::text[])
+            ON CONFLICT (user_id) DO NOTHING
+            RETURNING *;
+        `;
+
+        await client.query(sellerQuery, [
+            userRows.map((r) => r.user_id),
+            userRows.map((r) => r.name),
+        ]);
+        }
+
+        await client.query("COMMIT");
+        logger.info("Sellers and linked auth_users seeded");
+    } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+    } finally {
+        client.release();
+    }
+}

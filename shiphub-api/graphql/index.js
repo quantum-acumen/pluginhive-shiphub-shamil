@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { buildSchema } from 'graphql';
 import { orderResolvers } from './resolvers/order-resolver.js';
 import { ItemResolvers } from './resolvers/item-resolver.js';
-import { mergeResolvers } from '../libs/merge-resolvers.js';
+import { SellerResolver } from './resolvers/seller-resolver.js';
+import { carrierResolvers } from './resolvers/carrier-resolver.js';
+import { mergeResolvers } from '../utils/merge-resolvers.js';
 
 const schemaPath = new URL('./schema/schema.graphql', import.meta.url);
 const schemaText = readFileSync(fileURLToPath(schemaPath), 'utf8');
@@ -11,7 +13,9 @@ const schema = buildSchema(schemaText);
 
 const resolvers = mergeResolvers(
   orderResolvers,
-  ItemResolvers
+  ItemResolvers,
+  SellerResolver,
+  carrierResolvers
 );
 
 for (const [typeName, fields] of Object.entries(resolvers)) {

@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { logger } from '../libs/logger.js';
-import { HttpError } from '../libs/http-error.js';
+import { logger } from '../lib/logger.js';
+import { HttpError } from '../lib/http-error.js';
 
 import {
   createShipment,
@@ -10,7 +10,7 @@ import {
 } from '../stores/shipment-store.js';
 
 import {  validateNewShipment } from '../validators/shipment.validator.js'
-import { paginateArrayItems as paginate} from '../libs/pagination.js';
+import { paginateArrayItems as paginate} from '../utils/pagination.js';
 import { findOrderById } from '../services/order.service.js';
 
 const shipmentRoutes = Router();
@@ -18,7 +18,7 @@ const shipmentRoutes = Router();
 // Create shipment
 shipmentRoutes.post('/:id/shipments', (req, res, next) => {
   try {
-    const orderId = req.params.id;
+    const orderId = req.params.id; //validate param
 
     // Check whether the order exists
     const order =  findOrderById(orderId);

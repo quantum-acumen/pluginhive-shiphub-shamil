@@ -9,11 +9,10 @@ export const sellerItemKey = (i: SellerItem) => `${i.orderId}-${i.item_id}`;
 type SellerItemListProps = Readonly<{
     rows: SellerItem[];
     hasFilters: boolean;
-    pendingKey: string | null;
-    onMarkAsShipped: (item: SellerItem) => void;
+    onViewRates: (item: SellerItem) => void;
 }>;
 
-export function SellerItemList({ rows, hasFilters, pendingKey, onMarkAsShipped }: SellerItemListProps) {
+export function SellerItemList({ rows, hasFilters, onViewRates }: SellerItemListProps) {
     const columns: Column<SellerItem>[] = [
         { key: 'order', header: 'Order', cell: (i) => i.orderId },
         { key: 'customer', header: 'Customer', cell: (i) => i.customer },
@@ -25,28 +24,22 @@ export function SellerItemList({ rows, hasFilters, pendingKey, onMarkAsShipped }
         header: 'Actions',
         align: 'center',
         cell: (i) =>
-            i.status !== 'Shipped' && (
-            <Button
-                variant="outline"
-                size="sm"
-                loading={pendingKey === sellerItemKey(i)}
-                loadingText="Updating…"
-                onClick={() => onMarkAsShipped(i)}
-            >
-                Mark as shipped
-            </Button>
-            ),
+        i.status === 'Pending' && (
+          <Button variant="outline" size="sm" onClick={() => onViewRates(i)}>
+            Shipping rates
+          </Button>
+        ),
     },
   ];
 
   return (
         <DataTable
-        caption="Items to ship"
-        columns={columns}
-        rows={rows}
-        getRowKey={sellerItemKey}
-        minWidth={760}
-        emptyMessage={hasFilters ? 'No items match your filters.' : 'No orders yet.'}
+            caption="Items to ship"
+            columns={columns}
+            rows={rows}
+            getRowKey={sellerItemKey}
+            minWidth={760}
+            emptyMessage={hasFilters ? 'No items match your filters.' : 'No orders yet.'}
         />
   );
 }

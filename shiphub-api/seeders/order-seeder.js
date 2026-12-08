@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { connectToMongoDb } from '../config/mongodb.js';
 import { postgresPool as pool } from '../config/postgres.js';
 import { Order } from '../models/mongoose-models/order-model.js';
-import { logger } from '../libs/logger.js';
+import { logger } from '../lib/logger.js';
 
 const TOTAL_ORDERS = 5000;
 const BATCH_SIZE = 1000;

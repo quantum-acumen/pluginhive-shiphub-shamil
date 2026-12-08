@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { config } from './config.js';
-import { logger } from '../libs/logger.js';
+import { logger } from '../lib/logger.js';
 
 const { Pool, Client } = pg;
 const pools = new Map();

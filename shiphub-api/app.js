@@ -9,15 +9,22 @@ import { createContext } from './graphql/context.js';
 import { buildedSchema } from './graphql/index.js';
 import { securityHeaders } from './security/web-security.js';
 import { notFoundHandler } from './middleware/notFound.js';
+import { authenticate } from './middleware/authenticate.js';
+import { authLimiter, graphqlLimiter, webhookLimiter } from './security/rate-limit.js';
 
 export function createApp() {
     const app = express();
 
+    app.set('trust proxy', 1);
     app.disable('x-powered-by');
+
     app.use(securityHeaders);
+
     app.use(requestLogger);
 
-    app.use(cors());
+    app.use('/auth', authLimiter);
+    app.use('/webhooks', webhookLimiter);
+    app.use('/graphql', authenticate, graphqlLimiter);
 
     app.use(express.json({
         limit: '100kb',
@@ -32,15 +39,13 @@ export function createApp() {
         res.json({ success: true, message: 'ShipHub API is running' });
     });
 
-    app.use((req, res, next)=> {
-    next();
-    })
-
-    app.all('/graphql', createHandler({
-        schema: buildedSchema,
-        context: createContext,
-        validationRules: [depthLimit(5)]
-    }));
+    app.all('/graphql', 
+        createHandler({
+            schema: buildedSchema,
+            context: createContext,
+            validationRules: [depthLimit(5)]
+        })
+    );
 
     // API routes
     app.use('/', routes);

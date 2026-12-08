@@ -31,7 +31,6 @@ export async function graphqlRequest<TData, TVars = Record<string, unknown>>(
     options: { headers?: Record<string, string> } = {}
     ): Promise<TData> {
 
-        console.log(accessToken)
     const res = (await apiRequest('/graphql', {
         method: 'POST',
         headers: { 

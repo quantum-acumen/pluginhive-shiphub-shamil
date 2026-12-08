@@ -1,18 +1,19 @@
 import { Counter } from '../models/mongoose-models/counter-model.js';
 import { IdempotencyRecord } from '../models/mongoose-models/idempotency-model.js';
-import { HttpError } from '../libs/http-error.js';
-import { generateRequestHash } from '../utils/hash.js';
+import { HttpError } from '../lib/http-error.js';
+import { generateRequestHash } from '../lib/hash.js';
 import { validateNewOrder } from '../validators/order.validator.js';
 import { findItemsWithPickupAddress } from '../repositories/item.repository.js';
 import { validationError } from '../errors/app.errors.js';
 import { findAllOrders, findOrderById, insertOrder } from '../repositories/order.repository.js';
-import { buildPaginatedResponse } from '../libs/pagination.js';
+import { buildPaginatedResponse } from '../utils/pagination.js';
 
 export { findOrderById } from '../repositories/order.repository.js';
 
 export async function createOrder(input, idempotencyKey) {
 
     const { isValid, errors, data } = validateNewOrder(input);
+    
     if (!isValid) throw validationError(errors.details, errors.fields);
 
     if (idempotencyKey) {

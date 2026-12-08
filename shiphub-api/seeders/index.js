@@ -1,16 +1,19 @@
-// seeders/index.js
 import mongoose from 'mongoose';
 import { postgresPool } from '../config/postgres.js';
 import { seedSellers } from './seller-seeder.js';
 import { seedPickupAddresses } from './pickup-seeder.js';
 import { seedItems } from './item-seeder.js';
 import { seedOrders } from './order-seeder.js';
-import { logger } from '../libs/logger.js';
+import { seedAdmin } from './admin.seeder.js';
+import { logger } from '../lib/logger.js';
 
 async function runAllSeeders() {
     logger.info('🌱 Starting database seeding...');
 
     try {
+        // 0
+        await seedAdmin();
+
         // 1. Base entities first
         await seedSellers();
 

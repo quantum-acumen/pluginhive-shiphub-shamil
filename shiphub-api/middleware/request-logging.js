@@ -1,4 +1,4 @@
-import {logger } from '../libs/logger.js';
+import {logger } from '../lib/logger.js';
 
 export const requestLogger = (req, res, next) => {  
   res.on('finish', () => {

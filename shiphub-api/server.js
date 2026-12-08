@@ -1,4 +1,4 @@
-import { logger } from "./libs/logger.js";
+import { logger } from "./lib/logger.js";
 import { connectToMongoDb, disconnectFromMongodb } from "./config/mongodb.js";
 import { connectToPostgres, disconnectFromPostgres } from "./config/postgres.js";
 import { config } from "./config/config.js";

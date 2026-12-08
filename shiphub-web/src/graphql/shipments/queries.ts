@@ -1,4 +1,4 @@
-import { SHIPMENT_FIELDS } from "./fragments.ts";
+import { SHIPMENT_FIELDS } from "./fragments";
 
 export const SHIPMENTS_BY_ORDER_QUERY = /* GraphQL */ `
   query ShipmentsByOrder($orderId: ID!, $page: Int!, $limit: Int!) {

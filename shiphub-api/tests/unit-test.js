@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateNewOrder } from '../libs/validation';
+import { validateNewOrder } from '../lib/validation';
 
 test('should return valid order data with defaults', () => {
     const result = validateNewOrder({
