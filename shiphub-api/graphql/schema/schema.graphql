@@ -153,7 +153,7 @@ input SellerItemFilter {
 }
 
 type SellerItem {
-    id: ID!
+    item_id: ID!
     orderId: ID!
     customer: String!
     name: String!
@@ -167,6 +167,142 @@ type SellerItemPage {
     # The page always contains page info
     pageInfo: PageInfo!
 }
+
+
+# Carrier enums
+
+enum CarrierCode {
+    MOCK_EXPRESS
+    SWIFT_POST
+}
+
+enum CarrierOperationStatus {
+    SUCCESS
+    FAILED
+    TIMEOUT
+    CIRCUIT_OPEN
+}
+
+enum ShipmentStatus {
+    BOOKING_PENDING
+    BOOKED
+    PICKED_UP
+    IN_TRANSIT
+    OUT_FOR_DELIVERY
+    DELIVERED
+    FAILED
+    CANCELLED
+}
+
+# Inputs
+
+input ShippingRateInput {
+    itemId: ID!
+}
+
+input PurchaseShippingLabelInput {
+    quoteId: ID!
+    idempotencyKey: String!
+}
+
+# Rate shopping
+
+type CarrierRate {
+    quoteId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String!
+
+    service: String!
+    serviceName: String
+
+    pricePaise: Int!
+    currency: String!
+
+    minDays: Int
+    maxDays: Int
+
+    expiresAt: String
+}
+
+type CarrierOperationError {
+    code: String!
+    message: String!
+    retryable: Boolean!
+}
+
+type CarrierRateResult {
+    carrier: CarrierCode!
+    status: CarrierOperationStatus!
+
+    responseTimeMs: Int
+
+    rates: [CarrierRate!]!
+
+    # error: CarrierOperationError
+}
+
+type ShippingRateSearch {
+    # searchId: ID!
+
+    itemId: ID!
+
+    results: [CarrierRateResult!]!
+
+    totalQuotes: Int!
+    successfulCarriers: Int!
+    failedCarriers: Int!
+
+    completedAt: String!
+}
+
+# Shipping label
+
+type ShippingLabel {
+    id: ID!
+    shipmentId: String!
+
+    itemId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String!
+
+    trackingNumber: String!
+    labelUrl: String
+
+    service: String!
+
+    pricePaise: Int!
+    currency: String!
+
+    status: ShipmentStatus!
+
+    createdAt: String!
+}
+
+# Shipment
+
+type CarrierShipment {
+    id: ID!
+
+    itemId: ID!
+
+    carrier: CarrierCode!
+    trackingNumber: String
+
+    service: String
+
+    pricePaise: Int
+    weightGrams: Int!
+
+    status: ShipmentStatus!
+
+    label: ShippingLabel
+
+    createdAt: String!
+    updatedAt: String!
+}
+
 
 type Query {
     # Non-null because the resolver always returns an OrderPage.
@@ -182,6 +318,10 @@ type Query {
     catalogItems(search: String, limit: Int): [CatlogItem]!
 
     sellerItems(filters: SellerItemFilter, page: Int = 1, limit: Int = 20): SellerItemPage!
+
+    carrierShipment(id: ID!): CarrierShipment
+
+    carrierShipmentByItem(itemId: ID!): CarrierShipment
 }
 
 type Mutation {
@@ -193,4 +333,13 @@ type Mutation {
     ): Order!
 
     createOrder(input: CreateOrderInput ): Order!
+
+     getShippingRates(
+        input: ShippingRateInput!
+    ): ShippingRateSearch!
+
+    purchaseShippingLabel(
+        input: PurchaseShippingLabelInput!
+    ): ShippingLabel!
+
 }

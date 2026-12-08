@@ -23,11 +23,16 @@ export default defineConfig({
     },
 
     proxy: {
-      '/api': {
-        target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:3000",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
+        '/api': {
+            target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:3000",
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/api/, ''),
+        },
+        // '/seller-api': {
+        //     target: process.env.VITE_SELLER_API_TARGET || 'http://127.0.0.1:4000',
+        //     changeOrigin: true,
+        //     rewrite: path => path.replace(/^\/seller-api/, ''),
+        // },
     },
   },
 })

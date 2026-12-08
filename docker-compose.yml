@@ -7,6 +7,7 @@ x-api-env: &api-env
   PGHOST: postgres
   PGPORT: 5432
   PGDATABASE: shiphub
+  CARRIER_PGDATABASE: mock_carrier
   PG_ROOT_USER: shiphub
   PG_ROOT_PASS_FILE: /run/secrets/pg_root_pass
   MONGO_HOST: mongo
@@ -15,6 +16,13 @@ x-api-env: &api-env
   MONGO_ROOT_USER: admin
   MONGO_ROOT_PASS_FILE: /run/secrets/mongo_root_pass
   JWT_SECRET: /run/secrets/jwt_secret
+  MOCK_EXPRESS_URL: http://shiphub-carrier:4000/mock-express
+  SWIFT_POST_URL: http://shiphub-carrier:4000/swift-post
+  MOCK_EXPRESS_API_KEY_FILE: /run/secrets/mock_express_api_key
+  SWIFT_POST_API_KEY_FILE: /run/secrets/swift_post_api_key
+  WEBHOOK_ENABLED: true
+  SHIPHUB_WEBHOOK_URL: http://api:3000/webhooks/carriers
+  SHIPHUB_WEBHOOK_SECRET_FILE: /run/secrets/shiphub_webhook_secret
 
 services:
   postgres:
@@ -88,6 +96,9 @@ services:
     secrets:
       - pg_root_pass
       - mongo_root_pass
+      - mock_express_api_key
+      - swift_post_api_key
+      - shiphub_webhook_secret
     volumes:
       - ./shiphub-api:/app
       - /app/node_modules
@@ -123,6 +134,54 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  mockcarrier-migrate:
+    build:
+      context: ./shiphub-carrier
+    container_name: mockcarrier-migrate
+    command: npm run db:migrate
+    env_file:
+      - ./shiphub-carrier/.env
+    secrets:
+      - pg_root_pass
+      - mock_express_api_key
+      - swift_post_api_key
+      - shiphub_webhook_secret
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  shiphub-carrier:
+    build: ./shiphub-carrier
+    container_name: shiphub-carrier
+    env_file:
+      - ./shiphub-carrier/.env
+    ports:
+      - "4000:4000"
+    secrets:
+      - pg_root_pass
+      - mock_express_api_key
+      - swift_post_api_key
+      - shiphub_webhook_secret
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  shiphub-carrier-worker:
+    build: ./shiphub-carrier
+    container_name: shiphub-carrier-worker
+    command: npm run worker
+    env_file:
+      - ./shiphub-carrier/.env
+    secrets:
+      - pg_root_pass
+      - shiphub_webhook_secret
+      - mock_express_api_key
+      - swift_post_api_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   mongo_data:
@@ -133,3 +192,11 @@ secrets:
     file: ./secrets/pg_root_pass
   mongo_root_pass:
     file: ./secrets/mongo_root_pass
+  mock_express_api_key:
+    file: ./secrets/mock_express_api_key
+
+  swift_post_api_key:
+    file: ./secrets/swift_post_api_key
+
+  shiphub_webhook_secret:
+    file: ./secrets/shiphub_webhook_secret

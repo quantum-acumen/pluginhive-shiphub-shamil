@@ -6,10 +6,11 @@ import { AsyncState } from '@/components/ui/AsyncState/AsyncState';
 import { Pagination } from '@/components/ui/Button/Pagination';
 import { fetchSellerItems } from '@/api/sellerOrderItems';
 import type { SellerItem } from '@/types/seller.types';
-import { SellerItemList, sellerItemKey } from './SellerItemsList'
-import styles from './SellerOrders.module.css';
+import { SellerItemList } from './SellerItemsList'
 import { SellerOrdersToolbar } from './SellerOrderToolbar';
 import { ItemStatus } from '@/types';
+import { ShippingRatesModal } from '@/components/modals/ShippingRate/ShippingRateModal';
+import styles from './SellerOrders.module.css';
 
 const STATUS_OPTIONS = ['', 'Pending', 'Processing', 'Shipped'];
 
@@ -20,7 +21,7 @@ export function SellerOrders() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [rateItem, setRateItem] = useState<SellerItem | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 400);
 
@@ -33,23 +34,12 @@ export function SellerOrders() {
   }
 
   const itemsQuery = useAsync(fetchSellerItems, {
-    auto: [{ status, searchQuery: debouncedSearch, page, limit }, accessToken!!],
+        auto: [{ status, searchQuery: debouncedSearch, page, limit }, accessToken!!],
   });
-//   const shipMutation = useAsync(markItemShipped);
 
   const result = itemsQuery.data;
   const rows = result?.data ?? [];
   const hasFilters = Boolean(search || status);
-
-  const handleMarkAsShipped = async (item: SellerItem) => {
-    setPendingKey(sellerItemKey(item));
-    // const updated = await shipMutation.run(
-    //   { orderId: item.orderId, itemId: item.item_id },
-    //   accessToken!!,
-    // );
-    // setPendingKey(null);
-    // if (updated) itemsQuery.refetch();
-  };
 
   const handleLimitChange = (next: number) => {
     setLimit(next);
@@ -88,8 +78,7 @@ export function SellerOrders() {
           <SellerItemList
             rows={rows}
             hasFilters={hasFilters}
-            pendingKey={pendingKey}
-            onMarkAsShipped={handleMarkAsShipped}
+            onViewRates={setRateItem}
           />
         </div>
 
@@ -101,6 +90,14 @@ export function SellerOrders() {
             handlePageChange={setPage}
             handleLimitChange={handleLimitChange}
           />
+        )}
+
+        {rateItem && (
+            <ShippingRatesModal
+                item={rateItem}
+                onClose={() => setRateItem(null)}
+                onPurchased={() => itemsQuery.refetch()}
+            />
         )}
       </AsyncState>
     </section>

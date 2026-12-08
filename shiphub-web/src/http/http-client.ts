@@ -7,6 +7,7 @@ export async function apiRequest(endpoint: string, options :RequestInit = {}) {
 
     // use ENV.API_URL as the base URL for the API
     const response = await fetch(`${ENV.API_URL}${endpoint}`, {
+        credentials: 'include',
         ...options,
         headers: {
         ...defaultHeaders,

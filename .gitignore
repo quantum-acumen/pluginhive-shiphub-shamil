@@ -3,4 +3,4 @@ node modules/
 shiphub/node_modules/
 **/node_modules/
 
-secrets
+/secrets/

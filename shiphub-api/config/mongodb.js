@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { logger } from '../libs/logger.js';
+import { logger } from '../lib/logger.js';
 import { config } from './config.js';
 
 export async function connectToMongoDb({ uri = config.mongodbUri, dbName } = {}) {

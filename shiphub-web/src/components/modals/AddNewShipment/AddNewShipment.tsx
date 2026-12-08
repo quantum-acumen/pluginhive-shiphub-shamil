@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { createShipment } from "../../http)/order-apis";
+import { createShipment } from "@/api/shipments";
 import type { Shipment } from "../../../types";
+import { useAuth } from "@/hooks/useAuth";
 
 type AddNewShipmentProps = {
     handleAddNewShipmentToggle:()=> void;
@@ -17,6 +18,7 @@ export function AddNewShipment({
     const [carrier, setCarrier] = useState<string>('');
 
     const idempotencyKey = crypto.randomUUID();
+    const { accessToken } = useAuth();
 
     const handleAddNewShipment = () => {
             const trackingNumberLength = trackingNumber.trim().length
@@ -31,9 +33,9 @@ export function AddNewShipment({
             }
             
             // handling creation of new order without refreshing the whole page.
-            const newShipment = createShipment({ orderId, trackingNumber, carrier, idempotencyKey });
+            const newShipment = createShipment({ orderId, trackingNumber, carrier, idempotencyKey }, accessToken!!);
             newShipment.then(shipment => {
-                hanldeCreateShipment(shipment.data);
+                hanldeCreateShipment(shipment);
                 setTrackingNumber('');
             }).catch(err => {
                 console.error('Error creating shipment:', err);

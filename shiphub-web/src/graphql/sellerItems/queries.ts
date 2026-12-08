@@ -2,7 +2,7 @@ export const SELLER_ITEMS_QUERY = /* GraphQL */ `
   query SellerItems($filters: SellerItemFilter, $page: Int, $limit: Int) {
     sellerItems(filters: $filters, page: $page, limit: $limit) {
       data {
-        id
+        item_id
         orderId
         customer
         name

@@ -1,5 +1,5 @@
 import { config } from "../config/config.js";
-import { logger } from "../libs/logger.js";
+import { logger } from "../lib/logger.js";
 
 const GRAPHQL_URL = config.graphqlUrl
 

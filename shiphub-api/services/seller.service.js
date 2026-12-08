@@ -1,7 +1,7 @@
-import { HttpError } from '../libs/http-error.js';
-import { buildPaginatedResponse } from '../libs/pagination.js';
+import { HttpError } from '../lib/http-error.js';
+import { buildPaginatedResponse } from '../utils/pagination.js';
 import { findPaginatedItemsBySeller } from '../repositories/seller.repositories.js'
-import { escapeRegex } from '../libs/regex.js'
+import { escapeRegex } from '../lib/regex.js'
 import {
   findSellersWithPickupCount,
   findSellersWithoutPickupAddresses,
@@ -15,35 +15,35 @@ export async function getSellerItems({
   page = 1,
   limit = 20,
 }) {
-  const safeSellerId = Number(sellerId);
-  if (!Number.isInteger(safeSellerId) || safeSellerId <= 0) {
-    throw HttpError.badRequest('sellerId must be a positive integer', {
-      code: 'BAD_USER_INPUT',
-      details: { sellerId: 'must be a positive integer' },
+    const safeSellerId = Number(sellerId);
+    if (!Number.isInteger(safeSellerId) || safeSellerId <= 0) {
+        throw HttpError.badRequest('sellerId must be a positive integer', {
+        code: 'BAD_USER_INPUT',
+        details: { sellerId: 'must be a positive integer' },
+        });
+    }
+
+    const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
+    const skip = (safePage - 1) * safeLimit;
+
+    const trimmedSearch = filters.searchQuery?.trim();
+    const searchRegex = trimmedSearch ? escapeRegex(trimmedSearch) : null;
+
+    const { rows, total } = await findPaginatedItemsBySeller({
+        sellerId: String(safeSellerId),
+        status: filters.status || null,
+        searchRegex,
+        skip,
+        limit: safeLimit,
     });
-  }
 
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
-  const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
-  const skip = (safePage - 1) * safeLimit;
-
-  const trimmedSearch = filters.searchQuery?.trim();
-  const searchRegex = trimmedSearch ? escapeRegex(trimmedSearch) : null;
-
-  const { rows, total } = await findPaginatedItemsBySeller({
-    sellerId: String(safeSellerId),
-    status: filters.status || null,
-    searchRegex,
-    skip,
-    limit: safeLimit,
-  });
-
-  return buildPaginatedResponse({
-    data: rows,
-    total,
-    page: safePage,
-    limit: safeLimit,
-  });
+    return buildPaginatedResponse({
+        data: rows,
+        total,
+        page: safePage,
+        limit: safeLimit,
+    });
 }
 
 export async function getSellersWithPickupCount({

@@ -1,4 +1,5 @@
 import { postgresPool as pool } from '../config/postgres.js';
+import { Order } from '../models/mongoose-models/order-model.js';
 
 export async function findSellersWithPickupCount({
   pickupAddressCount = null,
@@ -17,11 +18,12 @@ export async function findSellersWithPickupCount({
     SELECT
       s.seller_id AS id,
       s.name,
-      s.email,
+      au.email,
       COUNT(sa.address_id)::int AS pickup_address_count
     FROM sellers s
     LEFT JOIN pickup_addresses sa ON s.seller_id = sa.seller_id
-    GROUP BY s.seller_id, s.name, s.email
+    INNER JOIN auth_users au on s.user_id = au.user_id
+    GROUP BY s.seller_id, s.name, au.email
     ${havingClause}
     ORDER BY s.seller_id ASC
   `;
@@ -35,8 +37,9 @@ export async function findSellersWithoutPickupAddresses() {
     SELECT
       s.seller_id AS id,
       s.name,
-      s.email
+      au.email
     FROM sellers s
+    INNER JOIN auth_users au ON au.user_id = s.user_id
     WHERE NOT EXISTS (
       SELECT 1
       FROM pickup_addresses sa
@@ -54,8 +57,9 @@ export async function findSellerById(id) {
     SELECT
       s.seller_id AS id,
       s.name,
-      s.email
+      au.email
     FROM sellers s
+    INNER JOIN auth_users au ON au.user_id = s.user_id
     WHERE s.seller_id = $1
   `;
 
@@ -72,8 +76,9 @@ export async function findSellersByIds(ids) {
     SELECT
       s.seller_id AS id,
       s.name,
-      s.email
+      au.email
     FROM sellers s
+    INNER JOIN auth_users au ON au.user_id = s.user_id
     WHERE s.seller_id = ANY($1::int[])
   `;
 
@@ -88,51 +93,52 @@ export async function findPaginatedItemsBySeller({
   skip,
   limit,
 }) {
-  const itemMatch = {
-    'items.sellerId': sellerId,
-    ...(status && { 'items.status': status }),
-  };
+    const itemMatch = {
+        'items.sellerId': sellerId,
+        ...(status && { 'items.status': status }),
+    };
 
-  const pipeline = [
-    // 1. Pre-filter orders before $unwind so MongoDB can leverage indexes on items.sellerId
-    { $match: itemMatch },
+    const pipeline = [
+        // 1. Pre-filter orders before $unwind so MongoDB can leverage indexes on items.sellerId
+        { $match: itemMatch },
 
-    // 2. Flatten embedded items array
-    { $unwind: '$items' },
+        // 2. Flatten embedded items array
+        { $unwind: '$items' },
 
-    // 3. Filter unwound items strictly to this seller (and optional item status)
-    { $match: itemMatch },
+        // 3. Filter unwound items strictly to this seller (and optional item status)
+        { $match: itemMatch },
 
-    // 4. Optional search filter on item name or type
-    ...(searchRegex
-      ? [
-          {
-            $match: {
-              $or: [
-                { 'items.name': { $regex: searchRegex, $options: 'i' } },
-                { 'items.type': { $regex: searchRegex, $options: 'i' } },
-              ],
+        // 4. Optional search filter on item name or type
+        ...(searchRegex
+        ? [
+            {
+                $match: {
+                $or: [
+                    { 'items.name': { $regex: searchRegex, $options: 'i' } },
+                    { 'items.type': { $regex: searchRegex, $options: 'i' } },
+                ],
+                },
             },
-          },
-        ]
-      : []),
+            ]
+        : []),
 
     // 5. Sort BEFORE $project while items.priority is still accessible
     { $sort: { 'items.priority': 1, createdAt: -1, id: 1 } },
 
     // 6. Shape output fields
     {
-      $project: {
-        _id: 0,
-        orderId: '$id',
-        customer: 1,
-        orderStatus: '$status',
-        createdAt: 1,
-        name: '$items.name',
-        id: '$items.item_id',
-        type: '$items.type',
-        status: '$items.status',
-      },
+        $project: {
+            _id: 0,
+            orderId: '$id',
+            customer: 1,
+            orderStatus: '$status',
+            createdAt: 1,
+            name: '$items.name',
+            item_id: '$items.item_id',
+            type: '$items.type',
+            status: '$items.status',
+            pickUpAdress: '$items.pickUpAdress'
+        },
     },
 
     // 7. Paginate and count in a single pass
@@ -152,3 +158,43 @@ export async function findPaginatedItemsBySeller({
   };
 }
 
+
+export async function findOrderItemForSeller({ itemId, sellerId }) {
+    const [result] = await Order.aggregate([
+        {
+            $match: {
+                items: {
+                    $elemMatch: {
+                        item_id: itemId,
+                        sellerId: String(sellerId)
+                    },
+                },
+            },
+        },
+        { $unwind: '$items' },
+        {
+            $match: {
+                'items.item_id': itemId,
+                'items.sellerId': String(sellerId),
+            },
+        },
+        {
+            $project: {
+                _id: 0,
+                orderId: '$id',
+                orderStatus: '$status',
+                customer: 1,
+                item: {
+                    itemId: '$items.item_id',
+                    name: '$items.name',
+                    type: '$items.type',
+                    sellerId: '$items.sellerId',
+                    status: '$items.status',
+                    pickupAddress: '$items.pickUpAdress',
+                },
+            },
+        },
+    ]);
+
+    return result ?? null;
+}
