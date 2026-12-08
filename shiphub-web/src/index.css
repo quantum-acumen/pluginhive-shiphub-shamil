@@ -1,12 +1,119 @@
 .container {
   max-width: 800px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 24px;
 }
 
 .container .header {
   text-align: center;
   margin-bottom: 20px;
+}
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: #0008;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-overlay .modal {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 24px;
+  gap: 8px;
+}
+
+.modal-overlay .modal-title {
+  color: rgb(255, 255, 255);
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 16px;
+}
+
+.modal-overlay .modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.container .modal-overlay input {
+  font-size: 13px;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  outline: none;
+  transition: border-color 0.2s ease; 
+}
+
+.container .order-action-bar {
+  display: flex;
+  margin-bottom: 12px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.container .btn-primary {
+  display: flex;
+  color: #fff;
+  background-color: #129ab8;
+  align-items: center;
+}
+
+.container .btn-primary .btn-icon {
+  font-size: 20px;
+  margin-right: 4px;
+  font-weight: bold;
+}
+
+.container .order-summary-bar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 16px;
+  justify-content: space-between;
+  padding: 16px;
+  background-color: #b3dce1;
+}
+
+.container .order-summary-bar .order-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.container .order-summary-bar .order-toolbar .filter-slct, .search-input {
+  font-size: 13px;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  outline: none;
+  transition: border-color 0.2s ease; 
+}
+
+.container input:focus,
+.container select:focus {
+  outline: none;
+  border-color: #888; 
+}
+
+.container .order-summary-bar .counts-container {
+  width: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.container .order-summary-bar .counts-container .count-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background-color: #f5f5f5;
+  border-radius: 4px;
 }
 
 .container .order-details {
