@@ -50,6 +50,9 @@ jobs:
           npm ci --prefix shiphub-web
           npm ci --prefix shiphub-carrier
 
+      - name: Initialize environment files and secrets
+        run: node scripts/init-env.mjs
+
       - name: Run lint
         run: npm run lint
 

@@ -24,7 +24,6 @@ const ENV_MAPPINGS = [
     { example: 'shiphub-web/.env.example', target: 'shiphub-web/.env' },
 
     { example: 'env/e2e.env.example', target: 'env/.env.e2e' },
-    { example: 'env/test.env.example', target: 'env/test.env' },
 
 
 ];
@@ -40,8 +39,8 @@ function initSecrets() {
     for (const name of SECRET_FILES) {
         const filePath = path.join(SECRETS_DIR, name);
         if (fs.existsSync(filePath)) {
-        console.log(`⏭️  Skipped secrets/${name} (already exists)`);
-        continue;
+            console.log(`⏭️  Skipped secrets/${name} (already exists)`);
+            continue;
         }
 
         fs.writeFileSync(filePath, generatePassword(), { mode: 0o600 });
@@ -55,7 +54,8 @@ function initEnvFiles() {
         const targetPath = path.join(ROOT_DIR, target);
 
         if (!fs.existsSync(examplePath)) {
-        continue;
+            console.warn(`⚠️  Missing example file: ${example}`);
+            continue;
         }
 
         if (fs.existsSync(targetPath)) {
