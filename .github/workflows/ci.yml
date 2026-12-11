@@ -72,7 +72,7 @@ jobs:
           echo "=== MongoDB Healthcheck Details ==="
           docker inspect --format='{{json .State.Health}}' $(docker ps -aq --filter "ancestor=mongo:8.3.17") || true
           echo "=== Docker Compose Logs ==="
-          docker compose logs --tail=100
+          docker logs shiphub_e2e-mongo-1 || true
 
       # Run carrier tests against Docker services
       - name: Run carrier tests
