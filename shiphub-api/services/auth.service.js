@@ -130,8 +130,8 @@ export async function logout(refreshToken) {
 // Never return password hash or internal authentication data
 function sanitizeUser(user) {
     const {
-        passwordHash,
-        isActive,
+        passwordHash: _passwordHash,
+        isActive: _isActive,
         ...safeUser
     } = user;
 

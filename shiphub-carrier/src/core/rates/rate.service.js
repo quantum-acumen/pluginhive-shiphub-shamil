@@ -117,7 +117,7 @@ export function calculateCarrierRates({
         );
     }
 
-    const originZone = getPincodeZone(fromPincode);
+    // const originZone = getPincodeZone(fromPincode);
     const destinationZone = getPincodeZone(toPincode);
 
     const zone = origin.city === destination.city
@@ -151,8 +151,7 @@ export function calculateCarrierRates({
                 serviceCode,
                 amount,
                 currency: "INR",
-                estimatedDays:
-                    config.estimatedDays[zone]
+                estimatedDays: config.estimatedDays[zone]
             };
         }
     );

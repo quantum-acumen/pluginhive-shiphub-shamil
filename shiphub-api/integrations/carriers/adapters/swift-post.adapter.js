@@ -42,7 +42,7 @@ export const swiftPost = {
             throw malformed('Response is missing rate options');
         }
 
-        return body.data.options.map((option) => ({
+        return body.data.options.map((available_options) => ({
             carrier: CODE,
             carrierName: 'Swift Post',
             rawResponse: available_options,

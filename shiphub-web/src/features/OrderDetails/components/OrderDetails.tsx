@@ -34,7 +34,7 @@ export function OrderDetails() {
 //   );
 
   const orderQuery = useAsync(fetchOrderById, {
-      auto: [id!!, accessToken!!],
+      auto: [id!, accessToken!],
     });
 
 //   const shipmentsQuery = useGraphQLQuery<

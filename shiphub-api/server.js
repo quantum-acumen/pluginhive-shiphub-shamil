@@ -37,7 +37,7 @@ async function start() {
         server.close(async (error) => {
             if (error) logger.error('Error while closing HTTP server', error);
             try {
-            await Promise.all([disconnectFromDatabase(), disconnectFromPostgres()]);
+            await Promise.all([disconnectFromMongodb(), disconnectFromPostgres()]);
             } catch (disconnectError) {
             logger.error('Error while closing database connections', disconnectError);
             } finally {

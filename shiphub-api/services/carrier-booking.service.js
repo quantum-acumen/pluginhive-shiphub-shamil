@@ -1,18 +1,20 @@
 import { ADAPTERS } from '../integrations/carriers/index.js';
 import { HttpError } from '../lib/http-error.js';
-
-import { findQuoteByIdForSeller } from '../repositories/shipping-quote.repository.js';
 import {
     reserveShipmentBooking,
     markShipmentBooked,
     markShipmentBookingOutcome,
 } from '../repositories/shipment.repository.js';
+import { validateSellerQuote } from '../validators/sellerQuote.validator.js';
 
 export async function purchaseShippingLabel({
     quoteId,
     idempotencyKey,
     sellerId,
 }) {
+
+   await validateSellerQuote({sellerId, quoteId})
+   
    const reservation = await reserveShipmentBooking({
         quoteId,
         sellerId,

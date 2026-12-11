@@ -1,7 +1,6 @@
 
 import { performance } from 'node:perf_hooks';
 import { ADAPTERS } from '../integrations/carriers/index.js';
-import { randomUUID } from 'node:crypto';
 
 const UNAVAILABLE_MESSAGES = {
     timeout: 'did not respond in time',

@@ -1,22 +1,8 @@
-import {
-    createContext,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type ReactNode,
-} from "react";
+import { createContext } from 'react';
 
-import type { User } from "@/types/auth.types";
+import type { User } from '@/types/auth.types';
 
-import {
-    loginRequest,
-    logoutRequest,
-    refreshRequest,
-    fetchCurrentUser,
-} from "../../../api/auth-api";
-
-interface AuthContextValue {
+export interface AuthContextValue {
     user: User | null;
     accessToken: string | null;
     loading: boolean;
@@ -28,103 +14,3 @@ interface AuthContextValue {
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
-
-// Prevent duplicate refresh requests, including React StrictMode.
-let refreshPromise: Promise<string> | null = null;
-
-export function AuthProvider({
-    children,
-}: {
-   children: ReactNode;
-}) {
-    const [user, setUser] = useState<User | null>(null);
-    const [accessToken, setAccessToken] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    const refreshSession = useCallback(async () => {
-        if (!refreshPromise) {
-        refreshPromise = refreshRequest()
-            .then((response) => response.data.accessToken)
-            .finally(() => {
-            refreshPromise = null;
-            });
-        }
-
-        const token = await refreshPromise;
-
-        setAccessToken(token);
-
-        return token;
-    }, []);
-
-    // Restore session when application starts.
-    useEffect(() => {
-        let cancelled = false;
-
-        async function initializeAuth() {
-        try {
-            const token = await refreshSession();
-            const { data } = await fetchCurrentUser(token);
-            const currentUser = data?.user;
-            
-            if (!cancelled) {
-                setUser(currentUser);
-            }
-        } catch {
-            if (!cancelled) {
-                setUser(null);
-                setAccessToken(null);
-            }
-        } finally {
-            if (!cancelled) {
-                setLoading(false);
-            }
-        }
-        }
-
-    initializeAuth();
-
-    return () => { cancelled = true; };
-    
-  }, [refreshSession]);
-
-    const login = useCallback(
-        async (email: string, password: string) => {
-            const response = await loginRequest({email, password});
-
-            setUser(response.data.user);
-            setAccessToken(response.data.accessToken);
-
-            return response.data.user;
-        },[]
-    );
-
-  const logout = useCallback(async () => {
-    try {
-        await logoutRequest();
-    } finally {
-        // Clear frontend authentication even if the request fails.
-        setUser(null);
-        setAccessToken(null);
-    }
-  }, []);
-
-  const value = useMemo<AuthContextValue>(
-    () => ({
-        user,
-        accessToken,
-        loading,
-        isAuthenticated: Boolean(user && accessToken),
-        login,
-        logout,
-        refreshSession,
-    }),
-    [user, accessToken, loading, login, logout, refreshSession]
-  );
-
-    return (
-        <AuthContext.Provider value={value}>
-        {children}
-        </AuthContext.Provider>
-    );
-}

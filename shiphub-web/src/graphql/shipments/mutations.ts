@@ -1,4 +1,4 @@
-import { SHIPMENT_FIELDS } from "./fragments.ts";
+import { SHIPMENT_FIELDS } from "./fragments";
 
 export const CREATE_SHIPMENT = /* GraphQL */ `
   mutation CreateShipment($input: CreateShipmentInput!) {

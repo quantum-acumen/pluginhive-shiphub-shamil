@@ -35,7 +35,7 @@ export function Orders() {
   }
 
   const ordersQuery = useAsync(fetchOrders, {
-    auto: [{ status, priority, searchQuery: debouncedSearch, page, limit }, accessToken!!],
+    auto: [{ status, priority, searchQuery: debouncedSearch, page, limit }, accessToken!],
   });
   const statusMutation = useAsync(updateOrderStatus);
 
@@ -45,7 +45,7 @@ export function Orders() {
 
   const handleMarkAsShipped = async (orderId: string) => {
     setPendingId(orderId);
-    const updated = await statusMutation.run({ id: orderId, status: 'Shipped' }, accessToken!!);
+    const updated = await statusMutation.run({ id: orderId, status: 'Shipped' }, accessToken!);
     setPendingId(null);
     if (updated) ordersQuery.refetch();
   };

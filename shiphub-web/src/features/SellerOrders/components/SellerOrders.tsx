@@ -12,8 +12,6 @@ import { ItemStatus } from '@/types';
 import { ShippingRatesModal } from '@/components/modals/ShippingRate/ShippingRateModal';
 import styles from './SellerOrders.module.css';
 
-const STATUS_OPTIONS = ['', 'Pending', 'Processing', 'Shipped'];
-
 export function SellerOrders() {
   const { accessToken } = useAuth();
 
@@ -34,7 +32,7 @@ export function SellerOrders() {
   }
 
   const itemsQuery = useAsync(fetchSellerItems, {
-        auto: [{ status, searchQuery: debouncedSearch, page, limit }, accessToken!!],
+        auto: [{ status, searchQuery: debouncedSearch, page, limit }, accessToken!],
   });
 
   const result = itemsQuery.data;

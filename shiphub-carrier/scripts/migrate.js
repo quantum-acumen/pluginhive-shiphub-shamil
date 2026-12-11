@@ -1,69 +1,71 @@
-
-import pg from 'pg';
-import { readdir, readFile } from 'node:fs/promises';
-import { dirname, resolve, basename } from 'node:path';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import {
+    ensurePostgresDatabaseExists,
+    getPostgresPool,
+    disconnectFromPostgres,
+} from '../src/config/postgres.js';
+
+import { logger } from '../src/shared/logger.js';
 import { config } from '../src/config/env.js';
-import { logger } from '../../shiphub-api/lib/logger.js';
 
-const { Client } = pg;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MIGRATIONS_DIR = path.join(__dirname, '../migrations');
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const migrationsDir = resolve(__dirname, '../migrations');
+const MIGRATION_LOCK_ID = 748392;
 
 async function runMigrations() {
-    const client = new Client({
-        connectionString: config.postgresUri,
-        application_name: 'mockcarrier-migrate',
-    });
+    const database = config.postgres.database;
+
+    // 1. Ensure the database exists.
+    await ensurePostgresDatabaseExists(database);
+
+    // 2. Use the same pool configuration as the application.
+    const pool = getPostgresPool(database);
+
+    // 3. Acquire a dedicated connection for the entire migration process.
+    const client = await pool.connect();
+
+    let lockAcquired = false;
 
     try {
-        await client.connect();
+        // Prevent concurrent migration processes.
+        await client.query(
+            'SELECT pg_advisory_lock($1)',
+            [MIGRATION_LOCK_ID]
+        );
 
-        logger.info('Connected to carrier PostgreSQL database');
+        lockAcquired = true;
 
         await client.query(`
             CREATE TABLE IF NOT EXISTS schema_migrations (
-                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                filename VARCHAR(255) NOT NULL UNIQUE,
+                version VARCHAR(255) PRIMARY KEY,
                 applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
         `);
 
-        // Prevent two migration runners from applying migrations together.
-        await client.query(`
-            SELECT pg_advisory_lock(781234567);
-        `);
+        const { rows } = await client.query(
+            'SELECT version FROM schema_migrations'
+        );
 
-        const files = (await readdir(migrationsDir))
-            .filter((file) => /^\d+_.+\.sql$/.test(file))
+        const applied = new Set(rows.map((row) => row.version));
+
+        const files = (await fs.readdir(MIGRATIONS_DIR))
+            .filter((file) => file.endsWith('.sql'))
             .sort();
 
-        const appliedResult = await client.query(
-            'SELECT filename FROM schema_migrations'
-        );
-
-        const applied = new Set(
-            appliedResult.rows.map((row) => row.filename)
-        );
-
-        for (const filename of files) {
-            if (applied.has(filename)) {
-                logger.warn(`Skipping ${filename}`);
+        for (const file of files) {
+            if (applied.has(file)) {
+                logger.info(`Skipping already applied: ${file}`);
                 continue;
             }
 
-            const filePath = resolve(migrationsDir, filename);
+            const filePath = path.join(MIGRATIONS_DIR, file);
+            const sql = await fs.readFile(filePath, 'utf8');
 
-            if (dirname(filePath) !== migrationsDir) {
-                throw new Error(`Invalid migration path: ${filename}`);
-            }
-
-            const sql = await readFile(filePath, 'utf8');
-
-            logger.warn(`Applying ${filename}`);
+            logger.info(`Applying migration: ${file}`);
 
             await client.query('BEGIN');
 
@@ -71,36 +73,55 @@ async function runMigrations() {
                 await client.query(sql);
 
                 await client.query(
-                    `INSERT INTO schema_migrations (filename)
-                     VALUES ($1)`,
-                    [basename(filename)]
+                    'INSERT INTO schema_migrations (version) VALUES ($1)',
+                    [file]
                 );
 
                 await client.query('COMMIT');
 
-                logger.info(`Applied ${filename}`);
+                logger.info(`Successfully applied: ${file}`);
             } catch (error) {
                 await client.query('ROLLBACK');
-                throw new Error(
-                    `Migration failed: ${filename}: ${error.message}`,
-                    { cause: error }
+
+                logger.error(`Failed on migration ${file}:`, error);
+                throw error;
+            }
+        }
+    } finally {
+        if (lockAcquired) {
+            try {
+                await client.query(
+                    'SELECT pg_advisory_unlock($1)',
+                    [MIGRATION_LOCK_ID]
                 );
+            } catch (error) {
+                logger.error('Failed to release migration lock:', error);
             }
         }
 
-        logger.info('All carrier migrations completed successfully');
-    } finally {
-        try {
-            await client.query('SELECT pg_advisory_unlock(781234567)');
-        } catch {
-            // Connection may already be unavailable.
-        }
-
-        await client.end();
+        client.release();
     }
 }
 
-runMigrations().catch((error) => {
-    logger.error('Carrier migration failed:', error);
-    process.exitCode = 1;
-});
+async function main() {
+    try {
+        logger.info('Starting mock-carrier PostgreSQL migrations', {
+            host: config.postgres.host,
+            port: config.postgres.port,
+            database: config.postgres.database,
+            user: config.postgres.user,
+            passwordConfigured: Boolean(config.postgres.password),
+        });
+
+        await runMigrations();
+
+        logger.info('All mock-carrier PostgreSQL migrations completed.');
+    } catch (error) {
+        logger.error('Mock-carrier PostgreSQL migration failed:', error);
+        process.exitCode = 1;
+    } finally {
+        await disconnectFromPostgres();
+    }
+}
+
+main();

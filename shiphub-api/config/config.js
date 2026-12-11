@@ -1,15 +1,19 @@
 import dotenv from 'dotenv';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const envPath = resolve(__dirname, '../../.env');
+const nodeEnv = process.env.NODE_ENV || 'development';
 
-// Load .env if present (in Docker, compose injects env vars & /run/secrets/* directly)
+const envPath = fileURLToPath(
+    new URL(`../../env/${nodeEnv}.env`, import.meta.url)
+);
+
 if (existsSync(envPath)) {
-    dotenv.config({ path: envPath });
+    dotenv.config({
+        path: envPath,
+        override: false,
+    });
 }
 
 export class ConfigValidationError extends Error {
@@ -20,20 +24,6 @@ export class ConfigValidationError extends Error {
     }
 }
 
-const DEFAULT_DEV_ORIGINS = [
-    'http://localhost:5173', // Vite frontend
-    'http://localhost:3000', // Local GraphQL / API testing
-    'http://localhost:4000', // Local GraphQL / API testing
-];
-
-function parseAllowedOrigins(raw) {
-    if (!raw) return DEFAULT_DEV_ORIGINS;
-
-    return raw
-        .split(',')
-        .map((origin) => origin.trim().replace(/\/$/, '')) // removes accidental trailing slashes
-        .filter(Boolean);
-}
 
 function readSecretFile(name, filePath, errors) {
     try {
@@ -71,6 +61,35 @@ export function loadConfig({ source = process.env } = {}) {
         }
 
         return value;
+    }
+
+    function boolean(name, fallback) {
+        const raw = source[name];
+
+        if (raw === undefined) {
+            sources[name] = 'default';
+            return fallback;
+        }
+
+        if (typeof raw === 'boolean') {
+            sources[name] = 'env';
+            return raw;
+        }
+
+        const value = String(raw).trim().toLowerCase();
+
+        if (['true', '1', 'yes'].includes(value)) {
+            sources[name] = 'env';
+            return true;
+        }
+
+        if (['false', '0', 'no'].includes(value)) {
+            sources[name] = 'env';
+            return false;
+        }
+
+        errors.push(`${name}: must be true or false`);
+        return fallback;
     }
 
     function integer(name, fallback, { min = 1, max = 65535 } = {}) {
@@ -114,9 +133,52 @@ export function loadConfig({ source = process.env } = {}) {
         return value;
     }
 
+    const nodeEnv = enumValue(
+        'NODE_ENV',
+        'development',
+        ['development', 'test', 'production']
+    );
 
-    const nodeEnv = string('NODE_ENV', 'development');
+    const rawWebOrigin = string(sources.WEB_ORIGIN, 'http://localhost:5173');
+
     const isProd = nodeEnv === 'production';
+
+    let webOrigin = '';
+
+    if (!rawWebOrigin) {
+        errors.push('WEB_ORIGIN: is required');
+    } else {
+        try {
+            const parsedOrigin = new URL(rawWebOrigin);
+
+            if (!['http:', 'https:'].includes(parsedOrigin.protocol)) {
+                errors.push('WEB_ORIGIN: must use HTTP or HTTPS');
+            }
+
+            if (isProd && parsedOrigin.protocol !== 'https:') {
+                errors.push('WEB_ORIGIN: must use HTTPS in production');
+            }
+
+            if (
+                parsedOrigin.username ||
+                parsedOrigin.password ||
+                parsedOrigin.pathname !== '/' ||
+                parsedOrigin.search ||
+                parsedOrigin.hash
+            ) {
+                errors.push(
+                    'WEB_ORIGIN: must be an origin only, without credentials, path, query, or fragment'
+                );
+            }
+
+            webOrigin = parsedOrigin.origin;
+        } catch {
+            errors.push(
+                'WEB_ORIGIN: must be a valid absolute HTTP(S) origin'
+            );
+        }
+    }
+
     const host = string('HOST', '0.0.0.0');
     const port = integer('PORT', 3000);
     const logLevel = enumValue('LOG_LEVEL', 'info', ['debug', 'info', 'warn', 'error']);
@@ -130,17 +192,8 @@ export function loadConfig({ source = process.env } = {}) {
     let pgUser = '';
     let pgPass = '';
     let postgresUri = source.POSTGRES_URI?.trim() || '';
-    let jwtSecret = source.JWT_SECRET?.trim() || '';
-
-    if(!jwtSecret) {
-        jwtSecret = secret('JWT_SECRET', 24)
-
-        if(jwtSecret) {
-            sources.JWT_SECRET = 'composed';
-        } else {
-            errors.push('JWT_SECRET: invalid jwtSecret.');
-        }
-    }
+    
+    const jwtSecret = secret('JWT_SECRET', 24);
 
     if (!postgresUri) {
         pgHost = string('PGHOST', 'postgres');
@@ -199,10 +252,6 @@ export function loadConfig({ source = process.env } = {}) {
         }
     }
 
-    if (errors.length > 0) {
-        throw new ConfigValidationError(errors);
-    }
-
     // Carrier integrations
     const mockExpressUrl = string(
         'MOCK_EXPRESS_URL',
@@ -217,7 +266,19 @@ export function loadConfig({ source = process.env } = {}) {
     const mockExpressApiKey = secret('MOCK_EXPRESS_API_KEY', 24);
     const swiftPostApiKey = secret('SWIFT_POST_API_KEY', 24);
 
-    const shiphubWebhookSecret = secret('SHIPHUB_WEBHOOK_SECRET', 24);
+    const webhookEnabled = boolean('WEBHOOK_ENABLED', true);
+
+    const mockExpressWebhookSecret = secret(
+        'MOCK_EXPRESS_WEBHOOK_SECRET',
+        24,
+        { required: webhookEnabled }
+    );
+
+    const swiftPostWebhookSecret = secret(
+        'SWIFT_POST_WEBHOOK_SECRET',
+        24,
+        { required: webhookEnabled }
+    );
 
     const carrierTimeoutMs = integer('CARRIER_TIMEOUT_MS', 3000, {
         min: 500,
@@ -237,6 +298,10 @@ export function loadConfig({ source = process.env } = {}) {
     };
 
     const mockCarrierScenario = string('MOCK_CARRIER_SCENARIO', '');
+
+    if (errors.length > 0) {
+        throw new ConfigValidationError(errors);
+    }
 
     return {
         nodeEnv,
@@ -264,9 +329,10 @@ export function loadConfig({ source = process.env } = {}) {
         carrierTimeoutMs,
         circuitBreaker,
         mockCarrierScenario,
-        mockExpressWebhookSecret: shiphubWebhookSecret,
-        swiftPostWebhookSecret: shiphubWebhookSecret,
-        allowedOrigins: parseAllowedOrigins(process.env.CORS_ORIGINS || process.env.WEB_ORIGIN),
+        mockExpressWebhookSecret: mockExpressWebhookSecret,
+        swiftPostWebhookSecret: swiftPostWebhookSecret,
+        webOrigin,
+        allowedOrigins: [webOrigin],
         sources,
     };
 }

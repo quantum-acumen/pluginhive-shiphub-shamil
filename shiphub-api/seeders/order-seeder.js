@@ -1,5 +1,4 @@
 
-import mongoose from 'mongoose';
 import { connectToMongoDb } from '../config/mongodb.js';
 import { postgresPool as pool } from '../config/postgres.js';
 import { Order } from '../models/mongoose-models/order-model.js';

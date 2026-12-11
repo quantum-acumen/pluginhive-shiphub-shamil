@@ -33,7 +33,7 @@ async function sendWebhook(event) {
         timestamp,
         body
     );
-
+    console.log(config.webhook.url)
     const response = await fetch(config.webhook.url, {
         method: "POST",
 

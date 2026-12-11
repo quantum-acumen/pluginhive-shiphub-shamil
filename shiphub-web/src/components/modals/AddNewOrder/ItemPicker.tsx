@@ -20,7 +20,7 @@ export function ItemPicker({ selected, onChange, error }: Readonly<Props>) {
 
   const { accessToken } = useAuth();
 
-  const catalog = useAsync(fetchCatalogItems, { auto: [{ searchQuery: debouncedSearch }, accessToken!!] });
+  const catalog = useAsync(fetchCatalogItems, { auto: [{ searchQuery: debouncedSearch }, accessToken!] });
   const results = catalog.data ?? [];
 
   const isSelected = (id: string) => selected.some((item) => item.item_id === id);

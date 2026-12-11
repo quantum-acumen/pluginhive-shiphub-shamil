@@ -1,22 +1,31 @@
 import { config } from '../config/config.js';
 
+const LEVELS = { debug: 0, info: 1, warn: 2, error: 3, silent: 4 };
+
+const shouldLog = (level) => {
+    const currentLevel = LEVELS[config.logLevel] ?? LEVELS.info;
+    return LEVELS[level] >= currentLevel
+};
+
 export const logger = {
-    debug: (message) => {
-        if (config.logLevel === 'debug') {
-        console.log(`[DEBUG] ${new Date().toISOString()}: ${message}`);
+    debug: (...args) => {
+        if (shouldLog('debug')) {
+            console.log(`[DEBUG] ${new Date().toISOString()}:`, ...args);
         }
     },
-    info: (message) => {
-        if (['debug', 'info'].includes(config.logLevel)) {
-        console.log(`[INFO] ${new Date().toISOString()}: ${message}`);
+    info: (...args) => {
+        if (shouldLog('info')) {
+            console.log(`[INFO] ${new Date().toISOString()}:`, ...args);
         }
     },
-    warn: (message) => {
-        if (['debug', 'info', 'warn'].includes(config.logLevel)) {
-        console.warn(`[WARN] ${new Date().toISOString()}: ${message}`);
+    warn: (...args) => {
+        if (shouldLog('warn')) {
+            console.warn(`[WARN] ${new Date().toISOString()}:`, ...args);
         }
     },
-    error: (message) => {
-        console.error(`[ERROR] ${new Date().toISOString()}: ${message}`);
-    }
+    error: (...args) => {
+        if (shouldLog('warn')) {
+            console.error(`[ERROR] ${new Date().toISOString()}:`, ...args);
+        }
+    },
 };

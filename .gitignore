@@ -1,6 +1,18 @@
 node modules/
-.env/
+**/.env
+.env
+*.env
+.env.*
 shiphub/node_modules/
 **/node_modules/
 
 /secrets/
+
+!*.env.example
+!.env.example
+
+# Local curl cookie jar
+cookies.txt
+
+# TypeScript build artifacts
+*.tsbuildinfo

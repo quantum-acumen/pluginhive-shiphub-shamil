@@ -1,9 +1,8 @@
 import express from 'express';
-import cors from 'cors';
 import { requestLogger } from './middleware/request-logging.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import routes from './routes/index.js';
-import { createHandler } from 'graphql-http/lib/use/express';;
+import { createHandler } from 'graphql-http/lib/use/express';
 import depthLimit from 'graphql-depth-limit';
 import { createContext } from './graphql/context.js';
 import { buildedSchema } from './graphql/index.js';
@@ -14,7 +13,7 @@ import { authLimiter, graphqlLimiter, webhookLimiter } from './security/rate-lim
 
 export function createApp() {
     const app = express();
-
+    
     app.set('trust proxy', 1);
     app.disable('x-powered-by');
 

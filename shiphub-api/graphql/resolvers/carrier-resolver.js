@@ -5,31 +5,14 @@ import { purchaseShippingLabel } from '../../services/carrier-booking.service.js
 import {
     getShippingRatesForItem,
 } from '../../services/shipping-rate.service.js';
+import { validateReqBody } from '../../validators/req-body.validator.js';
 
 export const carrierResolvers = {
-    Query: {
-        carrierShipment: async (_, { id }, ctx) => {
-            requireRole(ctx, ['SELLER']);
-
-            return getCarrierShipmentById({
-                shipmentId: id,
-                sellerId: ctx.user.sellerId,
-            });
-        },
-
-        carrierShipmentByItem: async (_, { itemId }, ctx) => {
-            requireRole(ctx, ['SELLER']);
-
-            return getCarrierShipmentByItem({
-                itemId,
-                sellerId: ctx.user.sellerId,
-            });
-        },
-    }, 
 
     Mutation: {
         getShippingRates: async (_, { input }, ctx) => {
             requireRole(ctx, ['SELLER']);
+            validateReqBody({ input })
         
             return await getShippingRatesForItem({
                 itemId: input.itemId,
@@ -39,6 +22,12 @@ export const carrierResolvers = {
 
         purchaseShippingLabel: async (_, { input }, ctx) => {
             requireRole(ctx, ['SELLER']);
+            validateReqBody(input, {
+                schema: {
+                    quoteId: "string",
+                    idempotencyKey: "string",
+                },
+            });
 
             return await purchaseShippingLabel({
                 quoteId: input.quoteId,
@@ -47,13 +36,5 @@ export const carrierResolvers = {
             });
         },
 
-        // refreshShipmentTracking: async (_, { shipmentId }, ctx) => {
-        //     requireRole(ctx, ['SELLER']);
-
-        //     return refreshShipmentTracking({
-        //         shipmentId,
-        //         sellerId: ctx.user.sellerId,
-        //     });
-        // },
     },
 };

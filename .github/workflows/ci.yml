@@ -1,0 +1,95 @@
+
+name: ShipHub CI
+
+on:
+  push:
+    branches:
+      - main
+      - iteration-5
+
+  pull_request:
+    branches:
+      - main
+      - iteration-5
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shiphub-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, Test and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            shiphub-api/package-lock.json
+            shiphub-web/package-lock.json
+            shiphub-carrier/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install application dependencies
+        run: |
+          npm ci --prefix shiphub-api
+          npm ci --prefix shiphub-web
+          npm ci --prefix shiphub-carrier
+
+      - name: Initialize environment files and secrets
+        run: |
+          node scripts/init-env.mjs
+          chmod 755 secrets
+          chmod 644 secrets/*
+          ls -ln secrets
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run API unit tests
+        run: npm test --prefix shiphub-api
+
+      # Start Docker environment required by integration tests
+      - name: Start E2E Docker stack
+        run: npm run test:stack
+
+      # Dump container status and MongoDB logs if stack startup or healthcheck fails
+      - name: Log Docker and MongoDB diagnostics on failure
+        if: failure()
+        run: |
+          echo "=== Container Status ==="
+          docker ps -a
+          echo "=== MongoDB Healthcheck Details ==="
+          docker inspect --format='{{json .State.Health}}' $(docker ps -aq --filter "ancestor=mongo:8.3.17") || true
+          echo "=== Docker Compose Logs ==="
+          docker logs shiphub_e2e-mongo-1 || true
+
+      # Run carrier tests against Docker services
+      - name: Run carrier tests
+        run: npm test --prefix shiphub-carrier
+
+      # Run API E2E tests
+      - name: Run API E2E tests
+        run: npm run test:e2e
+
+      # Always clean up Docker containers
+      - name: Stop E2E Docker stack
+        if: always()
+        run: npm run test:down
+
+      - name: Build frontend
+        run: npm run build

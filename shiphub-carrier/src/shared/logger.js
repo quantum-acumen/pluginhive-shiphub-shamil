@@ -16,7 +16,7 @@ export const logger = {
         console.warn(`[WARN] ${new Date().toISOString()}: ${message}`);
         }
     },
-    error: (message) => {
-        console.error(`[ERROR] ${new Date().toISOString()}: ${message}`);
+    error: (...args) => {
+        console.error(`[ERROR] ${new Date().toISOString()}: ${args}`);
     }
 };

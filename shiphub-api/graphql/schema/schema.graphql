@@ -280,30 +280,6 @@ type ShippingLabel {
     createdAt: String!
 }
 
-# Shipment
-
-type CarrierShipment {
-    id: ID!
-
-    itemId: ID!
-
-    carrier: CarrierCode!
-    trackingNumber: String
-
-    service: String
-
-    pricePaise: Int
-    weightGrams: Int!
-
-    status: ShipmentStatus!
-
-    label: ShippingLabel
-
-    createdAt: String!
-    updatedAt: String!
-}
-
-
 type Query {
     # Non-null because the resolver always returns an OrderPage.
     orders(page: Int = 1, limit: Int = 20, status: String, priority: Priority, search: String): OrderPage!
@@ -318,10 +294,6 @@ type Query {
     catalogItems(search: String, limit: Int): [CatlogItem]!
 
     sellerItems(filters: SellerItemFilter, page: Int = 1, limit: Int = 20): SellerItemPage!
-
-    carrierShipment(id: ID!): CarrierShipment
-
-    carrierShipmentByItem(itemId: ID!): CarrierShipment
 }
 
 type Mutation {
