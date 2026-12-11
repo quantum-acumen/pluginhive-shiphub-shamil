@@ -1,39 +1,49 @@
+
 import { useRef, useEffect, useCallback } from 'react';
 
-export function useDebouncedCallback<T extends (...args: any[]) => void>(
-  callback: T,
-  delay: number
+export function useDebouncedCallback<Args extends unknown[]>(
+    callback: (...args: Args) => void,
+    delay: number
 ) {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const callbackRef = useRef(callback);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const callbackRef = useRef(callback);
 
-  // Always keep the latest callback reference without resetting the timer
-  callbackRef.current = callback;
+    // Keep the latest callback without resetting an active timer.
+    useEffect(() => {
+        callbackRef.current = callback;
+    }, [callback]);
 
-  // Clean up any pending timer when the component unmounts
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
+    // Clean up pending timer on unmount.
+    useEffect(() => {
+        return () => {
+            if (timerRef.current !== null) {
+                clearTimeout(timerRef.current);
+                timerRef.current = null;
+            }
+        };
+    }, []);
 
-  const debounced = useCallback(
-    (...args: Parameters<T>) => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        callbackRef.current(...args);
-      }, delay);
-    },
-    [delay]
-  );
+    const debounced = useCallback(
+        (...args: Args) => {
+            if (timerRef.current !== null) {
+                clearTimeout(timerRef.current);
+            }
 
-  // Optional helper to cancel a pending call
-  const cancel = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
+            timerRef.current = setTimeout(() => {
+                timerRef.current = null;
+                callbackRef.current(...args);
+            }, delay);
+        },
+        [delay]
+    );
 
-  return { debounced, cancel };
+    // Cancel a pending call.
+    const cancel = useCallback(() => {
+        if (timerRef.current !== null) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+    }, []);
+
+    return { debounced, cancel };
 }

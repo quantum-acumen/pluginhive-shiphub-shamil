@@ -33,7 +33,7 @@ export function AddNewShipment({
             }
             
             // handling creation of new order without refreshing the whole page.
-            const newShipment = createShipment({ orderId, trackingNumber, carrier, idempotencyKey }, accessToken!!);
+            const newShipment = createShipment({ orderId, trackingNumber, carrier, idempotencyKey }, accessToken!);
             newShipment.then(shipment => {
                 hanldeCreateShipment(shipment);
                 setTrackingNumber('');

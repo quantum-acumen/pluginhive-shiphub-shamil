@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button/Button';
 import { DataTable, type Column } from '@/components/ui/Table/DataTable';
 import type { SellerItem } from '@/types/seller.types';
 
-export const sellerItemKey = (i: SellerItem) => `${i.orderId}-${i.item_id}`;
+const sellerItemKey = (i: SellerItem) => `${i.orderId}-${i.item_id}`;
 
 type SellerItemListProps = Readonly<{
     rows: SellerItem[];

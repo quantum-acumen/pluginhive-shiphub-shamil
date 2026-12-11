@@ -5,14 +5,15 @@ import {
 
 import { config } from '../config/config.js';
 
+/** cuurenlty same secret for both */
 const WEBHOOK_SECRETS = {
     MOCK_EXPRESS: config.mockExpressWebhookSecret,
-    SWIFT_POST: config.swiftPostWebhookSecret,
+    SWIFT_POST: config.mockExpressWebhookSecret,
 };
 
 export function verifyCarrierSignature(req, res, next) {
     try {
-        const carrierCode = req.params.carrierCode?.toUpperCase();
+        const carrierCode = req.body.carrier?.toUpperCase();
         const secret = WEBHOOK_SECRETS[carrierCode];
 
         if (!secret) {

@@ -12,7 +12,11 @@ export default [
       globals: globals.node,
     },
     rules: {
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      'no-unused-vars': ['error', { 
+        argsIgnorePattern: '^_', 
+        caughtErrorsIgnorePattern: '^_',
+        ignoreRestSiblings: true 
+     }],
       'no-constant-condition': 'error',
       eqeqeq: ['error', 'always'],
     },

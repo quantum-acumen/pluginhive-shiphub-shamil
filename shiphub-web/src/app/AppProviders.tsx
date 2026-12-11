@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
-import { AuthProvider } from "@/features/Auth/context/AuthContext";
+import { AuthProvider } from "@/features/Auth/context/AuthProvider";
 type AppProvidersProps = {
   children: ReactNode;
 };

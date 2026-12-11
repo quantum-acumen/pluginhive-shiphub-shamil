@@ -1,9 +1,10 @@
+
 import { fail, ok } from "../lib/validation.js";
 
 const ALLOWED_ORDER_FIELDS = new Set(['customer', 'priority', 'items']);
 const ALLOWED_PRIORITIES = new Set(['low', 'normal', 'high']);
 const MAX_ITEMS_PER_ORDER = 50;
-const MAX_CUSTOMER_LENGTH = 100; // matches orderSchema.customer maxlength
+const MAX_CUSTOMER_LENGTH = 100;
 
 /**
  * Business-rule validation. GraphQL already checks types; this checks content
@@ -17,47 +18,63 @@ export function validateNewOrder(input) {
         return fail({ body: 'Request body must be an object' });
     }
 
-    // Unknown fields (this is what stops a client from sending id / status / createdAt)
+    // Reject unknown fields.
     for (const field of Object.keys(input)) {
-        if (!ALLOWED_ORDER_FIELDS.has(field)) errors[field] = `${field} is not allowed`;
+        if (!ALLOWED_ORDER_FIELDS.has(field)) {
+            errors[field] = `${field} is not allowed`;
+        }
     }
 
-    // customer
-    const customer = typeof input.customer === 'string' ? input.customer.trim() : '';
-    if (!customer) errors.customer = 'customer is required';
-    else if (customer.length > MAX_CUSTOMER_LENGTH) {
+    // Customer.
+    const customer = typeof input.customer === 'string'
+        ? input.customer.trim()
+        : '';
+
+    if (!customer) {
+        errors.customer = 'customer is required';
+    } else if (customer.length > MAX_CUSTOMER_LENGTH) {
         errors.customer = `customer must be at most ${MAX_CUSTOMER_LENGTH} characters`;
     }
 
-    // priority (optional for non-GraphQL callers, defaults to normal)
+    // Priority.
     if (input.priority !== undefined && !ALLOWED_PRIORITIES.has(input.priority)) {
         errors.priority = 'Priority must be low, normal, or high';
     }
 
-    // items: [{ item_id }]
+    // Items: [{ item_id }]
     let itemIds = [];
+
     if (!Array.isArray(input.items) || input.items.length === 0) {
         errors.items = 'items must contain at least one item';
     } else if (input.items.length > MAX_ITEMS_PER_ORDER) {
         errors.items = `an order can have at most ${MAX_ITEMS_PER_ORDER} items`;
     } else {
         itemIds = input.items.map((item) => item?.item_id);
+
         const ITEM_ID_REGEX = /^ITEM-\d+$/i;
 
-        if (!itemIds.every((id) => typeof id === 'string' && ITEM_ID_REGEX.test(id.trim()))) {
+        if (!itemIds.every(
+            (id) => typeof id === 'string' && ITEM_ID_REGEX.test(id.trim())
+        )) {
             errors.items = 'every item needs a valid item_id (e.g. ITEM-001)';
-        } else if (new Set(itemIds.map((id) => id.trim())).size !== itemIds.length) {
-            errors.items = 'the same item cannot be added twice';
+        } else {
+            const normalizedIds = itemIds.map(
+                (id) => id.trim().toLowerCase()
+            );
+
+            if (new Set(normalizedIds).size !== normalizedIds.length) {
+                errors.items = 'the same item cannot be added twice';
+            }
         }
     }
 
-    if (Object.keys(errors).length > 0) return fail(errors);
+    if (Object.keys(errors).length > 0) {
+        return fail(errors);
+    }
 
-    return ok(
-        {
-            customer,
-            priority: input.priority ?? 'normal',
-            itemIds,
-        }
-    )
+    return ok({
+        customer,
+        priority: input.priority ?? 'normal',
+        itemIds,
+    });
 }

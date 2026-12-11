@@ -47,32 +47,59 @@ export async function checkPostgresConnection() {
 }
 
 export async function ensurePostgresDatabaseExists(database) {
-  if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(database)) {
-    throw new Error('PostgreSQL database name contains unsupported characters');
-  }
-
-  const client = new Client({
-    host: config.postgres.host,
-    port: config.postgres.port,
-    database: config.postgres.database,
-    user: config.postgres.user,
-    password: config.postgres.password,
-    connectionTimeoutMillis: 5_000,
-  });
-
-  await client.connect();
-  try {
-    const result = await client.query(
-      'SELECT 1 FROM pg_database WHERE datname = $1',
-      [database],
-    );
-    if (result.rowCount === 0) {
-      await client.query(`CREATE DATABASE "${database}"`);
-      logger.info(`Created PostgreSQL test database "${database}"`);
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(database)) {
+        throw new Error(
+            'PostgreSQL database name contains unsupported characters'
+        );
     }
-  } finally {
-    await client.end();
-  }
+
+    const client = new Client({
+        host: config.postgres.host,
+        port: config.postgres.port,
+
+        // Connect to an existing maintenance database.
+        database: 'postgres',
+
+        user: config.postgres.user,
+        password: config.postgres.password,
+        connectionTimeoutMillis: 5000,
+    });
+
+    await client.connect();
+
+    try {
+        const result = await client.query(
+            `
+            SELECT 1
+            FROM pg_database
+            WHERE datname = $1
+            `,
+            [database]
+        );
+
+        if (result.rowCount === 0) {
+            try {
+                await client.query(
+                    `CREATE DATABASE "${database}"`
+                );
+
+                logger.info(
+                    `Created PostgreSQL database "${database}"`
+                );
+            } catch (error) {
+                // Another process may have created it concurrently.
+                if (error.code !== '42P04') {
+                    throw error;
+                }
+            }
+        } else {
+            logger.info(
+                `PostgreSQL database "${database}" already exists`
+            );
+        }
+    } finally {
+        await client.end();
+    }
 }
 
 export async function disconnectFromPostgres() {

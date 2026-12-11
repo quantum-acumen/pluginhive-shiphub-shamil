@@ -1,4 +1,4 @@
-import type { Order, OrderSummary } from '../../../types';
+import type { OrderSummary } from '../../../types';
 import styles from './StatusSummary.module.css';
 
 export function StatusSummary({ orders }: { orders: OrderSummary[] }) {

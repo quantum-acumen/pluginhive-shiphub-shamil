@@ -237,7 +237,7 @@ export function loadConfig({ source = process.env } = {}) {
 
     const webhookUrl = string('SHIPHUB_WEBHOOK_URL', '');
 
-    const webhookSecret = secret('SHIPHUB_WEBHOOK_SECRET', 24, {
+    const mockExpress_webhook_secret = secret('MOCK_EXPRESS_WEBHOOK_SECRET', 24, {
         required: webhookEnabled,
     });
 
@@ -253,10 +253,11 @@ export function loadConfig({ source = process.env } = {}) {
         }
     }
 
+    // currenlty using same secrets for both carriers, 
     const webhook = {
         enabled: webhookEnabled,
         url: webhookUrl,
-        secret: webhookSecret,
+        secret: mockExpress_webhook_secret,
 
         timeoutMs: integer('WEBHOOK_TIMEOUT_MS', 10000, {
             min: 1000,

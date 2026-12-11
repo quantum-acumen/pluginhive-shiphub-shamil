@@ -12,6 +12,7 @@ import {
     REFRESH_COOKIE,
 } from '../lib/cookie.js';
 import { HttpError } from '../lib/http-error.js';
+import { logger } from '../lib/logger.js';
 
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
 
@@ -37,7 +38,7 @@ export async function loginController(req, res, next) {
         }
 
         const result = await login({ email, password });
-
+        
         setRefreshCookie(
             res,
             result.refreshToken,
@@ -54,6 +55,7 @@ export async function loginController(req, res, next) {
             },
         });
     } catch (error) {
+        logger.debug(error)
         next(error);
     }
 }
@@ -65,10 +67,10 @@ export async function refreshController(req, res, next) {
         const refreshToken = readCookie(req, REFRESH_COOKIE);
 
         if (!refreshToken) {
-        return res.status(401).json({
-            success: false,
-            message: 'Refresh token is missing',
-        });
+            return res.status(401).json({
+                success: false,
+                message: 'Refresh token is missing',
+            });
         }
 
         const result = await refreshAccessToken(refreshToken);

@@ -34,7 +34,7 @@ export function ShippingRatesModal({ item, onClose, onPurchased }: Props) {
   const keys = useRef(new Map<string, string>());
 
   const ratesQuery = useAsync(getShippingRates, {
-    auto: [{ itemId: item.item_id }, accessToken!!],
+    auto: [{ itemId: item.item_id }, accessToken!],
   });
   const purchase = useAsync(purchaseShippingLabel);
 
@@ -57,7 +57,7 @@ export function ShippingRatesModal({ item, onClose, onPurchased }: Props) {
       keys.current.set(rate.quoteId, key);
     }
     setBuyingId(rate.quoteId);
-    const result = await purchase.run({ quoteId: rate.quoteId, idempotencyKey: key }, accessToken!!);
+    const result = await purchase.run({ quoteId: rate.quoteId, idempotencyKey: key }, accessToken!);
     setBuyingId(null);
     if (result) {
       setLabel(result);

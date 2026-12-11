@@ -1,5 +1,5 @@
 import app from "./app.js";
-import { connectToPostgres, disconnectFromPostgres } from "./config/postgres.js"
+import { connectToPostgres, disconnectFromPostgres, ensurePostgresDatabaseExists } from "./config/postgres.js"
 import { logger } from "./shared/logger.js"
 import { config } from "./config/env.js";
 
@@ -36,6 +36,7 @@ async function shutdown(signal) {
 }
 
 async function main() {
+    await ensurePostgresDatabaseExists(config.postgres.database)
     await connectToPostgres();
 
     server = app.listen(config.port, () => {

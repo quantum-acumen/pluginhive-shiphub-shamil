@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { paginateArrayItems, buildPaginatedResponse } from '../utils/pagination';
+import { paginateArrayItems, buildPaginatedResponse } from '../utils/pagination.js';
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 // ---------- paginateArrayItems ----------

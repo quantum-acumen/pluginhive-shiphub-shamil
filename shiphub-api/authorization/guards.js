@@ -29,9 +29,6 @@ export function requireRole(ctx, allowedRoles) {
     return user;
 }
 
-/**
- * 3. Shortcut for admin-only queries and mutations (where role === 'admin' and sub === 'admin').
- */
 export function requireAdmin(ctx) {
     const user = requireRole(ctx, ["ADMIN"]);
     
@@ -44,15 +41,10 @@ export function requireAdmin(ctx) {
     return user;
 }
 
-/**
- * 4. Enforces multi-tenant seller isolation using JWT `sub`:
- * - If role === 'seller': verifies `user.sub` matches `targetSellerId` (if provided) and returns Number(user.sub).
- * - If role === 'admin': allows access to any `targetSellerId` (or returns null for global queries).
- */
 export function requireSellerScope(ctx, targetSellerId = null) {
-    const user = requireRole(ctx, ["seller", "admin"]);
+    const user = requireRole(ctx, ["SELLER", "ADMIN"]);
 
-    if (user.role === "seller") {
+    if (user.role === "SELLER") {
         const ownSellerId = Number(user.sub);
         if (!Number.isSafeInteger(ownSellerId) || ownSellerId < 1) {
         throw new GraphQLError("Invalid seller subject scope", {
