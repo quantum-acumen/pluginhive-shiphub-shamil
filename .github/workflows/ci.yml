@@ -50,6 +50,13 @@ jobs:
           npm ci --prefix shiphub-web
           npm ci --prefix shiphub-carrier
 
+      - name: Initialize environment files and secrets
+        run: |
+          node scripts/init-env.mjs
+          chmod 755 secrets
+          chmod 644 secrets/*
+          ls -ln secrets
+
       - name: Run lint
         run: npm run lint
 
@@ -59,6 +66,17 @@ jobs:
       # Start Docker environment required by integration tests
       - name: Start E2E Docker stack
         run: npm run test:stack
+
+      # Dump container status and MongoDB logs if stack startup or healthcheck fails
+      - name: Log Docker and MongoDB diagnostics on failure
+        if: failure()
+        run: |
+          echo "=== Container Status ==="
+          docker ps -a
+          echo "=== MongoDB Healthcheck Details ==="
+          docker inspect --format='{{json .State.Health}}' $(docker ps -aq --filter "ancestor=mongo:8.3.17") || true
+          echo "=== Docker Compose Logs ==="
+          docker logs shiphub_e2e-mongo-1 || true
 
       # Run carrier tests against Docker services
       - name: Run carrier tests
