@@ -22,6 +22,9 @@ x-api-env: &api-env
   MOCK_EXPRESS_WEBHOOK_SECRET_FILE: /run/secrets/mock_express_webhook_secret
   SWIFT_POST_WEBHOOK_SECRET_FILE: /run/secrets/swift_post_webhook_secret
 
+  AWS_ACCESS_KEY_ID_FILE: /run/secrets/aws_access_key
+  AWS_SECRET_ACCESS_KEY_FILE: /run/secrets/aws_secret_key
+
 x-carrier-env: &carrier-env
   PGHOST: postgres
   PGPORT: 5432
