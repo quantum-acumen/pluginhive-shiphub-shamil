@@ -63,6 +63,17 @@ jobs:
       - name: Start E2E Docker stack
         run: npm run test:stack
 
+      # Dump container status and MongoDB logs if stack startup or healthcheck fails
+      - name: Log Docker and MongoDB diagnostics on failure
+        if: failure()
+        run: |
+          echo "=== Container Status ==="
+          docker ps -a
+          echo "=== MongoDB Healthcheck Details ==="
+          docker inspect --format='{{json .State.Health}}' $(docker ps -aq --filter "ancestor=mongo:8.3.17") || true
+          echo "=== Docker Compose Logs ==="
+          docker compose logs --tail=100
+
       # Run carrier tests against Docker services
       - name: Run carrier tests
         run: npm test --prefix shiphub-carrier
