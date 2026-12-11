@@ -53,7 +53,9 @@ jobs:
       - name: Initialize environment files and secrets
         run: |
           node scripts/init-env.mjs
-          chmod 644 secrets/
+          chmod 755 secrets
+          chmod 644 secrets/*
+          ls -ln secrets
 
       - name: Run lint
         run: npm run lint
