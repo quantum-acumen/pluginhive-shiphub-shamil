@@ -1,4 +1,5 @@
 import type { PickupAddress, Seller } from './seller.types';
+import { Shipment } from './shipment.types';
 
 export const ITEM_STATUSES = [
     'BOOKING',
@@ -43,6 +44,8 @@ export interface OrderItem {
   status: ItemStatus;
   pickUpAdress: PickupAddress;
   seller?: Seller;
+
+  shipment?: Shipment | null;
 }
 
 export interface Order {
