@@ -127,6 +127,42 @@ type OrderPage {
     pageInfo: PageInfo!
 }
 
+type TrackingEvent {
+    eventId: ID
+    status: String!
+    description: String
+    location: String
+    occurredAt: String!
+}
+
+type Shipment {
+    id: ID!
+    shipmentReference: String!
+
+    itemId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String
+
+    trackingNumber: String
+
+    service: String
+    serviceName: String
+
+    pricePaise: Int
+    currency: String
+
+    status: ShipmentStatus!
+    carrierStatus: String
+
+    labelUrl: String
+
+    trackingEvents: [TrackingEvent!]!
+
+    createdAt: String!
+    updatedAt: String
+}
+
 type ShippedItemPage {
     # The page always contains a data array, even when empty.
     data: [OrderItem!]!
@@ -160,6 +196,7 @@ type SellerItem {
     type: String
     status: String!
     pickUpAdress: PickupAdress
+    shipment: Shipment
 }
 
 type SellerItemPage {
@@ -192,6 +229,9 @@ enum ShipmentStatus {
     DELIVERED
     FAILED
     CANCELLED
+    UNKNOWN
+    RETURNED
+    RETURN_INITIATED
 }
 
 # Inputs
@@ -267,7 +307,7 @@ type ShippingLabel {
     carrier: CarrierCode!
     carrierName: String!
 
-    trackingNumber: String!
+    trackingNumber: String
     labelUrl: String
 
     service: String!
