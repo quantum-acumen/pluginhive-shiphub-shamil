@@ -5,9 +5,23 @@ import { getSellerById, getSellerItems } from '../../services/seller.service.js'
 import { requireAdmin, requireRole } from '../../authorization/guards.js';
 import { validateReqBody } from '../../validators/req-body.validator.js';
 
+const getShipmentForItem = (item, loaders) => {
+    if (!item.item_id) {
+        return null;
+    }
+
+    return loaders.shipmentByItem.load(String(item.item_id));
+};
+
 const shipmentStatus = async (item, _args, { loaders }) => {
-    const shipment = await loaders.shipmentByItem.load(String(item.item_id));
+    const shipment = await getShipmentForItem(item, loaders);
+
     return shipment?.status ?? item.status;
+};
+
+const shipmentResolver = async (item, _args, { loaders }) => {
+   return await getShipmentForItem(item, loaders);
+ 
 };
 
 export const orderResolvers = {
@@ -84,8 +98,9 @@ export const orderResolvers = {
         },
     },
 
-    SellerItem: {                     // new block
+    SellerItem: {                    
         status: shipmentStatus,
+        shipment: shipmentResolver,
     },
     
     Seller: {
