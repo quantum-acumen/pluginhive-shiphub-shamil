@@ -12,6 +12,7 @@ import { ItemStatus } from '@/types';
 import { ShippingRatesModal } from '@/components/modals/ShippingRate/ShippingRateModal';
 import styles from './SellerOrders.module.css';
 import { useLiveSellerItems } from '@/hooks/useLiveSellerItems';
+import { ShipmentHistoryModal } from '@/components/modals/ShipmentHistory/ShipmentHistoryModal';
 
 export function SellerOrders() {
   const { accessToken } = useAuth();
@@ -22,6 +23,7 @@ export function SellerOrders() {
   const [limit, setLimit] = useState(10);
   const [rateItem, setRateItem] = useState<SellerItem | null>(null);
   const [statusOverrides, setStatusOverrides] = useState<Record<string, ItemStatus>>({});
+  const [historyItem, setHistoryItem] = useState<SellerItem | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 400);
 
@@ -85,42 +87,50 @@ export function SellerOrders() {
         </p>
       )} */}
 
-      <AsyncState
+    <AsyncState
         what="orders"
         loading={itemsQuery.loading && !result}
         error={itemsQuery.error}
         onRetry={itemsQuery.refetch}
-      >
+    >
         <div
-          className={itemsQuery.loading ? styles.refreshing : undefined}
-          aria-busy={itemsQuery.loading}
+            className={itemsQuery.loading ? styles.refreshing : undefined}
+            aria-busy={itemsQuery.loading}
         >
-          <SellerItemList
-            rows={rows}
-            hasFilters={hasFilters}
-            onViewRates={setRateItem}
-          />
+            <SellerItemList
+                rows={rows}
+                hasFilters={hasFilters}
+                onViewRates={setRateItem}
+                onViewShipment={setHistoryItem}
+            />
         </div>
 
         {result && rows.length > 0 && (
-          <Pagination
+            <Pagination
             pagination={result}
             count={rows.length}
             loading={itemsQuery.loading}
             handlePageChange={setPage}
             handleLimitChange={handleLimitChange}
-          />
+            />
         )}
 
         {rateItem && (
             <ShippingRatesModal
                 item={rateItem}
                 onClose={() => setRateItem(null)}
-//   onPurchased: (item_id: string, status: ItemStatus) => void;      // parent refetches the list
+    //   onPurchased: (item_id: string, status: ItemStatus) => void;      // parent refetches the list
                 onPurchased={handleItemPurchased} // 
             />
         )}
-      </AsyncState>
+
+        {historyItem && (
+            <ShipmentHistoryModal
+                item={historyItem}
+                onClose={() => setHistoryItem(null)}
+            />
+        )}
+    </AsyncState>
     </section>
   );
 }
