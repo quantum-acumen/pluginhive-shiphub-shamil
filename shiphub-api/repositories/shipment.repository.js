@@ -824,3 +824,42 @@ export async function findItemIdsByShipmentStatus(sellerId, statuses, db = pool)
 
     return rows.map((r) => r.item_id);
 }
+
+
+export async function findShipmentForLabel({
+    reference,
+    carrierCode,
+    trackingNumber,
+}) {
+    const result = await pool.query(
+        `
+        SELECT id, shipment_reference, tracking_number
+        FROM shipments
+        WHERE shipment_reference = $1
+          AND carrier_code = $2
+          AND tracking_number = $3
+        LIMIT 1
+        `,
+        [reference, carrierCode, trackingNumber]
+    );
+
+    return result.rows[0] ?? null;
+}
+
+export async function saveShipmentLabel({
+    shipmentId,
+    labelKey,
+}) {
+    const result = await pool.query(
+        `
+        UPDATE shipments
+        SET label_url = $2,
+            updated_at = NOW()
+        WHERE id = $1
+        RETURNING id, label_url
+        `,
+        [shipmentId, labelKey]
+    );
+
+    return result.rows[0] ?? null;
+}
