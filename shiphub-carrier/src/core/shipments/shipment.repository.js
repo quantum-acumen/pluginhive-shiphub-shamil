@@ -10,7 +10,9 @@ import {
 
 import { createShipmentFingerprint } from "../../shared/fingerprint.js";
 
-import { insertTrackingOutboxEvent } from "../webhooks/outbox.repository.js";
+import { generateShippingLabelSvg } from "../../utils/shipping-label.util.js"
+
+import { insertLabelCreatedOutboxEvent, insertTrackingOutboxEvent } from "../webhooks/outbox.repository.js";
 
 export class ShipmentReferenceConflictError extends Error {
     constructor() {
@@ -192,6 +194,22 @@ export async function createShipmentRecord(input) {
                 shipment.id,
                 initialDelay
             ]
+        );
+
+        const labelSvg = generateShippingLabelSvg({
+            carrierCode,
+            shipmentId: shipment.id,
+            trackingNumber,
+            fromPincode,
+            toPincode,
+            weightGrams,
+            serviceCode,
+        });
+
+        await insertLabelCreatedOutboxEvent(
+            client,
+            shipment,
+            labelSvg
         );
 
         await client.query("COMMIT");

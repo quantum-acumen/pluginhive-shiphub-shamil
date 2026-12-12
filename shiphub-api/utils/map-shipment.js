@@ -1,4 +1,6 @@
-export function mapShipment(row) {
+import { getShipmentLabelUrl } from "./shipment-label.util.js";
+
+export async function mapShipment(row) {
     if (!row) return null;
 
     return {
@@ -15,7 +17,7 @@ export function mapShipment(row) {
 
         carrierShipmentId: row.carrier_shipment_id,
         trackingNumber: row.tracking_number,
-        labelUrl: row.label_url,
+        labelUrl: row.label_url ? await getShipmentLabelUrl({labelMeta: row.label_url}) : null,
 
         service: row.service_code,
         serviceName: row.service_name,

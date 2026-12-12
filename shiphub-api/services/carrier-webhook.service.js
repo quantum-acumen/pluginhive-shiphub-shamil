@@ -1,11 +1,9 @@
 
 import { HttpError } from '../lib/http-error.js';
-
 import { normalizeCarrierWebhook } from '../integrations/carriers/adapters/webhook-adapter.js';
-
-import {
-    publishShipmentWebhook,
-} from '../queues/shipment-webhook.queue.js';
+import { publishShipmentWebhook } from '../queues/shipment-webhook.queue.js';
+import { uploadShipmentLabel } from '../utils/shipment-label.util.js';
+import { saveShipmentLabel, findShipmentForLabel } from '../repositories/shipment.repository.js';
 
 import { STATUS_MAP } from './shipment-webhook-processor.service.js';
 
@@ -13,17 +11,77 @@ import { STATUS_MAP } from './shipment-webhook-processor.service.js';
 // means a status accepted here can never fail forever in the worker.
 export const SUPPORTED_STATUSES = new Set(Object.keys(STATUS_MAP));
 
-export async function handleCarrierWebhook({
+async function handleLabelCreatedWebhook({
     carrierCode,
     payload,
 }) {
-    // 1. Normalize carrier-specific payload.
+    const {
+        event_id: eventId,
+        event_type: eventType,
+        reference,
+        tracking_number: trackingNumber,
+        label,
+    } = payload;
+
+    if (
+        eventType !== 'SHIPMENT_LABEL_CREATED' ||
+        typeof eventId !== 'string' ||
+        !eventId.trim() ||
+        typeof reference !== 'string' ||
+        !reference.trim() ||
+        typeof trackingNumber !== 'string' ||
+        !trackingNumber.trim() ||
+        label?.content_type !== 'image/svg+xml' ||
+        typeof label?.content !== 'string' ||
+        !label.content.trim()
+    ) {
+        throw HttpError.badRequest(
+            'Invalid shipment label webhook payload'
+        );
+    }
+
+    // Basic SVG validation.
+    if (!label.content.trimStart().startsWith('<svg')) {
+        throw HttpError.badRequest('Invalid SVG label content');
+    }
+
+
+    const shipment = await findShipmentForLabel ({
+        reference,
+        carrierCode,
+        trackingNumber,
+    })
+
+    // 1. Upload to private S3.
+    const labelKey = await uploadShipmentLabel({
+        shipmentId: shipment.id,
+        svg: label.content,
+    });
+
+    // 2. Save S3 object key in existing shipment record
+    // .
+    const updatedSshipment = await saveShipmentLabel({
+        shipmentId: shipment.id,
+        labelKey,
+    });
+
+    return {
+        received: true,
+        uploaded: true,
+        shipmentId: updatedSshipment.id,
+        labelKey: updatedSshipment.label_url,
+    };
+}
+
+async function handleTrackingWebhook({
+    carrierCode,
+    payload,
+}) {
     const event = normalizeCarrierWebhook(
         carrierCode,
         payload
     );
 
-    // 2. Validate normalized event.
     if (
         typeof event.eventId !== 'string' ||
         !event.eventId.trim() ||
@@ -51,7 +109,6 @@ export async function handleCarrierWebhook({
         );
     }
 
-    // 3. Publish normalized event.
     const message = {
         version: 1,
         type: 'SHIPMENT.TRACKING_UPDATED',
@@ -62,10 +119,26 @@ export async function handleCarrierWebhook({
 
     const result = await publishShipmentWebhook(message);
 
-    // 4. Acknowledge webhook receipt.
     return {
         received: true,
         queued: true,
         messageId: result.messageId,
     };
+}
+
+export async function handleCarrierWebhook({
+    carrierCode,
+    payload,
+}) {
+    if (payload?.event_type?.toUpperCase() === 'SHIPMENT_LABEL_CREATED') {
+        return handleLabelCreatedWebhook({
+            carrierCode,
+            payload,
+        });
+    }
+
+    return handleTrackingWebhook({
+        carrierCode,
+        payload,
+    });
 }
