@@ -299,7 +299,7 @@ export function loadConfig({ source = process.env } = {}) {
     const awsAccessKey = secret('AWS_ACCESS_KEY_ID');
     const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY');
     const awsRegion = secret('AWS_REGION')
-    const shipmentWebhookQueueUrl = secret('SHIPMENT_WEBHOOK_QUEUE_URL')
+    const shipmentWebhookQueueUrl = secret('S3_SHIPMENT_LABELS_BUCKET')
 
     const apiInternalKey = secret('INTERNAL_API_KEY')
 

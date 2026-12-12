@@ -16,6 +16,7 @@
     "test:stack": "cross-env API_ENV_FILE=./env/test.env CARRIER_ENV_FILE=./shiphub-carrier/env/test.env docker compose -p shiphub_e2e up -d --build",
     "test:down": "docker compose -p shiphub_e2e down",
     "test:e2e": "node --env-file=./env/.env.e2e --test \"shiphub-api/tests/e2e/*.e2e.test.mjs\"",
+    "boundary:evidence": "npm run boundary:evidence --prefix shiphub-api",
 
     "lint": "npm --prefix shiphub-api run lint && npm --prefix shiphub-web run lint && npm --prefix shiphub-carrier run lint",
     "build": "npm run build --prefix shiphub-web",
