@@ -9,6 +9,7 @@
     "test:e2e": "node --env-file=./env/.env.e2e --test \"tests/e2e/*.e2e.test.mjs\"",
     "start": "NODE_ENV=production node server.js",
     "dev": "nodemon -L -e js,mjs,json,graphql server.js",
+    "boundary:evidence": "node scripts/generate-boundary-evidence.js",
     "docker:check": "docker build --check .",
     "check": "npm run lint && npm shiphub-test && npm run docker:check",
     "shiphub-test": "node --test tests/unit-test.js",
@@ -24,7 +25,9 @@
   "description": "",
   "type": "module",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@aws-sdk/client-sqs": "^3.1188.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "cors": "2.8.6",
     "dataloader": "^2.2.3",
     "dotenv": "18.0.9",

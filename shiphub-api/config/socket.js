@@ -61,7 +61,7 @@ export function initSocket(httpServer) {
 
   io.on('connection', (socket) => {
     logger.debug('[Socket] Namespace connected:', socket.id);
-    clogger.debug('[Socket] User:', socket.user);
+    logger.debug('[Socket] User:', socket.user);
 
     registerSocketHandlers(io, socket);
 
