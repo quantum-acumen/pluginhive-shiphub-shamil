@@ -10,6 +10,7 @@ import {
 
 import { processShipmentWebhook } from '../services/shipment-webhook-processor.service.js';
 import { logger } from '../lib/logger.js';
+import { PermanentError } from '../lib/permanent-error.js';
 import { runWithCorrelation } from '../lib/correlation-context.js';
 import { performance } from 'node:perf_hooks';
 import { recordWebhookProcessing } from '../lib/metrics.js';
@@ -76,7 +77,7 @@ export function startTrackingResultWorker({
 
             try {
                 if (!payload || !message.ReceiptHandle) {
-                    throw new Error('Invalid SQS message structure');
+                    throw new PermanentError('Invalid SQS message structure');
                 }
 
                 const result = await processShipmentWebhook(payload);
@@ -118,8 +119,28 @@ export function startTrackingResultWorker({
                     error,
                 });
 
-                // Do not delete failed messages.
-                // Let SQS retry and apply its configured DLQ redrive policy.
+                // Permanent failures will never succeed: delete them.
+                if (error instanceof PermanentError && message.ReceiptHandle) {
+                    try {
+                        await acknowledgeTrackingResult(message.ReceiptHandle);
+                        logger.warn('Shipment webhook dropped (permanent failure)', {
+                            event: 'queue.message.dropped',
+                            outcome: 'dropped',
+                            ...base,
+                        });
+                    } catch (deleteError) {
+                        logger.error('Failed to delete shipment webhook', {
+                            event: 'queue.delete.failed',
+                            outcome: 'failure',
+                            ...base,
+                            error: deleteError,
+                        });
+                    }
+                    return;
+                }
+
+                // Temporary failure: let SQS retry later and apply its
+                // configured DLQ redrive policy after maxReceiveCount.
                 if (message.ReceiptHandle) {
                     try {
                         const retryDelay = getRetryDelay(receiveCount);

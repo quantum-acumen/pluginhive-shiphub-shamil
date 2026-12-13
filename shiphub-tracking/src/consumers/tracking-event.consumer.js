@@ -7,6 +7,7 @@ import {
 } from '../queues/tracking-event.queue.js';
 import { processTrackingEvent } from '../modules/tracking/tracking-event.processor.js';
 import { logger } from '../lib/logger.js';
+import { PermanentError } from '../lib/permanent-error.js';
 import { env } from '../config/env.js';
 import { runWithCorrelation } from '../lib/correlation-context.js';
 import { performance } from 'node:perf_hooks';
@@ -55,7 +56,7 @@ export function startTrackingEventConsumer({
 
             try {
                 if (!event || !message.ReceiptHandle) {
-                    throw new Error('Invalid SQS message');
+                    throw new PermanentError('Invalid SQS message');
                 }
 
                 const result = await processTrackingEvent(event);
@@ -98,6 +99,26 @@ export function startTrackingEventConsumer({
                     durationMs: Math.round(performance.now() - startedAt),
                     error,
                 });
+
+                if (error instanceof PermanentError && message.ReceiptHandle) {
+                    // Will never succeed: delete instead of retrying.
+                    try {
+                        await acknowledgeTrackingEvent(message.ReceiptHandle);
+                        logger.warn('Tracking event dropped (permanent failure)', {
+                            event: 'queue.message.dropped',
+                            outcome: 'dropped',
+                            ...base,
+                        });
+                    } catch (deleteError) {
+                        logger.error('Could not delete SQS message', {
+                            event: 'queue.delete.failed',
+                            outcome: 'failure',
+                            ...base,
+                            error: deleteError,
+                        });
+                    }
+                    return;
+                }
 
                 try {
                     await retryTrackingEvent(message.ReceiptHandle, retryDelaySeconds);
