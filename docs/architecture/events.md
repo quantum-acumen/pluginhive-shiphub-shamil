@@ -81,6 +81,22 @@ Redrive policy on each source queue:
 
 `shiphub-tracking` has no S3 access.
 
+**Labels uploaded before the `labels/` prefix** were stored at the bucket root
+(`<shipmentId>.svg`). Each shipment keeps the key it was uploaded with, so its
+signed link still points at the root object, which the policy below does not
+allow. Move them once, then nothing outside the two prefixes is needed:
+
+```bash
+aws s3 mv s3://<labels-bucket>/ s3://<labels-bucket>/labels/ --recursive --exclude "*" --include "*.svg" --exclude "*/*"
+```
+
+```sql
+-- shiphub DB: point stored label keys at the new location
+UPDATE shipments
+SET label_url = jsonb_set(label_url::jsonb, '{key}', to_jsonb('labels/' || (label_url::jsonb->>'key')))::text
+WHERE label_url LIKE '{%' AND label_url::jsonb->>'key' NOT LIKE '%/%';
+```
+
 ## IAM
 
 Least privilege, one policy per service. No `*` actions and no `*` resources:
