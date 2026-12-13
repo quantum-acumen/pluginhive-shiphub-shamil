@@ -2,9 +2,7 @@
 import { connectToMongoDb, disconnectFromMongodb } from "./config/mongodb.js";
 import { connectToPostgres, disconnectFromPostgres } from "./config/postgres.js";
 
-import {
-    startShipmentWebhookWorker,
-} from './workers/shipment-webhook.worker.js';
+import { startTrackingResultWorker} from './workers/tracking-result.worker.js';
 
 import { logger } from './lib/logger.js';
 
@@ -41,7 +39,7 @@ async function main() {
 
     await Promise.all([connectToMongoDb(), connectToPostgres()]);
 
-    shipmentWebhookWorker = startShipmentWebhookWorker();
+    shipmentWebhookWorker = startTrackingResultWorker();
 
     process.once('SIGINT', () => {
         void shutdown('SIGINT');

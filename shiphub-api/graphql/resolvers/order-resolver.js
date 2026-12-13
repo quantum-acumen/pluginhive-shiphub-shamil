@@ -1,13 +1,32 @@
 import { checkLimit } from '../validators/graphql-limit-validatoin.js';
-import { updateOrder } from '../../repositories/order.repository.js';
+import { updateOrder, calculateOrderStatus } from '../../repositories/order.repository.js';
 import { createOrder, findOrderById, getAllOrders } from '../../services/order.service.js';
 import { getSellerById, getSellerItems } from '../../services/seller.service.js';
 import { requireAdmin, requireRole } from '../../authorization/guards.js';
 import { validateReqBody } from '../../validators/req-body.validator.js';
+import { mapShipmentStatusToItemStatus } from '../../constants/item-status.js';
 
+const getShipmentForItem = (item, loaders) => {
+    if (!item.item_id) {
+        return null;
+    }
+
+    return loaders.shipmentByItem.load(String(item.item_id));
+};
+
+// Item status is never a raw carrier/shipment status: derive the rigid
+// item value from the shipment, fall back to the stored item status.
 const shipmentStatus = async (item, _args, { loaders }) => {
-    const shipment = await loaders.shipmentByItem.load(String(item.item_id));
-    return shipment?.status ?? item.status;
+    const shipment = await getShipmentForItem(item, loaders);
+
+    return (
+        mapShipmentStatusToItemStatus(shipment?.status) ?? item.status
+    );
+};
+
+const shipmentResolver = async (item, _args, { loaders }) => {
+   return await getShipmentForItem(item, loaders);
+ 
 };
 
 export const orderResolvers = {
@@ -65,6 +84,21 @@ export const orderResolvers = {
         },
     },
 
+    Order: {
+        // Order status follows the same item statuses the admin sees in the list.
+        status: async (order, _args, ctx) => {
+            if (!order.items?.length) return order.status;
+
+            const items = await Promise.all(
+                order.items.map(async (item) => ({
+                    status: await shipmentStatus(item, _args, ctx),
+                }))
+            );
+
+            return calculateOrderStatus(items);
+        },
+    },
+
     OrderItem: {
         status: shipmentStatus, 
         seller: async (item, _args, context) => {
@@ -84,8 +118,9 @@ export const orderResolvers = {
         },
     },
 
-    SellerItem: {                     // new block
+    SellerItem: {                    
         status: shipmentStatus,
+        shipment: shipmentResolver,
     },
     
     Seller: {

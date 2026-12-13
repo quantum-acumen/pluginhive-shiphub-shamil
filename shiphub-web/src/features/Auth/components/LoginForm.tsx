@@ -9,11 +9,6 @@ import styles from "./LoginForm.module.css";
 
 type AccountType = "ADMIN" | "SELLER";
 
-const ACCOUNT_TYPES: { value: AccountType; label: string; subtitle: string }[] = [
-    { value: "SELLER", label: "Seller", subtitle: "Sign in to manage your shipments and products." },
-    { value: "ADMIN", label: "Admin", subtitle: "Sign in to track and manage your orders." },
-];
-
 // where each account type lands after login
 const HOME: Record<AccountType, string> = {
     ADMIN: "/orders",
@@ -37,11 +32,6 @@ export default function LoginForm() {
     const navigate = useNavigate();
     const location = useLocation();
     const from: string | undefined = location.state?.from?.pathname;
-
-    // if they were sent here from a SELLER page, start on the Seller tab
-    const [accountType, setAccountType] = useState<AccountType>('SELLER')
-    //     from?.startsWith("/SELLER") ? "SELLER" : "ADMIN"
-    // );
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
@@ -53,14 +43,6 @@ export default function LoginForm() {
 
     if (isAuthenticated && user) {
         return <Navigate to={HOME[user.role as AccountType]} replace />;
-    }
-
-    const current = ACCOUNT_TYPES.find(t => t.value === accountType)!;
-
-    function handleTypeChange(type: AccountType) {
-        if (submitting || type === accountType) return;
-        setAccountType(type);
-        setError("");
     }
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -89,26 +71,8 @@ export default function LoginForm() {
                 </div>
 
                 <h1 className={styles.title}>Welcome back</h1>
-                <p className={styles.subtitle}>{current.subtitle}</p>
+                <p className={styles.subtitle}>Sign in to access your ShipHub workspace</p>
             </header>
-
-            <div className={styles.switch} role="radiogroup" aria-label="Account type">
-                {ACCOUNT_TYPES.map(type => (
-                    <button
-                        key={type.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={accountType === type.value}
-                        className={`${styles.switchOption} ${
-                            accountType === type.value ? styles.switchActive : ""
-                        }`}
-                        onClick={() => handleTypeChange(type.value)}
-                        aria-disabled={submitting}
-                    >
-                        {type.label}
-                    </button>
-                ))}
-            </div>
 
             <button type="button" className={styles.googleButton} aria-disabled={submitting}>
                 <GoogleIcon />

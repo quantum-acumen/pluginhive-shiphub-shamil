@@ -40,7 +40,9 @@ export async function createCarrierShipment(input) {
         throw new Error("Shipping service is required");
     }
 
-    return createShipmentRecord(input);
+    return await createShipmentRecord(input);
+
+    
 }
 
 export async function getCarrierShipment(

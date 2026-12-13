@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createShipment } from "@/api/shipments";
-import type { Shipment } from "../../../types";
+import type { Shipment, CarrierCode } from "../../../types";
 import { useAuth } from "@/hooks/useAuth";
 
 type AddNewShipmentProps = {
@@ -33,7 +33,7 @@ export function AddNewShipment({
             }
             
             // handling creation of new order without refreshing the whole page.
-            const newShipment = createShipment({ orderId, trackingNumber, carrier, idempotencyKey }, accessToken!);
+            const newShipment = createShipment({ itemId: orderId, trackingNumber, carrier: carrier as CarrierCode, idempotencyKey }, accessToken!);
             newShipment.then(shipment => {
                 hanldeCreateShipment(shipment);
                 setTrackingNumber('');

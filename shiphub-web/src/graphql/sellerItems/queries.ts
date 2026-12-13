@@ -9,6 +9,14 @@ export const SELLER_ITEMS_QUERY = /* GraphQL */ `
         type
         status
         pickUpAdress { id label city address pincode }
+        shipment {
+            id
+            status
+            trackingNumber
+            labelUrl
+            carrierStatus
+            itemId
+        }
       }
       pageInfo { page limit total totalPages }
     }

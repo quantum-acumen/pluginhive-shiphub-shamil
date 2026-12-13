@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
-import { UNCHANGEABLE_STATUSES, type OrderSummary } from '@/types/order.types';
+import { type OrderSummary } from '@/types/order.types';
 import { StatusBadge } from '@/components/ui/StatusBadge/StatusBadge';
-import { Button } from '@/components/ui/Button/Button';
 import { DataTable, type Column } from '@/components/ui/Table/DataTable';
 import styles from './OrderList.module.css';
 
@@ -9,10 +8,9 @@ type OrderListProps = Readonly<{
   orders: OrderSummary[];
   hasFilters: boolean;
   pendingId: string | null;
-  onMarkAsShipped: (orderId: string) => void;
 }>;
 
-export function OrderList({ orders, hasFilters, pendingId, onMarkAsShipped }: OrderListProps) {
+export function OrderList({ orders, hasFilters }: OrderListProps) {
   const columns: Column<OrderSummary>[] = [
     {
       key: 'id',
@@ -27,18 +25,6 @@ export function OrderList({ orders, hasFilters, pendingId, onMarkAsShipped }: Or
       align: 'center',
       cell: (o) => (
         <div className={styles.actions}>
-          {!UNCHANGEABLE_STATUSES.includes(o.status) && (
-            <Button
-              variant="outline"
-              size="sm"
-              loading={pendingId === o.id}
-              loadingText="Updating…"
-              onClick={() => onMarkAsShipped(o.id)}
-              className={styles.action}
-            >
-              Mark as shipped
-            </Button>
-          )}
           <Link to={o.id} className={styles.view}>View Items</Link>
         </div>
       ),

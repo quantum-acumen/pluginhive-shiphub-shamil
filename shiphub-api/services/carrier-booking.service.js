@@ -1,5 +1,7 @@
 import { ADAPTERS } from '../integrations/carriers/index.js';
 import { HttpError } from '../lib/http-error.js';
+import { logger } from '../lib/logger.js';
+import { handleBookingConfirm } from '../publishers/booking-confirm.publisher.js';
 import {
     reserveShipmentBooking,
     markShipmentBooked,
@@ -49,10 +51,11 @@ export async function purchaseShippingLabel({
     if (!adapter) {
         throw HttpError.badRequest('Carrier adapter not configured');
     }
+                console.log(quote, shipment, "✓")
 
     // 5. Construct the carrier-specific-independent payload.
     const carrierShipment = {
-        reference: shipment.shipmentId,
+        reference: shipment.reference,
         fromPincode: quote.fromPincode,
         toPincode: quote.toPincode,
         weightKg: quote.weightKg,
@@ -88,7 +91,24 @@ export async function purchaseShippingLabel({
 
         throw error;
     }
-    
-    // 7. Save carrier response using your existing repository.
-    return markShipmentBooked({shipmentId: shipment.id, booking});
+
+    // 7. Persist the carrier response first, then announce it: the worker
+    // must never see a booking event for a shipment still in BOOKING.
+    const booked = await markShipmentBooked({
+        shipmentId: shipment.id,
+        booking,
+    });
+
+    // The booking is already committed; a failed publish must not turn a
+    // paid label into an error for the seller.
+    try {
+        await handleBookingConfirm({ shipment: booked });
+    } catch (error) {
+        logger.error('Booking confirmation publish failed', {
+            shipmentId: booked.id,
+            error: error.message,
+        });
+    }
+
+    return booked;
 }

@@ -2,6 +2,7 @@
 import { connectToMongoDb } from '../config/mongodb.js';
 import { postgresPool as pool } from '../config/postgres.js';
 import { Order } from '../models/mongoose-models/order-model.js';
+import { Counter } from '../models/mongoose-models/counter-model.js'
 import { logger } from '../lib/logger.js';
 
 const TOTAL_ORDERS = 5000;
@@ -205,19 +206,25 @@ export async function seedOrders() {
         TOTAL_ORDERS
       );
 
-      const batch = Array.from(
+    const batch = Array.from(
         { length: end - start },
         (_, offset) => createOrder(start + offset, sellers)
-      );
+    );
 
-      await Order.insertMany(batch, {
-        ordered: true,
-      });
+        await Order.insertMany(batch, {
+            ordered: true,
+        });
 
-      logger.info(
-        `Inserted ${end} / ${TOTAL_ORDERS}`
-      );
+        logger.info(
+            `Inserted ${end} / ${TOTAL_ORDERS}`
+        );
     }
+
+    await Counter.findByIdAndUpdate(
+        'orderId',
+        { $set: { sequence: TOTAL_ORDERS } },
+        { upsert: true, new: true }
+    );
 
     logger.info('Order seeding completed successfully.');
 

@@ -1,6 +1,7 @@
 import { config } from '../../../config/config.js';
 import { carrierRequest } from '../http.js';
 import { CarrierError } from '../error.js';
+import { mapCarrierStatus } from '../../../utils/map-carrier-status.js';
 
 const CODE = 'SWIFT_POST';
 
@@ -37,16 +38,31 @@ export const swiftPost = {
             config.carrierTimeoutMs
         );
 
-        // Normalize actual Swift Post response here.
-        if (!Array.isArray(body?.data?.available_options)) {
+        // Carrier response: { request_reference, available_options: [
+        //   { method, estimated_transit_days, shipping_charge: { value, currency } } ] }
+        if (!Array.isArray(body?.available_options)) {
             throw malformed('Response is missing rate options');
         }
 
-        return body.data.options.map((available_options) => ({
-            carrier: CODE,
-            carrierName: 'Swift Post',
-            rawResponse: available_options,
-        }));
+        return body.available_options.map((option) => {
+            if (
+                typeof option.method !== 'string' ||
+                !Number.isSafeInteger(option.shipping_charge?.value) ||
+                !Number.isInteger(option.estimated_transit_days)
+            ) {
+                throw malformed('Invalid rate option');
+            }
+
+            return {
+                carrier: CODE,
+                carrierName: 'Swift Post',
+                service: option.method,
+                serviceName: option.method,
+                pricePaise: option.shipping_charge.value * 100, // Swift sends INR, not paise
+                minDays: option.estimated_transit_days,
+                maxDays: option.estimated_transit_days,
+            };
+        });
     },
 
     async createLabel(shipment) {
@@ -76,19 +92,31 @@ export const swiftPost = {
             config.carrierTimeoutMs
         );
 
-        if (typeof body?.consignment_number !== 'string') {
+        // Carrier response: { status, message, data: { consignment_number,
+        // reference_id, shipment_state, shipping_method, booked_at } }
+        const data = body?.data;
+
+        if (typeof data?.consignment_number !== 'string') {
             throw malformed('Booking response is missing consignment number');
         }
-        
+
         return {
             carrier: CODE,
-            trackingNumber: body.consignment_number,
+            trackingNumber: data.consignment_number,
+            carrierStatus: typeof data.shipment_state === 'string'
+                ? mapCarrierStatus(CODE, data.shipment_state)
+                : 'LABEL_CREATED',
             rawResponse: body,
         };
     },
 
+    /**
+     * Carrier response: { status, consignment: { number, state },
+     * scans: [{ scan_code, scan_description, scanned_at }] }
+     * Returns { carrierStatus, events, estimatedDeliveryAt, rawResponse }.
+     */
     async getTracking(trackingNumber) {
-        return carrierRequest(
+        const body = await carrierRequest(
             CODE,
             `${config.swiftPostUrl}/track/${encodeURIComponent(trackingNumber)}`,
             {
@@ -98,5 +126,24 @@ export const swiftPost = {
             },
             config.carrierTimeoutMs
         );
+
+        if (
+            typeof body?.consignment?.state !== 'string' ||
+            !Array.isArray(body?.scans)
+        ) {
+            throw malformed('Tracking response is missing state or scans');
+        }
+
+        return {
+            carrierStatus: mapCarrierStatus(CODE, body.consignment.state),
+            events: body.scans.map((scan) => ({
+                status: mapCarrierStatus(CODE, scan.scan_code),
+                description: scan.scan_description ?? null,
+                location: null,
+                occurredAt: new Date(scan.scanned_at).toISOString(),
+            })),
+            estimatedDeliveryAt: null,
+            rawResponse: body,
+        };
     },
 };

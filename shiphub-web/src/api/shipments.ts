@@ -1,6 +1,6 @@
-import type { Shipment } from '../types';
+import type { Shipment, ShipmentTracking } from '../types';
 import { graphqlRequest } from '../http/graphql-client';
-import { SHIPMENTS_BY_ORDER_QUERY } from '../graphql/shipments/queries';
+import { SHIPMENTS_BY_ORDER_QUERY, SHIPMENT_TRACKING_QUERY } from '../graphql/shipments/queries';
 import { CREATE_SHIPMENT } from '../graphql/shipments/mutations';
 import { type Paged, idempotencyHeaders } from './shared';
 
@@ -9,8 +9,6 @@ export const fetchShipmentsByOrder = async (args: {
   page: number;
   limit: number;
 }, accessToken: string): Promise<Paged<Shipment>> => {
-
-
     const res = await graphqlRequest<{ shipmentsByOrder: Paged<Shipment> }>(SHIPMENTS_BY_ORDER_QUERY, {
         orderId: args.id,
         page: args.page,
@@ -20,17 +18,29 @@ export const fetchShipmentsByOrder = async (args: {
 };
 
 export const createShipment = async ({
-  orderId,
+  itemId,
   trackingNumber,
   carrier,
   idempotencyKey,
-}: Pick<Shipment, 'orderId' | 'carrier' | 'trackingNumber'> & { idempotencyKey?: string }, 
+}: Pick<Shipment, 'itemId' | 'carrier' | 'trackingNumber'> & { idempotencyKey?: string }, 
 accessToken: string) => {
     const { createShipment } = await graphqlRequest<{ createShipment: Shipment }>(
         CREATE_SHIPMENT,
-        { input: { orderId, carrier, trackingNumber } },
+        { input: { itemId, carrier, trackingNumber } },
         accessToken,
         { headers: idempotencyHeaders(idempotencyKey) },
     );
     return createShipment;
+};
+
+export const fetchShipmentTracking = async (
+  args: { shipmentId: string; refresh?: boolean },
+  accessToken: string,
+): Promise<ShipmentTracking> => {
+  const res = await graphqlRequest<{ shipmentTracking: ShipmentTracking }>(
+    SHIPMENT_TRACKING_QUERY,
+    { shipmentId: args.shipmentId, refresh: args.refresh ?? false },
+    accessToken,
+  );
+  return res.shipmentTracking;
 };

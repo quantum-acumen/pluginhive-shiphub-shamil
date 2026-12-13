@@ -1,9 +1,14 @@
-export function mapShipment(row) {
+import { getShipmentLabelUrl } from "./shipment-label.util.js";
+
+export async function mapShipment(row) {
     if (!row) return null;
 
-    return {
+    return  {
         id: row.id,
+        reference: row.shipment_reference,
+        shipmentReference: row.shipment_reference,
         shipmentId: row.shipment_reference,
+
         quoteId: row.quote_id,
 
         orderId: row.order_id,
@@ -11,11 +16,12 @@ export function mapShipment(row) {
         sellerId: row.seller_id,
 
         carrierCode: row.carrier_code,
+        carrier: row.carrier_code,
         carrierName: row.carrier_name,
 
         carrierShipmentId: row.carrier_shipment_id,
         trackingNumber: row.tracking_number,
-        labelUrl: row.label_url,
+        labelUrl: row.label_url ? await getShipmentLabelUrl({labelMeta: row.label_url}) : null,
 
         service: row.service_code,
         serviceName: row.service_name,

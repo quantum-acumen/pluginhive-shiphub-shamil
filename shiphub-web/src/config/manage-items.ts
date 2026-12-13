@@ -8,8 +8,8 @@ export const MANAGE_ITEMS: ManageItem[] = [
     title: "Dashboard",
     description: "View your workspace overview.",
     roles: ["ADMIN", "SELLER"],
-    pages: ["dashboard"],
-    href: "/dashboard",
+    pages: ["dashboard", "my-orders", "orders"],
+    href: "/",
   },
 
   // Orders
@@ -30,7 +30,7 @@ export const MANAGE_ITEMS: ManageItem[] = [
     title: "My Orders",
     description: "Manage My Orders.",
     roles: ["SELLER"],
-    pages: ["my-orders"],
+    pages: ["my-orders", "dashboard",],
     href: "/my-orders",
   },
 
