@@ -80,16 +80,13 @@ export async function sendTrackingEvent({
 
         await response.body?.cancel().catch(() => {});
 
-        await wait(
-            retryAfter ?? fullJitterDelay(attempt, { random }),
-        );
+        await wait( retryAfter ?? fullJitterDelay(attempt, { random }));
         } catch (error) {
         if (attempt === attempts) {
             throw error;
         }
 
-        await wait(fullJitterDelay(attempt, { random }));
-        }
+        await wait(fullJitterDelay(attempt, { random })); }
     }
 
     throw new Error("Webhook delivery attempts exhausted");

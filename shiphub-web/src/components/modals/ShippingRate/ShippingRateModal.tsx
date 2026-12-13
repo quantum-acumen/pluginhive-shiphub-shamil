@@ -8,11 +8,12 @@ import { getShippingRates, purchaseShippingLabel } from '@/api/shipping';
 import type { CarrierRate, ShippingLabel } from '@/types/shipping.types';
 import type { SellerItem } from '@/types/seller.types';
 import styles from './ShippingRateModal.module.css';
+import { ItemStatus } from '@/types';
 
 type Props = Readonly<{
   item: SellerItem;
   onClose: () => void;
-  onPurchased: () => void;      // parent refetches the list
+  onPurchased: (item_id: string, status: ItemStatus) => void;      // parent refetches the list
 }>;
 
 const formatPrice = (paise: number, currency: string) =>
@@ -61,7 +62,7 @@ export function ShippingRatesModal({ item, onClose, onPurchased }: Props) {
     setBuyingId(null);
     if (result) {
       setLabel(result);
-      onPurchased();
+      onPurchased(result.itemId, result.status);
     }
   };
 

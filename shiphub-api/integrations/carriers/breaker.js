@@ -5,8 +5,8 @@ export class CircuitBreaker {
     constructor(
         name,
         {
-            threshold = 15, //3
-            cooldownMs = 30, //30000
+            threshold = 3, 
+            cooldownMs = 30000,
             now = Date.now,
         } = {}
     ) {

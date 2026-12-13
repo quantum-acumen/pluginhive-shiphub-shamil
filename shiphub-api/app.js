@@ -2,6 +2,7 @@ import express from 'express';
 import { requestLogger } from './middleware/request-logging.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import routes from './routes/index.js';
+import internalRoutes from './routes/internal.route.js';
 import { createHandler } from 'graphql-http/lib/use/express';
 import depthLimit from 'graphql-depth-limit';
 import { createContext } from './graphql/context.js';
@@ -30,6 +31,8 @@ export function createApp() {
         verify(req, _res, buffer) { req.rawBody = Buffer.from(buffer); },
     }));
 
+    app.use('/internal', internalRoutes);
+
     app.get('/health', (req, res) => {
         res.json({ success: true, message: 'ShipHub API is Healthy' });
     });
@@ -57,5 +60,3 @@ export function createApp() {
 
     return app;
 }
-
-export const app = createApp()

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useAsync } from '@/hooks/useAsync';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -11,6 +11,7 @@ import { SellerOrdersToolbar } from './SellerOrderToolbar';
 import { ItemStatus } from '@/types';
 import { ShippingRatesModal } from '@/components/modals/ShippingRate/ShippingRateModal';
 import styles from './SellerOrders.module.css';
+import { useLiveSellerItems } from '@/hooks/useLiveSellerItems';
 
 export function SellerOrders() {
   const { accessToken } = useAuth();
@@ -20,6 +21,7 @@ export function SellerOrders() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [rateItem, setRateItem] = useState<SellerItem | null>(null);
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, ItemStatus>>({});
 
   const debouncedSearch = useDebouncedValue(search, 400);
 
@@ -36,13 +38,33 @@ export function SellerOrders() {
   });
 
   const result = itemsQuery.data;
-  const rows = result?.data ?? [];
+
+  const itemsWithOverrides = useMemo(
+        () =>
+            (result?.data ?? []).map((item) => ({
+            ...item,
+            ...(statusOverrides[item.item_id] && {
+                status: statusOverrides[item.item_id],
+            }),
+            })),
+        [result?.data, statusOverrides]
+    );
+
+  const rows = useLiveSellerItems(itemsWithOverrides, status);
+
   const hasFilters = Boolean(search || status);
 
   const handleLimitChange = (next: number) => {
     setLimit(next);
     setPage(1);
   };
+
+  const handleItemPurchased = (itemId: string, nextStatus: ItemStatus) => {
+    setStatusOverrides((prev) => ({
+        ...prev,
+        [itemId]: nextStatus,
+    }));
+    };
 
   return (
     <section className={styles.page}>
@@ -94,7 +116,8 @@ export function SellerOrders() {
             <ShippingRatesModal
                 item={rateItem}
                 onClose={() => setRateItem(null)}
-                onPurchased={() => itemsQuery.refetch()}
+//   onPurchased: (item_id: string, status: ItemStatus) => void;      // parent refetches the list
+                onPurchased={handleItemPurchased} // 
             />
         )}
       </AsyncState>

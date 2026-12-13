@@ -5,6 +5,11 @@ import { getSellerById, getSellerItems } from '../../services/seller.service.js'
 import { requireAdmin, requireRole } from '../../authorization/guards.js';
 import { validateReqBody } from '../../validators/req-body.validator.js';
 
+const shipmentStatus = async (item, _args, { loaders }) => {
+    const shipment = await loaders.shipmentByItem.load(String(item.item_id));
+    return shipment?.status ?? item.status;
+};
+
 export const orderResolvers = {
     Query: {
         orders: async (_, { page, limit, ...rest }, ctx) => {
@@ -61,6 +66,7 @@ export const orderResolvers = {
     },
 
     OrderItem: {
+        status: shipmentStatus, 
         seller: async (item, _args, context) => {
             const rawSellerId = item.sellerId ?? item.seller_id;
 
@@ -78,6 +84,10 @@ export const orderResolvers = {
         },
     },
 
+    SellerItem: {                     // new block
+        status: shipmentStatus,
+    },
+    
     Seller: {
         shippedItems: async (seller, { limit = 5 }) => {
             checkLimit(limit);

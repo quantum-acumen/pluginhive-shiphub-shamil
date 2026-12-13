@@ -13,7 +13,7 @@ const columns: Column<OrderItem>[] = [
 ];
 
 export function OrderItems({ items }: Readonly<{ items: OrderItem[] }>) {
-  const shipped = items.filter((i) => i.status === 'Shipped').length;
+  const shipped = items.filter((i) => i.status !== 'PENDING').length;
 
   return (
     <section className={styles.section} aria-label="Order items">

@@ -30,9 +30,23 @@ export async function getSellerItems({
     const trimmedSearch = filters.searchQuery?.trim();
     const searchRegex = trimmedSearch ? escapeRegex(trimmedSearch) : null;
 
+    const statuses = []
+    .concat(filters.status ?? [])
+    .map((s) => String(s).trim().toUpperCase())
+    .filter(Boolean);
+
+    // let itemIds = null;
+    // if (statuses.length) {
+    //     itemIds = await findItemIdsByShipmentStatus(safeSellerId, statuses);
+    //     if (!itemIds.length) {
+    //         return buildPaginatedResponse({ data: [], total: 0, page: safePage, limit: safeLimit });
+    //     }
+    // }
+
     const { rows, total } = await findPaginatedItemsBySeller({
         sellerId: String(safeSellerId),
-        status: filters.status || null,
+        // itemIds,
+        statuses: statuses.length > 0 ? statuses : null,
         searchRegex,
         skip,
         limit: safeLimit,

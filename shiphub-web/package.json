@@ -14,7 +14,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router-dom": "^7.18.5",
-    "shiphub-capstone": "file:.."
+    "shiphub-capstone": "file:..",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

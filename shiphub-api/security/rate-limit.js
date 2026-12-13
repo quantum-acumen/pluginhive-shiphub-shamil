@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 
 // 1. Strict limiter for login / signup / refresh-token endpoints
 export const authLimiter = rateLimit({
@@ -15,7 +15,7 @@ export const graphqlLimiter = rateLimit({
     max: 120,            // 120 requests per minute per user/IP
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => req.user?.sellerId || req.ip,
+    keyGenerator: (req) => req.user?.sellerId || ipKeyGenerator(req.ip),
     message: { errors: [{ message: 'Rate limit exceeded. Slow down.' }] },
 });
 

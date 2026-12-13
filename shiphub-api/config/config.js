@@ -27,7 +27,6 @@ export class ConfigValidationError extends Error {
 
 function readSecretFile(name, filePath, errors) {
     try {
-        console.log(name, filePath)
         const value = readFileSync(resolve(filePath), 'utf8').trim();
         if (!value) errors.push(`${name}: secret file is empty`);
         return value;
@@ -182,7 +181,7 @@ export function loadConfig({ source = process.env } = {}) {
     const host = string('HOST', '0.0.0.0');
     const port = integer('PORT', 3000);
     const logLevel = enumValue('LOG_LEVEL', 'info', ['debug', 'info', 'warn', 'error']);
-    const apiUrl = string('API_URL', `http://localhost:${port}`).replace(/\/$/, '');
+    const apiUrl = string('API_URL', `http://api:${port}`).replace(/\/$/, '');
     const shutdownGraceMs = integer('SHUTDOWN_GRACE_MS', 8000, { min: 1000, max: 30000 });
 
     // PostgreSQL: supports either explicit POSTGRES_URI or separate PG* + PG_ROOT_PASS_FILE
@@ -297,7 +296,12 @@ export function loadConfig({ source = process.env } = {}) {
         }),
     };
 
-    const mockCarrierScenario = string('MOCK_CARRIER_SCENARIO', '');
+    const awsAccessKey = secret('AWS_ACCESS_KEY_ID');
+    const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY');
+    const awsRegion = secret('AWS_REGION')
+    const shipmentWebhookQueueUrl = secret('SHIPMENT_WEBHOOK_QUEUE_URL')
+
+    const apiInternalKey = secret('INTERNAL_API_KEY')
 
     if (errors.length > 0) {
         throw new ConfigValidationError(errors);
@@ -328,11 +332,17 @@ export function loadConfig({ source = process.env } = {}) {
         swiftPostApiKey,
         carrierTimeoutMs,
         circuitBreaker,
-        mockCarrierScenario,
         mockExpressWebhookSecret: mockExpressWebhookSecret,
         swiftPostWebhookSecret: swiftPostWebhookSecret,
         webOrigin,
         allowedOrigins: [webOrigin],
+        aws: {
+            awsAccessKey,
+            awsSecretKey,
+            region: awsRegion,
+            shipmentWebhookQueueUrl
+        },
+        apiInternalKey,
         sources,
     };
 }

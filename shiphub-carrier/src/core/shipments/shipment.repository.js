@@ -160,11 +160,11 @@ export async function createShipmentRecord(input) {
             ]
         );
 
-    await insertTrackingOutboxEvent(
-        client,
-        shipment,
-        initialEventResult.rows[0]
-    );
+        await insertTrackingOutboxEvent(
+            client,
+            shipment,
+            initialEventResult.rows[0]
+        );
 
         // ----------------------------------
         // Initial tracking job

@@ -13,6 +13,20 @@ const EXPRESS_TRANSITIONS = {
     ]
 };
 
+const ECONOMY_TRANSITIONS = {
+    LABEL_CREATED: [
+        { status: "PICKED_UP", weight: 96 },
+        { status: "CANCELLED", weight: 4 }
+    ]
+};
+
+const PRIORITY_TRANSITIONS = {
+    LABEL_CREATED: [
+        { status: "PICKED_UP", weight: 98 },
+        { status: "CANCELLED", weight: 2 }
+    ]
+};
+
 export const trackingProfiles = Object.freeze({
     "MOCK_EXPRESS:STANDARD": {
         minDelayMs: 60_000,
@@ -29,23 +43,13 @@ export const trackingProfiles = Object.freeze({
     "SWIFT_POST:ECONOMY": {
         minDelayMs: 90_000,
         maxDelayMs: 240_000,
-        transitionOverrides: {
-            LABEL_CREATED: [
-                { status: "PICKED_UP", weight: 96 },
-                { status: "CANCELLED", weight: 4 }
-            ]
-        }
+        transitionOverrides: ECONOMY_TRANSITIONS
     },
 
     "SWIFT_POST:PRIORITY": {
         minDelayMs: 20_000,
         maxDelayMs: 75_000,
-        transitionOverrides: {
-            LABEL_CREATED: [
-                { status: "PICKED_UP", weight: 98 },
-                { status: "CANCELLED", weight: 2 }
-            ]
-        }
+        transitionOverrides: PRIORITY_TRANSITIONS
     }
 });
 

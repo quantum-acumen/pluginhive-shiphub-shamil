@@ -3,6 +3,7 @@ import { mapShipment } from '../utils/map-shipment.js';
 import { randomUUID } from 'node:crypto';
 import { mapQuote } from '../utils/map-quote.js';
 import { ALLOWED_TRANSITIONS } from '../constants/shipment-status.js';
+import { PermanentError } from '../lib/permanent-error.js';
 
 export async function getShipmentById(shipmentId, db = pool) {
     const { rows } = await db.query(
@@ -21,6 +22,50 @@ export async function getShipmentById(shipmentId, db = pool) {
     );
 
     return mapShipment(rows[0]);
+}
+
+// Active shipment first, then most recent
+const ACTIVE_FIRST = `(s.status NOT IN ('FAILED', 'CANCELLED')) DESC, s.created_at DESC`;
+
+export async function getShipmentByItemId(sellerId, itemId, db = pool) {
+    const { rows } = await db.query(
+        `
+        SELECT s.*, q.carrier_name, q.service_name
+        FROM shipments s
+        JOIN shipping_quotes q ON q.quote_id = s.quote_id
+        WHERE s.seller_id = $1
+          AND s.item_id = $2
+        ORDER BY ${ACTIVE_FIRST}
+        LIMIT 1
+        `,
+        [String(sellerId), String(itemId)]
+    );
+
+    return mapShipment(rows[0]);
+}
+
+// sellerId = null -> admin (all sellers)
+export async function findShipmentsByItemIds(itemIds, sellerId, db = pool) {
+    const result = new Map();
+    if (!itemIds?.length) return result;
+
+    const { rows } = await db.query(
+        `
+        SELECT DISTINCT ON (s.item_id)
+            s.*, q.carrier_name, q.service_name
+        FROM shipments s
+        JOIN shipping_quotes q ON q.quote_id = s.quote_id
+        WHERE ($1::varchar IS NULL OR s.seller_id = $1)
+          AND s.item_id = ANY($2::varchar[])
+        ORDER BY s.item_id, ${ACTIVE_FIRST}
+        `,
+        [sellerId === null ? null : String(sellerId), itemIds.map(String)]
+    );
+
+    for (const row of rows) {
+        result.set(row.item_id, mapShipment(row));
+    }
+    return result;
 }
 
 export async function getExistingByIdempotency(
@@ -284,10 +329,14 @@ export async function markShipmentBooked({
     shipmentId,
     booking,
 }) {
-    try {
-        await pool.query('BEGIN');
 
-        const current = await pool.query(
+    const client = await pool.connect();
+
+    try {
+        // FOR UPDATE only holds the row lock inside a transaction.
+        await client.query('BEGIN');
+
+        const current = await client.query(
             `
             SELECT id, quote_id, status
             FROM shipments
@@ -308,10 +357,10 @@ export async function markShipmentBooked({
         if (existingStatus === 'BOOKED') {
             const existing = await getShipmentById(
                 shipmentId,
-                pool
+                client
             );
 
-            await pool.query('COMMIT');
+            await client.query('COMMIT');
             return existing;
         }
 
@@ -321,7 +370,7 @@ export async function markShipmentBooked({
             );
         }
 
-        await pool.query(
+        await client.query(
             `
             UPDATE shipments
             SET
@@ -343,7 +392,7 @@ export async function markShipmentBooked({
             ]
         );
 
-        await pool.query(
+        await client.query(
             `
             UPDATE shipping_quotes
             SET status = 'BOOKED',
@@ -355,15 +404,17 @@ export async function markShipmentBooked({
 
         const shipment = await getShipmentById(
             shipmentId,
-            pool
+            client
         );
 
-        await pool.query('COMMIT');
+        await client.query('COMMIT');
 
         return shipment;
     } catch (error) {
-        await pool.query('ROLLBACK');
+        await client.query('ROLLBACK');
         throw error;
+    } finally {
+        client.release();
     }
 }
 
@@ -379,10 +430,12 @@ export async function markShipmentBookingOutcome({
         );
     }
 
-    try {
-        await pool.query('BEGIN');
+    const client = await pool.connect();
 
-        const current = await pool.query(
+    try {
+        await client.query('BEGIN');
+
+        const current = await client.query(
             `
             SELECT quote_id, status
             FROM shipments
@@ -399,11 +452,11 @@ export async function markShipmentBookingOutcome({
         // Only change the result of an active booking request.
         // Never downgrade a successful booking.
         if (current.rows[0].status !== 'BOOKING') {
-            await pool.query('COMMIT');
+            await client.query('COMMIT');
             return;
         }
 
-        await pool.query(
+        await client.query(
             `
             UPDATE shipments
             SET
@@ -423,7 +476,7 @@ export async function markShipmentBookingOutcome({
             ]
         );
 
-        await pool.query(
+        await client.query(
             `
             UPDATE shipping_quotes
             SET status = $2,
@@ -433,10 +486,12 @@ export async function markShipmentBookingOutcome({
             [current.rows[0].quote_id, status]
         );
 
-        await pool.query('COMMIT');
+        await client.query('COMMIT');
     } catch (error) {
-        await pool.query('ROLLBACK');
+        await client.query('ROLLBACK');
         throw error;
+    } finally {
+        client.release();
     }
 }
 
@@ -572,8 +627,11 @@ export async function findShipmentByCarrierReference({
     return mapShipment(rows[0]);
 }
 
+
+
 export async function applyCarrierWebhookEvent({
     shipmentId,
+    carrierCode,
     event,
     status,
 }) {
@@ -599,13 +657,21 @@ export async function applyCarrierWebhookEvent({
 
         const shipment = result.rows[0];
 
+        // Ensure the event belongs to the carrier associated with this shipment.
+        if (
+            shipment.carrier_code.toUpperCase() !==
+            carrierCode.toUpperCase()
+        ) {
+            throw new PermanentError('Webhook carrier code mismatch');
+        }
+
         // Reject a webhook that doesn't match the booked tracking number.
         if (
             shipment.tracking_number &&
             event.trackingNumber &&
             shipment.tracking_number !== event.trackingNumber
         ) {
-            throw new Error('Webhook tracking number mismatch');
+            throw new PermanentError('Webhook tracking number mismatch');
         }
 
         if (
@@ -613,16 +679,20 @@ export async function applyCarrierWebhookEvent({
             event.carrierShipmentId &&
             shipment.carrier_shipment_id !== event.carrierShipmentId
         ) {
-            throw new Error('Webhook carrier shipment ID mismatch');
+            throw new PermanentError('Webhook carrier shipment ID mismatch');
         }
 
         const events = Array.isArray(shipment.tracking_events)
             ? shipment.tracking_events
             : [];
 
-        // Idempotency: the same webhook event must not be appended twice.
+        // Duplicate identity:
+        // shipment ID + carrier code + carrier event ID.
         const duplicate = events.some(
-            (existing) => existing.eventId === event.eventId
+            (existing) =>
+                existing.eventId === event.eventId &&
+                existing.carrierCode === carrierCode &&
+                existing.shipmentId === shipmentId
         );
 
         if (duplicate) {
@@ -636,6 +706,8 @@ export async function applyCarrierWebhookEvent({
 
         const trackingEvent = {
             eventId: event.eventId,
+            shipmentId,
+            carrierCode,
             status,
             carrierStatus: event.status,
             description: event.description ?? null,
@@ -643,11 +715,14 @@ export async function applyCarrierWebhookEvent({
             occurredAt: event.occurredAt,
         };
 
-        // Avoid regressing the shipment for an out-of-order webhook.
+        // Avoid regressing shipment status for out-of-order webhooks.
         const latestEventTime = events.reduce(
             (latest, existing) => {
                 const time = Date.parse(existing.occurredAt ?? '');
-                return Number.isFinite(time) ? Math.max(latest, time) : latest;
+
+                return Number.isFinite(time)
+                    ? Math.max(latest, time)
+                    : latest;
             },
             0
         );
@@ -659,8 +734,11 @@ export async function applyCarrierWebhookEvent({
             shipment.status === status ||
             (ALLOWED_TRANSITIONS[shipment.status] ?? []).includes(status);
 
-        const nextStatus =
-            isNewer && canTransition ? status : shipment.status;
+        const shouldUpdateStatus = isNewer && canTransition;
+
+        const nextStatus = shouldUpdateStatus
+            ? status
+            : shipment.status;
 
         // Keep events in chronological order.
         const updatedEvents = [...events, trackingEvent].sort(
@@ -673,10 +751,13 @@ export async function applyCarrierWebhookEvent({
             UPDATE shipments
             SET
                 status = $2,
-                carrier_status = $3,
-                tracking_number = COALESCE(tracking_number, $4),
-                carrier_shipment_id = COALESCE(carrier_shipment_id, $5),
-                tracking_events = $6::jsonb,
+                carrier_status = CASE
+                    WHEN $3 THEN $4
+                    ELSE carrier_status
+                END,
+                tracking_number = COALESCE(tracking_number, $5),
+                carrier_shipment_id = COALESCE(carrier_shipment_id, $6),
+                tracking_events = $7::jsonb,
                 last_tracked_at = NOW(),
                 updated_at = NOW()
             WHERE id = $1
@@ -685,6 +766,7 @@ export async function applyCarrierWebhookEvent({
             [
                 shipmentId,
                 nextStatus,
+                shouldUpdateStatus,
                 event.status,
                 event.trackingNumber ?? null,
                 event.carrierShipmentId ?? null,
@@ -696,6 +778,9 @@ export async function applyCarrierWebhookEvent({
 
         return {
             duplicate: false,
+            // False when the event was only recorded (older or not an allowed
+            // transition): the caller must not announce a change.
+            applied: shouldUpdateStatus,
             shipment: mapShipment(updated.rows[0]),
         };
     } catch (error) {
@@ -706,6 +791,7 @@ export async function applyCarrierWebhookEvent({
     }
 }
 
+
 export async function getQuoteBySellerAndQuoteId({sellerId, quoteId}) {
     const query = `
         SELECT *
@@ -715,4 +801,26 @@ export async function getQuoteBySellerAndQuoteId({sellerId, quoteId}) {
     `;
     const result = await pool.query(query, [sellerId, quoteId]);
     return result.rows[0] || null;
+}
+
+export async function findItemIdsByShipmentStatus(sellerId, statuses, db = pool) {
+    if (!statuses?.length) return [];
+
+    const { rows } = await db.query(
+        `
+        SELECT item_id
+        FROM (
+            SELECT DISTINCT ON (item_id) item_id, status
+            FROM shipments
+            WHERE seller_id = $1
+            ORDER BY item_id,
+                     (status NOT IN ('FAILED', 'CANCELLED')) DESC,
+                     created_at DESC
+        ) latest
+        WHERE status = ANY($2::varchar[])
+        `,
+        [String(sellerId), statuses.map(String)]
+    );
+
+    return rows.map((r) => r.item_id);
 }

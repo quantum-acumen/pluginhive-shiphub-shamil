@@ -3,9 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { config } from "../config/env.js";
 
-import {
-    processOneDueTrackingJob
-} from "../core/tracking/tracking-job.repository.js";
+import { processOneDueTrackingJob } from "../core/tracking/tracking-job.repository.js";
 
 import { logger } from "../shared/logger.js";
 

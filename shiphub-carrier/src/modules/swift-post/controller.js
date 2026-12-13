@@ -1,26 +1,13 @@
 
 import { randomUUID } from "node:crypto";
 
-import {
-    validateSwiftAvailability,
-    validateSwiftShipment
-} from "./validator.js";
+import { validateSwiftAvailability, validateSwiftShipment } from "./validator.js";
 
-import {
-    mapSwiftShipment,
-    formatSwiftShipment,
-    formatSwiftTracking
-} from "./mapper.js";
+import { mapSwiftShipment, formatSwiftShipment, formatSwiftTracking } from "./mapper.js";
 
-import {
-    calculateCarrierRates,
-    RateError
-} from "../../core/rates/rate.service.js";
+import { calculateCarrierRates, RateError } from "../../core/rates/rate.service.js";
 
-import {
-    createCarrierShipment,
-    getCarrierShipment
-} from "../../core/shipments/shipment.service.js";
+import { createCarrierShipment, getCarrierShipment } from "../../core/shipments/shipment.service.js";
 
 function sendValidationError(res, errors) {
     return res.status(400).json({

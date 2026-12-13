@@ -1,0 +1,7 @@
+Queue (SQS):
+SQS stands for Simple Queue Service provided by AWS, where it handles job queues efficiently.
+Even if our server is down, the pending jobs stay safe in the queue with a built-in retry mechanism and Dead Letter Queue (DLQ) support.
+
+Sns: 
+SNS stands for Simple Notification Service provided by AWS, where it broadcasts messages to multiple subscribers at once.
+Whenever an event happens, it instantly pushes the message to all subscribed services like SQS queues, Lambda functions, or email/webhooks.
