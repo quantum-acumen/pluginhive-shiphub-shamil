@@ -3,8 +3,13 @@ import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3Client, shipmentLabelsBucket } from '../config/s3.js';
 
+// Object keys, one prefix per kind of file. The IAM policy in
+// docs/architecture/events.md grants access to these prefixes only.
+export const labelKey = (shipmentId) => `labels/${shipmentId}.svg`;
+export const manifestKey = (shipmentId) => `manifests/${shipmentId}.json`;
+
 /**
- * Upload a generated SVG shipping label.
+ * Upload a generated SVG shipping label to labels/<shipmentId>.svg.
  *
  * @param {Object} params
  * @param {string} params.shipmentId
@@ -18,7 +23,7 @@ export async function uploadShipmentLabel({
         throw new Error('shipmentId and svg are required');
     }
 
-    const key = `${shipmentId}.svg`;
+    const key = labelKey(shipmentId);
 
     await s3Client.send(
         new PutObjectCommand({
@@ -46,7 +51,7 @@ export async function uploadShipmentManifest({ shipmentId, manifest }) {
         throw new Error('shipmentId and manifest are required');
     }
 
-    const key = `manifests/${shipmentId}.json`;
+    const key = manifestKey(shipmentId);
 
     await s3Client.send(
         new PutObjectCommand({
