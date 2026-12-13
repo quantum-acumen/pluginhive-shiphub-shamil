@@ -310,6 +310,9 @@ export function loadConfig({ source = process.env } = {}) {
     // Redis is optional: with no URL the tracking cache is simply off.
     const redisUrl = (source.REDIS_URL ?? '').trim();
     const trackingCacheTtlSeconds = integer('TRACKING_CACHE_TTL_SECONDS', 60, { min: 5, max: 3600 });
+    // Capped at 15 minutes, the life of a saved quote, so a quote is never
+    // built from carrier rates older than the quote itself is allowed to be.
+    const rateCacheTtlSeconds = integer('RATE_CACHE_TTL_SECONDS', 300, { min: 5, max: 900 });
 
     if (errors.length > 0) {
         throw new ConfigValidationError(errors);
@@ -354,6 +357,7 @@ export function loadConfig({ source = process.env } = {}) {
         },
         redisUrl,
         trackingCacheTtlSeconds,
+        rateCacheTtlSeconds,
         apiInternalKey,
         sources,
     };
