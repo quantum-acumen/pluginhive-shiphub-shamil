@@ -13,7 +13,10 @@ const WEBHOOK_SECRETS = {
 
 export function verifyCarrierSignature(req, res, next) {
     try {
-        const carrierCode = req.body.carrier?.toUpperCase();
+        // Mock Express sends `carrier`, Swift Post sends `carrier_code`.
+        const carrierCode = String(
+            req.body?.carrier ?? req.body?.carrier_code ?? ''
+        ).toUpperCase();
         const secret = WEBHOOK_SECRETS[carrierCode];
 
         if (!secret) {

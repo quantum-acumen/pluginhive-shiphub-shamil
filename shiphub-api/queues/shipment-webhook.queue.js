@@ -1,105 +1,41 @@
-
-import {
-    SendMessageCommand,
-    ReceiveMessageCommand,
-    DeleteMessageCommand,
-    ChangeMessageVisibilityCommand,
-} from '@aws-sdk/client-sqs';
-
+import { SendMessageCommand } from '@aws-sdk/client-sqs';
 import { sqsClient as sqs } from '../config/aws.js';
+import { config } from '../config/config.js';
 
-const QUEUE_URL = process.env.SHIPMENT_WEBHOOK_QUEUE_URL;
-
-function assertQueueUrl() {
-    if (!QUEUE_URL) {
-        throw new Error('SHIPMENT_WEBHOOK_QUEUE_URL is not configured');
-    }
-}
-
-export async function publishShipmentWebhook(event) {
-    assertQueueUrl();
-
-    const result = await sqs.send(
+function send(queueUrl, event) {
+    return sqs.send(
         new SendMessageCommand({
-            QueueUrl: QUEUE_URL,
+            QueueUrl: queueUrl,
             MessageBody: JSON.stringify(event),
         })
     );
+}
+
+/**
+ * Publishes one tracking event to both consumers' queues:
+ *  - SHIPMENT_WEBHOOK_QUEUE_URL  -> shiphub-worker (shipment + item status)
+ *  - SHIPMENT_TRACKING_QUEUE_URL -> shiphub-tracking (event history)
+ * Each consumer has its own queue, so both receive every event.
+ * If either send fails the call throws; the carrier retries and both
+ * consumers de-duplicate by eventId.
+ */
+export async function publishShipmentWebhook(event) {
+    const { shipmentWebhookQueueUrl, trackingQueueUrl } = config.aws;
+
+    if (!shipmentWebhookQueueUrl) {
+        throw new Error('SHIPMENT_WEBHOOK_QUEUE_URL is not configured');
+    }
+
+    if (!trackingQueueUrl) {
+        throw new Error('SHIPMENT_TRACKING_QUEUE_URL is not configured');
+    }
+
+    const [result] = await Promise.all([
+        send(shipmentWebhookQueueUrl, event),
+        send(trackingQueueUrl, event),
+    ]);
 
     return {
         messageId: result.MessageId,
     };
-}
-
-export async function receiveShipmentWebhooks({
-    maxMessages = 1,
-    waitTimeSeconds = 20,
-    visibilityTimeout = 120,
-    abortSignal,
-} = {}) {
-    assertQueueUrl();
-
-    const command = new ReceiveMessageCommand({
-        QueueUrl: QUEUE_URL,
-        MaxNumberOfMessages: Math.max(
-            1,
-            Math.min(Math.floor(maxMessages), 10)
-        ),
-        WaitTimeSeconds: Math.max(
-            0,
-            Math.min(Math.floor(waitTimeSeconds), 20)
-        ),
-        VisibilityTimeout: Math.max(
-            0,
-            Math.min(Math.floor(visibilityTimeout), 43200)
-        ),
-        AttributeNames: [
-            'ApproximateReceiveCount',
-            'SentTimestamp',
-        ],
-        MessageAttributeNames: ['All'],
-    });
-
-    const result = await sqs.send(command, {
-        abortSignal,
-    });
-
-    return result.Messages ?? [];
-}
-
-export async function acknowledgeShipmentWebhook(receiptHandle) {
-    assertQueueUrl();
-
-    if (!receiptHandle) {
-        throw new Error('SQS receipt handle is required');
-    }
-
-    await sqs.send(
-        new DeleteMessageCommand({
-            QueueUrl: QUEUE_URL,
-            ReceiptHandle: receiptHandle,
-        })
-    );
-}
-
-export async function changeShipmentWebhookVisibility(
-    receiptHandle,
-    visibilityTimeout
-) {
-    assertQueueUrl();
-
-    if (!receiptHandle) {
-        throw new Error('SQS receipt handle is required');
-    }
-
-    await sqs.send(
-        new ChangeMessageVisibilityCommand({
-            QueueUrl: QUEUE_URL,
-            ReceiptHandle: receiptHandle,
-            VisibilityTimeout: Math.max(
-                0,
-                Math.min(Math.floor(visibilityTimeout), 43200)
-            ),
-        })
-    );
 }
