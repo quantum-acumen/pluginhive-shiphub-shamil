@@ -1,5 +1,6 @@
 import { config } from "../config/config.js";
 import { logger } from "../lib/logger.js";
+import { CORRELATION_HEADER, getCorrelationId } from "../lib/correlation-context.js";
 
 /**
  * Notifies shiphub-api over the internal Docker network to broadcast a
@@ -27,6 +28,9 @@ export async function notifyItemUpdated({ sellerId, orderId, item }) {
             headers: {
                 'Content-Type': 'application/json',
                 'x-internal-key': INTERNAL_API_KEY,
+                // Keep the worker's correlation ID so the API's log line for
+                // this call matches the rest of the request.
+                ...(getCorrelationId() && { [CORRELATION_HEADER]: getCorrelationId() }),
             },
             body: JSON.stringify({
                 sellerId: sellerId ? String(sellerId) : undefined,

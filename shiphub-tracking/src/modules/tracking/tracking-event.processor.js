@@ -22,6 +22,8 @@ export async function processTrackingEvent(rawEvent) {
         const saved = await saveTrackingEvent(event);
 
         logger.info('Tracking event stored', {
+            event: 'tracking.event.stored',
+            outcome: saved.duplicate ? 'duplicate' : 'success',
             eventId: event.eventId,
             shipmentId: saved.shipmentId,
             status: saved.status,

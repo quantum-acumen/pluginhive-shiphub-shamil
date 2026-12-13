@@ -5,6 +5,7 @@ import { getSellerById, getSellerItems } from '../../services/seller.service.js'
 import { requireAdmin, requireRole } from '../../authorization/guards.js';
 import { validateReqBody } from '../../validators/req-body.validator.js';
 import { mapShipmentStatusToItemStatus } from '../../constants/item-status.js';
+import { ordersCreatedTotal, orderFailureOutcome } from '../../lib/metrics.js';
 
 const getShipmentForItem = (item, loaders) => {
     if (!item.item_id) {
@@ -162,18 +163,26 @@ export const orderResolvers = {
         createOrder: async (_parent, { input }, { idempotencyKey, ...rest }) => {
             requireAdmin(rest);
 
-            validateReqBody(input, {
-                schema: {
-                    customer: 'string',
-                    priority: 'string',
-                    items: 'array',
-                },
-                required: ['customer', 'items'],
-            });
+            // Every attempt is counted once: created, replayed (idempotent
+            // retry), rejected (caller's fault, 4xx) or failed (ours, 5xx).
+            try {
+                validateReqBody(input, {
+                    schema: {
+                        customer: 'string',
+                        priority: 'string',
+                        items: 'array',
+                    },
+                    required: ['customer', 'items'],
+                });
 
-            const { order } = await createOrder(input, idempotencyKey);
+                const { order, isReplay } = await createOrder(input, idempotencyKey);
 
-            return order;
+                ordersCreatedTotal.inc({ outcome: isReplay ? 'replayed' : 'created' });
+                return order;
+            } catch (err) {
+                ordersCreatedTotal.inc({ outcome: orderFailureOutcome(err) });
+                throw err;
+            }
         },
     },
 };

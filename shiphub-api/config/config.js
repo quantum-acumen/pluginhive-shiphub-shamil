@@ -307,6 +307,12 @@ export function loadConfig({ source = process.env } = {}) {
 
     const apiInternalKey = secret('INTERNAL_API_KEY')
 
+    // Redis is optional: with no URL the tracking cache is simply off.
+    const redisUrl = (source.REDIS_URL ?? '').trim();
+    const trackingCacheTtlSeconds = integer('TRACKING_CACHE_TTL_SECONDS', 60, { min: 5, max: 3600 });
+    // Capped at 15 minutes, the life of a saved quote, so a quote is never
+    // built from carrier rates older than the quote itself is allowed to be.
+    const rateCacheTtlSeconds = integer('RATE_CACHE_TTL_SECONDS', 300, { min: 5, max: 900 });
     // Tracking Service read API (internal network only). History for
     // shipmentTracking comes from here; on timeout or error the API falls
     // back to the copy in its own shipments table.
@@ -357,6 +363,9 @@ export function loadConfig({ source = process.env } = {}) {
             shipmentLabelBucketUrl,
             trackingQueueUrl,
         },
+        redisUrl,
+        trackingCacheTtlSeconds,
+        rateCacheTtlSeconds,
         apiInternalKey,
         trackingService: {
             url: trackingServiceUrl,

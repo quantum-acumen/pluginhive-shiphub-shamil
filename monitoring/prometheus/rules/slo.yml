@@ -1,0 +1,42 @@
+# SLIs and error-budget burn alerts. Definitions: docs/architecture/alerting.md.
+groups:
+  - name: shiphub-slo
+    rules:
+      # ---- SLO 1: API availability, 99.5% over 28 days ------------------
+      # Good = any response that is not 5xx. Health probes, metrics scrapes
+      # and unmatched paths (scanners) are excluded.
+      - record: sli:api_requests:ratio_good_5m
+        expr: |
+          sum(rate(shiphub_http_requests_total{service="shiphub-api", route!~"/health.*|unmatched", status_class!="5xx"}[5m]))
+          / sum(rate(shiphub_http_requests_total{service="shiphub-api", route!~"/health.*|unmatched"}[5m]))
+      - record: sli:api_requests:ratio_good_28d
+        expr: |
+          sum(increase(shiphub_http_requests_total{service="shiphub-api", route!~"/health.*|unmatched", status_class!="5xx"}[28d]))
+          / sum(increase(shiphub_http_requests_total{service="shiphub-api", route!~"/health.*|unmatched"}[28d]))
+
+      # ---- SLO 2: tracking events stored, 99% over 28 days ---------------
+      # Good = a processing attempt in tracking-worker that stored the event
+      # (success) or found it already stored (duplicate).
+      - record: sli:tracking_events:ratio_good_5m
+        expr: |
+          sum(rate(shiphub_webhook_processing_duration_seconds_count{service="shiphub-tracking-worker", outcome=~"success|duplicate"}[5m]))
+          / sum(rate(shiphub_webhook_processing_duration_seconds_count{service="shiphub-tracking-worker"}[5m]))
+      - record: sli:tracking_events:ratio_good_28d
+        expr: |
+          sum(increase(shiphub_webhook_processing_duration_seconds_count{service="shiphub-tracking-worker", outcome=~"success|duplicate"}[28d]))
+          / sum(increase(shiphub_webhook_processing_duration_seconds_count{service="shiphub-tracking-worker"}[28d]))
+
+      # Fast burn: at this error rate a 28-day budget is gone in ~2 days
+      # (burn rate 14.4 over 1 hour, the usual multiwindow threshold).
+      - alert: ApiAvailabilityFastBurn
+        expr: (1 - sli:api_requests:ratio_good_5m) > 14.4 * (1 - 0.995)
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: API 5xx rate is burning the 28-day error budget ~14x too fast
+      - alert: TrackingEventsFastBurn
+        expr: (1 - sli:tracking_events:ratio_good_5m) > 14.4 * (1 - 0.99)
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: tracking-worker failures are burning the 28-day error budget ~14x too fast

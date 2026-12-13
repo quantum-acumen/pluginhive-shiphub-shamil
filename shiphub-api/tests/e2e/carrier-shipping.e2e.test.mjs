@@ -78,9 +78,11 @@ const PURCHASE_LABEL = `
             'E2E_SELLER_PASSWORD is required'
         );
 
-        const health = await fetch(`${BASE_URL}/health`);
+        // Liveness only: the stack is up. Readiness (/health) also needs real
+        // SQS, which the CI stack does not have.
+        const health = await fetch(`${BASE_URL}/health/live`);
 
-        assert.equal(health.status, 200, 'ShipHub API is not healthy');
+        assert.equal(health.status, 200, 'ShipHub API is not running');
 
         await loginSeller();
     });

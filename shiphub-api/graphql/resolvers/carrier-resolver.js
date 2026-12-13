@@ -6,6 +6,7 @@ import {
     getShippingRatesForItem,
 } from '../../services/shipping-rate.service.js';
 import { validateReqBody } from '../../validators/req-body.validator.js';
+import { setCarrierEnabled } from '../../services/carrier-admin.service.js';
 
 export const carrierResolvers = {
 
@@ -38,6 +39,11 @@ export const carrierResolvers = {
     },
 
     Mutation: {
+        setCarrierEnabled: async (_, { carrierCode, enabled }, ctx) => {
+            requireRole(ctx, ['ADMIN']);
+            return setCarrierEnabled({ carrierCode, enabled });
+        },
+
         getShippingRates: async (_, { input }, ctx) => {
             requireRole(ctx, ['SELLER']);
             validateReqBody({ input })

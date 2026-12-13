@@ -16,7 +16,7 @@ export async function connectToMongoDb({ uri = config.mongodbUri, dbName } = {})
     });
 
     const connection = mongoose.connection;
-    logger.info(`Connected to MongoDB at ${connection.host}:${connection.port}, database "${connection.name}"`);
+    logger.info('Connected to MongoDB', { event: 'db.connected', database: connection.name, host: connection.host, port: connection.port });
 }
 
 export async function disconnectFromMongodb() {

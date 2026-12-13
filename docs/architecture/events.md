@@ -103,11 +103,11 @@ Least privilege, one policy per service. No `*` actions and no `*` resources:
 
 | Principal | Actions | Resource |
 | :--- | :--- | :--- |
-| shiphub-api (web) | `sqs:SendMessage` | `shiphub-queue`, `tracking-result-queue` |
+| shiphub-api (web) | `sqs:SendMessage`, `sqs:GetQueueAttributes` (readiness check, see [health.md](health.md)) | `shiphub-queue`, `tracking-result-queue` |
 | shiphub-api (web) | `s3:PutObject`, `s3:GetObject` | `arn:aws:s3:::<labels-bucket>/labels/*`, `arn:aws:s3:::<labels-bucket>/manifests/*` |
 | shiphub-api (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | `shiphub-queue` |
 | shiphub-tracking (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | `tracking-result-queue` |
-| shiphub-tracking (api) | none | Reads only its own PostgreSQL database |
+| shiphub-tracking (api) | `sqs:GetQueueAttributes` (readiness check only; it never reads or sends messages) | `tracking-result-queue` |
 | Operators | `sqs:StartMessageMoveTask`, `sqs:ReceiveMessage`, `sqs:GetQueueAttributes` | both DLQs |
 
 No service gets `s3:DeleteObject`, `s3:PutObjectAcl`, `s3:PutBucketPolicy` or `s3:ListBucket`.

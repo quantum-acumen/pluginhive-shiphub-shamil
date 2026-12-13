@@ -1,3 +1,4 @@
+import { invalidateShipmentTracking } from '../services/tracking-cache.service.js';
 import { postgresPool as pool } from '../config/postgres.js';
 import { mapShipment } from '../utils/map-shipment.js';
 import { randomUUID } from 'node:crypto';
@@ -283,7 +284,6 @@ export async function reserveShipmentBooking({
             shipment,
         };
     } catch (error) {
-        console.log(error, "shipment repo 289")
         await client.query('ROLLBACK');
 
         // Handle races prevented by unique constraints (transaction is aborted, so omit `client` to use `pool`).
@@ -320,7 +320,7 @@ export async function reserveShipmentBooking({
     }
 }
 
-export async function markShipmentBooked({
+async function markShipmentBookedImpl({
     shipmentId,
     booking,
 }) {
@@ -408,7 +408,7 @@ export async function markShipmentBooked({
 }
 
 
-export async function markShipmentBookingOutcome({
+async function markShipmentBookingOutcomeImpl({
     shipmentId,
     status,
     error,
@@ -556,7 +556,7 @@ function sortByOccurredAt(events) {
  * `events` are already normalized by the carrier adapter:
  * [{ status, description, location, occurredAt }] with carrier statuses.
  */
-export async function updateShipmentTracking({
+async function updateShipmentTrackingImpl({
     shipmentId,
     carrierStatus,
     events = [],
@@ -661,7 +661,7 @@ export async function findShipmentByCarrierReference({
 
 
 
-export async function applyCarrierWebhookEvent({
+async function applyCarrierWebhookEventImpl({
     shipmentId,
     carrierCode,
     event,
@@ -856,7 +856,7 @@ export async function findShipmentForLabel({
     return result.rows[0] ?? null;
 }
 
-export async function saveShipmentLabel({
+async function saveShipmentLabelImpl({
     shipmentId,
     labelKey,
 }) {
@@ -873,3 +873,17 @@ export async function saveShipmentLabel({
 
     return result.rows[0] ?? null;
 }
+
+// Every write that changes a shipment clears its cached tracking view,
+// after the write has committed, so a reader can never re-cache old data.
+const invalidatingWrite = (write) => async (args) => {
+    const result = await write(args);
+    await invalidateShipmentTracking(args.shipmentId);
+    return result;
+};
+
+export const markShipmentBooked = invalidatingWrite(markShipmentBookedImpl);
+export const markShipmentBookingOutcome = invalidatingWrite(markShipmentBookingOutcomeImpl);
+export const updateShipmentTracking = invalidatingWrite(updateShipmentTrackingImpl);
+export const applyCarrierWebhookEvent = invalidatingWrite(applyCarrierWebhookEventImpl);
+export const saveShipmentLabel = invalidatingWrite(saveShipmentLabelImpl);

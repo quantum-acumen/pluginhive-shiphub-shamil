@@ -25,6 +25,13 @@ x-api-env: &api-env
   AWS_ACCESS_KEY_ID_FILE: /run/secrets/aws_access_key
   AWS_SECRET_ACCESS_KEY_FILE: /run/secrets/aws_secret_key
 
+  # Optional tracking cache. If Redis is down the API reads the database.
+  REDIS_URL: redis://redis:6379
+
+  # OpenTelemetry traces go to Jaeger (docs/architecture/tracing.md).
+  # Remove this line, or set OTEL_SDK_DISABLED=true, to turn tracing off.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
 x-carrier-env: &carrier-env
   PGHOST: postgres
   PGPORT: 5432
@@ -59,6 +66,18 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+    restart: unless-stopped
+
+  # Local stand-in for AWS ElastiCache. Not published to the host; data is
+  # disposable, so nothing is saved to disk.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   mongo:
@@ -141,7 +160,7 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -156,6 +175,8 @@ services:
       - ${API_ENV_FILE:-./env/development.env}
     environment:
       <<: *api-env
+      # /metrics for Prometheus (Docker network only, not published).
+      METRICS_PORT: 9464
     secrets:
       - pg_root_pass
       - mongo_root_pass
@@ -282,7 +303,7 @@ services:
       tracking-migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -298,6 +319,8 @@ services:
       <<: *api-env
       PORT: 3001
       TRACKING_DATABASE: shiphub_tracking
+      # /metrics for Prometheus (Docker network only, not published).
+      METRICS_PORT: 9464
     secrets:
       - pg_root_pass
       - mongo_root_pass
@@ -348,10 +371,57 @@ services:
       mongo:
         condition: service_healthy
 
+  # ---- Monitoring (docs/architecture/metrics.md) ----
+  # Prometheus scrapes every service's /metrics every 5 s; Grafana draws it.
+  # Both are published on 127.0.0.1 only.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d  # covers the 28-day SLO window
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports:
+      - "127.0.0.1:3002:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/shiphub-overview.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # ---- Tracing (docs/architecture/tracing.md) ----
+  # Jaeger all-in-one: receives OTLP spans on 4318 (Docker network only) and
+  # serves the trace UI on 127.0.0.1:16686. Traces are kept in memory, so
+  # they are gone after a restart.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   mongo_data:
   web_node_modules:
+  prometheus_data:
+  grafana_data:
 
 secrets:
   pg_root_pass:

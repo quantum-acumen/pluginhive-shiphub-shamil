@@ -35,7 +35,7 @@
 
 4. **Access the app:**
    - **Web:** http://localhost:5173
-   - **API Health:** http://localhost:3000/health
+   - **API Health:** http://localhost:3000/health (readiness: `503` if Postgres, Mongo or SQS is down; liveness at `/health/live`)
    - **GraphQL:** http://localhost:3000/graphql
 
 ### Services and ports
@@ -96,6 +96,8 @@ Queues and carrier settings go in `env/<env>.env` (see `env/development.env.exam
 | `CARRIER_FAIL_RATE` | carrier | 0–1; share of carrier API calls that fail with 503 (testing only) |
 
 Event flow, failure modes, the DLQ for each queue, S3 bucket privacy and IAM permissions: [docs/architecture/events.md](docs/architecture/events.md).
+
+Operations: [health checks](docs/architecture/health.md) (`/health/live`, `/health/ready`), [CloudWatch alarms and SLOs](docs/architecture/alerting.md), [caching](docs/architecture/caching.md), [metrics](docs/architecture/metrics.md), [tracing](docs/architecture/tracing.md).
 
 ### Useful Commands
 
