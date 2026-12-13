@@ -160,7 +160,7 @@ services:
       - pg_root_pass
       - mongo_root_pass
       - jwt_secret
-      - mock_express_api_key
+      - mock_express_api_key  
       - swift_post_api_key
       - mock_express_webhook_secret
       - swift_post_webhook_secret
@@ -247,6 +247,98 @@ services:
         condition: service_healthy
       mockcarrier-migrate:
         condition: service_completed_successfully
+
+  tracking-api:
+    build: ./shiphub-tracking
+    command: npm run start:api
+    ports:
+      - "3001:3001"
+    env_file:
+      - ${API_ENV_FILE:-./env/development.env}
+    environment:
+      <<: *api-env
+      PORT: 3001
+      TRACKING_DATABASE: shiphub_tracking
+    secrets:
+      - pg_root_pass
+      - mongo_root_pass
+      - jwt_secret
+      - mock_express_api_key
+      - swift_post_api_key
+      - mock_express_webhook_secret
+      - swift_post_webhook_secret
+      - aws_secret_key
+      - aws_access_key
+    volumes:
+      - ./shiphub-tracking:/app
+      - /app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      tracking-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  tracking-worker:
+    build: ./shiphub-tracking
+    command: npm run start:worker
+    env_file:
+      - ${API_ENV_FILE:-./env/development.env}
+    environment:
+      <<: *api-env
+      PORT: 3001
+      TRACKING_DATABASE: shiphub_tracking
+    secrets:
+      - pg_root_pass
+      - mongo_root_pass
+      - jwt_secret
+      - mock_express_api_key
+      - swift_post_api_key
+      - mock_express_webhook_secret
+      - swift_post_webhook_secret
+      - aws_secret_key
+      - aws_access_key
+    volumes:
+      - ./shiphub-tracking:/app
+      - /app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      tracking-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  tracking-migrate:
+    build:
+      context: ./shiphub-tracking
+      target: migrate
+    env_file:
+      - ${API_ENV_FILE:-./env/development.env}
+    command: sh -c "npm run db:migrate-pg"
+    environment:
+      <<: *api-env
+      PORT: 3001
+      TRACKING_DATABASE: shiphub_tracking
+    secrets:
+      - pg_root_pass
+      - mongo_root_pass
+      - jwt_secret
+      - mock_express_api_key
+      - swift_post_api_key
+      - mock_express_webhook_secret
+      - swift_post_webhook_secret
+      - aws_secret_key
+      - aws_access_key
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
 
 volumes:
   postgres_data:

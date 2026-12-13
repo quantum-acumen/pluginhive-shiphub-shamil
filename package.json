@@ -1,4 +1,3 @@
-
 {
   "name": "shiphub-capstone",
   "version": "1.0.0",
@@ -9,29 +8,27 @@
   },
   "scripts": {
     "setup": "node scripts/init-env.mjs && npm run install:all",
-
     "dev": "cross-env API_ENV_FILE=./env/development.env CARRIER_ENV_FILE=./shiphub-carrier/env/development.env docker compose up -d --build",
     "dev:logs": "docker compose logs -f api web shiphub-carrier shiphub-carrier-worker",
-
     "test:stack": "cross-env API_ENV_FILE=./env/test.env CARRIER_ENV_FILE=./shiphub-carrier/env/test.env docker compose -p shiphub_e2e up -d --build",
     "test:down": "docker compose -p shiphub_e2e down",
     "test:e2e": "node --env-file=./env/.env.e2e --test \"shiphub-api/tests/e2e/*.e2e.test.mjs\"",
+    "test:api": "npm test --prefix shiphub-api",
+    "test:carrier": "npm test --prefix shiphub-carrier",
+    "test:tracking": "npm test --prefix shiphub-tracking",
+    "test:cross-service": "node --env-file=./env/.env.e2e --test shiphub-tracking/tests/integration/cross-service.e2e.test.js",
+    "test:unit": "npm run test:api && npm run test:tracking",
+    "test:logs": "docker compose -p shiphub_e2e logs --no-color api tracking-worker",
     "boundary:evidence": "npm run boundary:evidence --prefix shiphub-api",
-
-    "lint": "npm --prefix shiphub-api run lint && npm --prefix shiphub-web run lint && npm --prefix shiphub-carrier run lint",
+    "lint": "npm --prefix shiphub-api run lint && npm --prefix shiphub-web run lint && npm --prefix shiphub-carrier run lint && npm --prefix shiphub-tracking run lint",
     "build": "npm run build --prefix shiphub-web",
-
     "start:api": "npm run dev --prefix shiphub-api",
     "start:web": "npm run dev --prefix shiphub-web",
-
-    "install:all": "npm install --prefix shiphub-api && npm install --prefix shiphub-web && npm install --prefix shiphub-carrier",
-
+    "install:all": "npm install --prefix shiphub-api && npm install --prefix shiphub-web && npm install --prefix shiphub-carrier && npm install --prefix shiphub-tracking",
     "compose:check": "docker compose config --quiet",
-
     "down": "docker compose down"
   },
   "homepage": "https://github.com/iknoul/Plugin-hive-training-Day-2#readme",
-  
   "devDependencies": {
     "concurrently": "^10.0.6",
     "cross-env": "^10.1.0"

@@ -6,11 +6,13 @@ on:
     branches:
       - main
       - iteration-5
+      - iteration-7
 
   pull_request:
     branches:
       - main
       - iteration-5
+      - iteration-7
 
   workflow_dispatch:
 
@@ -40,6 +42,7 @@ jobs:
             shiphub-api/package-lock.json
             shiphub-web/package-lock.json
             shiphub-carrier/package-lock.json
+            shiphub-tracking/package-lock.json
 
       - name: Install root dependencies
         run: npm ci
@@ -49,6 +52,7 @@ jobs:
           npm ci --prefix shiphub-api
           npm ci --prefix shiphub-web
           npm ci --prefix shiphub-carrier
+          npm ci --prefix shiphub-tracking
 
       - name: Initialize environment files and secrets
         run: |
@@ -62,6 +66,9 @@ jobs:
 
       - name: Run API unit tests
         run: npm test --prefix shiphub-api
+
+      - name: Run tracking service tests (unit + cross-service contract)
+        run: npm test --prefix shiphub-tracking
 
       # Start Docker environment required by integration tests
       - name: Start E2E Docker stack
