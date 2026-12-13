@@ -7,9 +7,12 @@ import {
 } from '@aws-sdk/client-sqs';
 import { sqsClient as sqs } from '../config/aws.js';
 import { config } from '../config/config.js';
+import { withoutTracing } from '../lib/tracing.js';
 
 // Same queue the API publishes to (queues/shipment-webhook.queue.js).
 const QUEUE_URL = config.aws.shipmentWebhookQueueUrl;
+
+export const TRACKING_RESULT_QUEUE_URL = QUEUE_URL;
 
 function assertQueueUrl() {
     if (!QUEUE_URL) {
@@ -46,9 +49,11 @@ export async function receiveTrackingResults({
         MessageAttributeNames: ['All'],
     });
 
-    const result = await sqs.send(command, {
+    // Long polls run all the time, so they get no span of their own. Each
+    // message gets a "process" span in the worker instead.
+    const result = await withoutTracing(() => sqs.send(command, {
         abortSignal,
-    });
+    }));
 
     return result.Messages ?? [];
 }
@@ -95,13 +100,13 @@ export async function changeTrackingResultVisibility(
 export async function getTrackingResultQueueAttributes(attributeNames) {
     assertQueueUrl();
 
-    const result = await sqs.send(
+    const result = await withoutTracing(() => sqs.send(
         new GetQueueAttributesCommand({
             QueueUrl: QUEUE_URL,
             AttributeNames: attributeNames,
         }),
         { abortSignal: AbortSignal.timeout(2000) }
-    );
+    ));
 
     return result.Attributes ?? {};
 }

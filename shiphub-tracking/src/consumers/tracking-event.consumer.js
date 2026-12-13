@@ -3,6 +3,7 @@ import {
     receiveTrackingEvents,
     acknowledgeTrackingEvent,
     retryTrackingEvent,
+    TRACKING_QUEUE_URL,
 } from '../queues/tracking-event.queue.js';
 import { processTrackingEvent } from '../modules/tracking/tracking-event.processor.js';
 import { logger } from '../lib/logger.js';
@@ -10,6 +11,7 @@ import { env } from '../config/env.js';
 import { runWithCorrelation } from '../lib/correlation-context.js';
 import { performance } from 'node:perf_hooks';
 import { recordWebhookProcessing } from '../lib/metrics.js';
+import { markActiveSpanFailed, runInMessageSpan } from '../lib/tracing.js';
 
 function retryDelay(receiveCount) {
     const attempt = Math.max(1, Number(receiveCount) || 1);
@@ -35,7 +37,16 @@ export function startTrackingEventConsumer({
             event = null;
         }
 
-        return runWithCorrelation(event?.correlationId, async () => {
+        // Continue the trace the order service started when it sent the
+        // message (traceparent travels in the SQS message attributes).
+        const spanAttributes = {
+            'shiphub.correlation_id': event?.correlationId,
+            'shiphub.shipment_id': event?.event?.shipmentId,
+            'shiphub.event_id': event?.event?.eventId,
+            'shiphub.carrier_code': event?.carrierCode,
+        };
+
+        return runInMessageSpan(message, { queueUrl: TRACKING_QUEUE_URL, attributes: spanAttributes }, () => runWithCorrelation(event?.correlationId, async () => {
             const base = {
                 worker: workerNumber,
                 messageId: message.MessageId,
@@ -69,6 +80,8 @@ export function startTrackingEventConsumer({
             } catch (error) {
                 const retryDelaySeconds = retryDelay(receiveCount);
 
+                markActiveSpanFailed(error);
+
                 recordWebhookProcessing(
                     event?.carrierCode,
                     'failure',
@@ -97,7 +110,7 @@ export function startTrackingEventConsumer({
                     });
                 }
             }
-        });
+        }));
     }
 
     async function loop(workerNumber) {

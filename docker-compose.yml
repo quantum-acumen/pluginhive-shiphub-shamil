@@ -28,6 +28,10 @@ x-api-env: &api-env
   # Optional tracking cache. If Redis is down the API reads the database.
   REDIS_URL: redis://redis:6379
 
+  # OpenTelemetry traces go to Jaeger (docs/architecture/tracing.md).
+  # Remove this line, or set OTEL_SDK_DISABLED=true, to turn tracing off.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
 x-carrier-env: &carrier-env
   PGHOST: postgres
   PGPORT: 5432
@@ -397,6 +401,16 @@ services:
       - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
+    restart: unless-stopped
+
+  # ---- Tracing (docs/architecture/tracing.md) ----
+  # Jaeger all-in-one: receives OTLP spans on 4318 (Docker network only) and
+  # serves the trace UI on 127.0.0.1:16686. Traces are kept in memory, so
+  # they are gone after a restart.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"
     restart: unless-stopped
 
 volumes:

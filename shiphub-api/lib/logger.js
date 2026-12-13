@@ -1,5 +1,6 @@
 import { config } from '../config/config.js';
 import { getCorrelationId } from './correlation-context.js';
+import { getTraceIds } from './tracing.js';
 
 /**
  * Structured JSON logger: one JSON object per line on stdout.
@@ -9,7 +10,8 @@ import { getCorrelationId } from './correlation-context.js';
  *   logger.info('Shipment booked', { event: 'shipment.booked', shipmentId, durationMs });
  *
  * Core fields (always present): timestamp, level, service, message,
- * plus correlationId when one is in scope. Secrets are redacted by key name.
+ * plus correlationId when one is in scope and traceId / spanId when a
+ * trace is active (docs/architecture/tracing.md). Secrets are redacted by key name.
  * Older call styles still work: logger.error('Failed:', error) or
  * logger.info('text', value) end up in message / error.
  */
@@ -127,6 +129,7 @@ export function createLogger({
     service = () => serviceName,
     level = () => config.logLevel,
     correlationId = getCorrelationId,
+    traceIds = getTraceIds,
     write = (line) => process.stdout.write(`${line}\n`),
     now = () => new Date(),
 } = {}) {
@@ -149,6 +152,13 @@ export function createLogger({
 
         const id = explicitId ?? correlationId();
         if (id) entry.correlationId = id;
+
+        // Links this line to its trace in Jaeger.
+        const ids = traceIds();
+        if (ids) {
+            entry.traceId = ids.traceId;
+            entry.spanId = ids.spanId;
+        }
 
         try {
             write(JSON.stringify({ ...entry, ...rest }));

@@ -6,9 +6,11 @@
 - **Metrics**: numbers grouped over time, such as request rate, error rate, p95 latency or queue depth. They are cheap to store and good for alerts, but they can't explain a single request.
 - **Traces**: the path one request takes through every service, with timings for each step.
 
-ShipHub does not run a tracing system yet. Instead, a **correlation ID** in
-every log line gives the most useful part of a trace: you can line up all the
-log lines that one request produced, across services and queues.
+A **correlation ID** in every log line lets you line up all the log lines
+that one request produced, across services and queues. OpenTelemetry traces
+([tracing.md](tracing.md)) add the timings, and every log line written inside
+a span also carries its `traceId` and `spanId`, so you can jump from a log
+line to its trace in Jaeger.
 
 **Structured logging** means each line is a JSON object with named fields
 (`"shipmentId":"…"`) rather than free text. Tools like CloudWatch Logs Insights,
@@ -41,6 +43,8 @@ service name with `SERVICE_NAME`.
 | `service` | `shiphub-tracking-worker` | Which process wrote the line |
 | `message` | `Tracking event stored` | Short text for people to read. Don't build it from data. |
 | `correlationId` | `9f1c…` | Present whenever a request or message is in scope |
+| `traceId` | `db4995504776365d6c569de04716e6d8` | Present when tracing is on and a span is active. Paste it into Jaeger ([tracing.md](tracing.md#finding-a-trace)). |
+| `spanId` | `87f4a2bbafcdf762` | The span that was active when the line was written |
 
 Callers cannot overwrite the first four fields.
 
@@ -60,7 +64,7 @@ Callers cannot overwrite the first four fields.
 
 1. Each HTTP request takes the `x-correlation-id` request header if it is valid (8 to 100 characters from `[A-Za-z0-9._:-]`). Otherwise the service creates a UUID. The service echoes the ID back in the response header.
 2. The ID is kept in `AsyncLocalStorage`, so every log line in that request gets it automatically. Nobody has to pass it along by hand.
-3. Outgoing carrier HTTP calls send the ID in the same header.
+3. Outgoing carrier HTTP calls, and the order worker's call to `/internal/events/item-updated`, send the ID in the same header.
 4. Every tracking event published to SNS/SQS carries `correlationId` in the message body ([contract](../../shiphub-tracking/docs/contracts/tracking-events-v1.md)).
 5. Both workers read the ID from the message *before* processing it. Their success and failure lines then carry the same ID the API logged.
 
