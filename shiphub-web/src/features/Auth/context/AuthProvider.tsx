@@ -7,6 +7,7 @@ import {
 } from 'react';
 
 import type { User } from '@/types/auth.types';
+import { setAuthHandlers } from '@/http/auth-session';
 
 import {
     loginRequest,
@@ -91,6 +92,19 @@ export function AuthProvider({
         },
         []
     );
+
+    // Lets the GraphQL client refresh an expired token and end the session.
+    useEffect(() => {
+        setAuthHandlers({
+            refresh: refreshSession,
+            onSessionExpired: () => {
+                setUser(null);
+                setAccessToken(null);
+            },
+        });
+
+        return () => setAuthHandlers(null);
+    }, [refreshSession]);
 
     const logout = useCallback(async () => {
         try {

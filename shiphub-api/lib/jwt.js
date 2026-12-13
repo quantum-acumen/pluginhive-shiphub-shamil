@@ -23,7 +23,7 @@ function signature(input, secret) {
     return createHmac('sha256', secret).update(input).digest();
 }
 
-export function signJwt({ sub, role, userId }, secret, { now = Date.now(), ttlSeconds = 900 } = {}) {
+export function signJwt({ sub, role, userId }, secret, { now = Date.now(), ttlSeconds = 90 } = {}) {
 
     if (!sub || !ROLES.includes(role) || !Number.isSafeInteger(Number(userId)) || Number(userId) < 1) {
         throw new TypeError('JWT requires a subject, supported role and positive user ID');
