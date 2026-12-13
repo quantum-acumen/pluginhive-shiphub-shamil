@@ -36,6 +36,7 @@
     "graphql": "^17.1.0",
     "graphql-depth-limit": "^1.1.0",
     "graphql-http": "^1.23.1",
+    "ioredis": "^6.1.1",
     "mongoose": "^9.12.1",
     "pg": "^8.23.1",
     "shiphub-capstone": "file:..",

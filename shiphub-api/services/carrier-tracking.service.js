@@ -10,6 +10,7 @@ import {
 } from '../repositories/shipment.repository.js';
 
 import { syncItemFromShipment } from './shipment-item-sync.service.js';
+import { trackingCache } from './tracking-cache.service.js';
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,6 +61,20 @@ export async function getShipmentTracking({
         throw HttpError.badRequest('shipmentId must be a valid UUID');
     }
 
+    // 1. Cache first (skipped when the caller asks for a fresh carrier pull).
+    if (!refresh) {
+        const cached = await trackingCache.get(shipmentId);
+
+        // Same rule as the database lookup: a seller only sees their own shipment.
+        if (cached && (sellerId === null || String(cached.sellerId) === String(sellerId))) {
+            return {
+                ...cached,
+                itemStatus: mapShipmentStatusToItemStatus(cached.status),
+            };
+        }
+    }
+
+    // 2. Database (also the fallback when Redis is off or down).
     let shipment = sellerId === null
         ? await getShipmentById(shipmentId)
         : await findShipmentByIdForSeller({
@@ -72,7 +87,10 @@ export async function getShipmentTracking({
     }
 
     if (refresh) {
+        // updateShipmentTracking clears the cache entry itself.
         shipment = (await refreshFromCarrier(shipment)) ?? shipment;
+    } else {
+        await trackingCache.set(shipmentId, shipment);
     }
 
     return {

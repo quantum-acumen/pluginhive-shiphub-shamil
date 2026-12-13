@@ -25,6 +25,9 @@ x-api-env: &api-env
   AWS_ACCESS_KEY_ID_FILE: /run/secrets/aws_access_key
   AWS_SECRET_ACCESS_KEY_FILE: /run/secrets/aws_secret_key
 
+  # Optional tracking cache. If Redis is down the API reads the database.
+  REDIS_URL: redis://redis:6379
+
 x-carrier-env: &carrier-env
   PGHOST: postgres
   PGPORT: 5432
@@ -59,6 +62,18 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+    restart: unless-stopped
+
+  # Local stand-in for AWS ElastiCache. Not published to the host; data is
+  # disposable, so nothing is saved to disk.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   mongo:

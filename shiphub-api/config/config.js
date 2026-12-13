@@ -307,6 +307,10 @@ export function loadConfig({ source = process.env } = {}) {
 
     const apiInternalKey = secret('INTERNAL_API_KEY')
 
+    // Redis is optional: with no URL the tracking cache is simply off.
+    const redisUrl = (source.REDIS_URL ?? '').trim();
+    const trackingCacheTtlSeconds = integer('TRACKING_CACHE_TTL_SECONDS', 60, { min: 5, max: 3600 });
+
     if (errors.length > 0) {
         throw new ConfigValidationError(errors);
     }
@@ -348,6 +352,8 @@ export function loadConfig({ source = process.env } = {}) {
             shipmentLabelBucketUrl,
             trackingQueueUrl,
         },
+        redisUrl,
+        trackingCacheTtlSeconds,
         apiInternalKey,
         sources,
     };
