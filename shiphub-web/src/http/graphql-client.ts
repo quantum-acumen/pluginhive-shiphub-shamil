@@ -1,4 +1,5 @@
-import { apiRequest } from './http-client';
+import { apiRequest, HttpRequestError } from './http-client';
+import { getAuthHandlers } from './auth-session';
 
 interface GraphQLErrorItem {
     message: string;
@@ -31,15 +32,40 @@ export async function graphqlRequest<TData, TVars = Record<string, unknown>>(
     options: { headers?: Record<string, string> } = {}
     ): Promise<TData> {
 
-    const res = (await apiRequest('/graphql', {
-        method: 'POST',
-        headers: { 
-            'Content-Type': 'application/json', 
-            Authorization: `Bearer ${accessToken}`,
-            ...options.headers 
-        },
-        body: JSON.stringify({ query, variables }),
-    })) as GraphQLResponse<TData>;
+    const send = async (token: string) =>
+        (await apiRequest('/graphql', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+                ...options.headers
+            },
+            body: JSON.stringify({ query, variables }),
+        })) as GraphQLResponse<TData>;
+
+    let res: GraphQLResponse<TData>;
+
+    try {
+        res = await send(accessToken);
+    } catch (error) {
+        const auth = getAuthHandlers();
+
+        // Expired access token: get a new one once, then repeat the same request.
+        if (!(error instanceof HttpRequestError) || error.status !== 401 || !auth) {
+            throw error;
+        }
+
+        let freshToken: string;
+        try {
+            freshToken = await auth.refresh();
+        } catch {
+            // Refresh cookie is gone or expired: the session is over.
+            auth.onSessionExpired();
+            throw error;
+        }
+
+        res = await send(freshToken);
+    }
 
     // GraphQL usually answers HTTP 200 even when it failed, so check `errors` yourself.
     if (res.errors?.length) throw new GraphQLRequestError(res.errors);
