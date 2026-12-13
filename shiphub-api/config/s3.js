@@ -1,5 +1,6 @@
 import { S3Client } from '@aws-sdk/client-s3';
 import { config } from './config.js';
+import { awsCredentials } from './aws.js';
 
 const region = config.aws.region;
 const bucket = config.aws.shipmentLabelBucketUrl;
@@ -14,6 +15,7 @@ if (!bucket) {
 
 export const s3Client = new S3Client({
     region,
+    credentials: awsCredentials(config.aws),
 });
 
 export const shipmentLabelsBucket = bucket;
