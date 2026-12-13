@@ -4,7 +4,17 @@ import { SelectField, type Option } from '../../../components/ui/Field/SelectFie
 import styles from './SellerOrdersToolbar.module.css';
 
 const STATUS_OPTIONS: Option<ItemStatus>[] = (
-  ['Pending', 'Processing', 'Shipped', 'Delivered'] as const
+  [
+    'BOOKING',
+    'DELIVERED', 
+    'UNKNOWN',
+    'CANCELLED', 
+    'FAILED', 
+    'PENDING', 
+    'IN_TRANSIT',
+    'BOOKED',
+    'OUT_FOR_DELIVERY',
+] as const
 ).map((s) => ({ value: s, label: s }));
 
 interface Props {
@@ -22,7 +32,7 @@ export function SellerOrdersToolbar({
 }: Readonly<Props>) {
   return (
     <div className={styles.toolbar} role="search">
-      <TextField
+        <TextField
         type="search"
         label="Search item or customer"
         hideLabel
@@ -30,16 +40,16 @@ export function SellerOrdersToolbar({
         placeholder="Search item or customer"
         value={search}
         onChange={onSearchChange}
-      />
-      <SelectField
-        label="Filter by status"
-        hideLabel
-        className={styles.filter}
-        emptyLabel="All statuses"
-        value={status}
-        options={STATUS_OPTIONS}
-        onChange={onStatusChange}
-      />
+        />
+        <SelectField
+            label="Filter by status"
+            hideLabel
+            className={styles.filter}
+            emptyLabel="All statuses"
+            value={status}
+            options={STATUS_OPTIONS}
+            onChange={onStatusChange}
+        />
     </div>
   );
 }

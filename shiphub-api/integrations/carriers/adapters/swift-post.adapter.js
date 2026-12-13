@@ -19,7 +19,7 @@ export const swiftPost = {
             {
                 method: 'POST',
                 headers: {
-                    'X-Api-Key': config.swiftPostApiKey,
+                    'x-swift-api-key': config.swiftPostApiKey,
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
@@ -56,7 +56,7 @@ export const swiftPost = {
             {
                 method: 'POST',
                 headers: {
-                    'X-Api-Key': config.swiftPostApiKey,
+                    'x-swift-api-key': config.swiftPostApiKey,
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
@@ -93,7 +93,7 @@ export const swiftPost = {
             `${config.swiftPostUrl}/track/${encodeURIComponent(trackingNumber)}`,
             {
                 headers: {
-                    'X-Api-Key': config.swiftPostApiKey,
+                    'x-swift-api-key': config.swiftPostApiKey,
                 },
             },
             config.carrierTimeoutMs

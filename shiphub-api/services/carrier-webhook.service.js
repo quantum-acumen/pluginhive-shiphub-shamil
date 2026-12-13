@@ -1,107 +1,71 @@
+
 import { HttpError } from '../lib/http-error.js';
 
-import {
-    findShipmentByCarrierReference,
-    applyCarrierWebhookEvent,
-} from '../repositories/shipment.repository.js';
-
-import {
-    syncOrderItemShipmentStatus,
-} from '../repositories/order.repository.js';
 import { normalizeCarrierWebhook } from '../integrations/carriers/adapters/webhook-adapter.js';
 
-const STATUS_MAP = {
-    LABEL_CREATED: 'BOOKED',
-    BOOKED: 'BOOKED',
+import {
+    publishShipmentWebhook,
+} from '../queues/shipment-webhook.queue.js';
 
-    PICKED_UP: 'IN_TRANSIT',
-    IN_TRANSIT: 'IN_TRANSIT',
-    ARRIVED_AT_FACILITY: 'IN_TRANSIT',
-    DEPARTED_FACILITY: 'IN_TRANSIT',
+import { STATUS_MAP } from './shipment-webhook-processor.service.js';
 
-    OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
-    DELIVERED: 'DELIVERED',
-    CANCELLED: 'CANCELLED',
-};
+// Accept exactly the statuses the queue worker can process. Keeping one list
+// means a status accepted here can never fail forever in the worker.
+export const SUPPORTED_STATUSES = new Set(Object.keys(STATUS_MAP));
 
 export async function handleCarrierWebhook({
     carrierCode,
     payload,
 }) {
+    // 1. Normalize carrier-specific payload.
+    const event = normalizeCarrierWebhook(
+        carrierCode,
+        payload
+    );
 
-    const normalizedEvent = normalizeCarrierWebhook(carrierCode, payload)
-
-
-    // 1. Validate the required normalizedEvent fields.
+    // 2. Validate normalized event.
     if (
-        typeof normalizedEvent.event_id !== 'string' ||
-        typeof normalizedEvent.reference !== 'string' ||
-        typeof normalizedEvent.current_status !== 'string' ||
-        typeof normalizedEvent.occurred_at !== 'string'
+        typeof event.eventId !== 'string' ||
+        !event.eventId.trim() ||
+        typeof event.reference !== 'string' ||
+        !event.reference.trim() ||
+        typeof event.status !== 'string' ||
+        typeof event.occurredAt !== 'string'
     ) {
-        throw HttpError.badRequest('Invalid carrier webhook payload');
-    }
-
-    if (!Number.isFinite(Date.parse(normalizedEvent.occurred_at))) {
-        throw HttpError.badRequest('Invalid event timestamp');
-    }
-
-    const status = STATUS_MAP[normalizedEvent.status.toUpperCase()];
-
-    if (!status) {
         throw HttpError.badRequest(
-            `Unsupported carrier status: ${normalizedEvent.status}`
+            'Invalid carrier webhook payload'
         );
     }
 
-    // 2. Find the shipment by our reference and the authenticated carrier.
-    const shipment = await findShipmentByCarrierReference({
+    if (!Number.isFinite(Date.parse(event.occurredAt))) {
+        throw HttpError.badRequest(
+            'Invalid event timestamp'
+        );
+    }
+
+    event.status = event.status.toUpperCase();
+
+    if (!SUPPORTED_STATUSES.has(event.status)) {
+        throw HttpError.badRequest(
+            `Unsupported carrier status: ${event.status}`
+        );
+    }
+
+    // 3. Publish normalized event.
+    const message = {
+        version: 1,
+        type: 'SHIPMENT.TRACKING_UPDATED',
         carrierCode,
-        reference: normalizedEvent.reference,
-    });
+        receivedAt: new Date().toISOString(),
+        event,
+    };
 
-    if (!shipment) {
-        // Return an error so the carrier can retry if its webhook
-        // arrived before ShipHub finished saving its booking response.
-        throw HttpError.notFound('Shipment reference not found');
-    }
+    const result = await publishShipmentWebhook(message);
 
-    // 3. Verify that the carrier's IDs match, if already recorded.
-    if (
-        shipment.trackingNumber &&
-        normalizedEvent.trackingNumber &&
-        shipment.trackingNumber !== normalizedEvent.trackingNumber
-    ) {
-        throw HttpError.badRequest('Tracking number does not match shipment');
-    }
-
-
-    // 4. Save the event and update ShipHub's shipment status.
-    const result = await applyCarrierWebhookEvent({
-        shipmentId: shipment.id,
-        event: normalizedEvent,
-        status,
-    });
-
-    if (!result) {
-        throw HttpError.notFound('Shipment not found');
-    }
-
-    const updatedShipment = result.shipment;
-
-    // 5. Synchronize the MongoDB order item.
-    // Do this even for duplicate webhooks: a previous MongoDB write
-    // may have failed after the PostgreSQL event was saved.
-    await syncOrderItemShipmentStatus({
-        orderId: updatedShipment.orderId,
-        itemId: updatedShipment.itemId,
-        sellerId: updatedShipment.sellerId,
-        shipmentStatus: updatedShipment.status,
-    });
-
+    // 4. Acknowledge webhook receipt.
     return {
         received: true,
-        duplicate: result.duplicate,
-        shipmentId: updatedShipment.id,
+        queued: true,
+        messageId: result.messageId,
     };
 }

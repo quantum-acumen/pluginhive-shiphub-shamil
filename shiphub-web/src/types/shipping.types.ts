@@ -1,3 +1,5 @@
+import { ItemStatus } from "./order.types";
+
 export type CarrierCode = 'MOCK_EXPRESS' | 'SWIFT_POST';
 
 export type CarrierRate = {
@@ -34,12 +36,12 @@ export type ShippingRateSearch = {
 export type ShippingLabel = {
   id: string;
   shipmentId: string;
-  itemId: string;
+  itemId: ItemStatus;
   carrierName: string;
   trackingNumber: string;
   labelUrl: string | null;
   service: string;
   pricePaise: number;
   currency: string;
-  status: string;
+  status: ItemStatus;
 };

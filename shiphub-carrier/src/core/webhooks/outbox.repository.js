@@ -1,11 +1,6 @@
 
-import {
-    formatMockExpressWebhook
-} from "../../modules/mock-express/webhook.mapper.js";
-
-import {
-    formatSwiftPostWebhook
-} from "../../modules/swift-post/webhook.mapper.js";
+import { formatMockExpressWebhook } from "../../modules/mock-express/webhook.mapper.js";
+import { formatSwiftPostWebhook } from "../../modules/swift-post/webhook.mapper.js";
 
 
 const WEBHOOK_FORMATTERS = {

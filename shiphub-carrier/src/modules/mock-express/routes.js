@@ -1,14 +1,8 @@
 import { Router } from "express";
 
-import {
-    authenticateMockExpress
-} from "./auth.middleware.js";
+import { authenticateMockExpress } from "./auth.middleware.js";
 
-import {
-    getRates,
-    createShipment,
-    trackShipment
-} from "./controller.js";
+import { getRates, createShipment, trackShipment } from "./controller.js";
 import { setCarrierCode } from "../../shared/carrier-auth.js";
 
 const router = Router();

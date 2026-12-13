@@ -24,7 +24,7 @@ export function SellerItemList({ rows, hasFilters, onViewRates }: SellerItemList
         header: 'Actions',
         align: 'center',
         cell: (i) =>
-        i.status === 'Pending' && (
+        i.status?.toLowerCase() === 'pending' && (
           <Button variant="outline" size="sm" onClick={() => onViewRates(i)}>
             Shipping rates
           </Button>

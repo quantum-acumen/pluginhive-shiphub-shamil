@@ -22,6 +22,9 @@ x-api-env: &api-env
   MOCK_EXPRESS_WEBHOOK_SECRET_FILE: /run/secrets/mock_express_webhook_secret
   SWIFT_POST_WEBHOOK_SECRET_FILE: /run/secrets/swift_post_webhook_secret
 
+  AWS_ACCESS_KEY_ID_FILE: /run/secrets/aws_access_key
+  AWS_SECRET_ACCESS_KEY_FILE: /run/secrets/aws_secret_key
+
 x-carrier-env: &carrier-env
   PGHOST: postgres
   PGPORT: 5432
@@ -94,6 +97,8 @@ services:
       - swift_post_api_key
       - mock_express_webhook_secret
       - swift_post_webhook_secret
+      - aws_secret_key
+      - aws_access_key
     volumes:
       - ./shiphub-api:/app
       - /app/node_modules
@@ -123,6 +128,8 @@ services:
       - swift_post_api_key
       - mock_express_webhook_secret
       - swift_post_webhook_secret
+      - aws_secret_key
+      - aws_access_key
     volumes:
       - ./shiphub-api:/app
       - /app/node_modules
@@ -139,6 +146,31 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+    restart: unless-stopped
+  shiphub-worker:
+    build:
+      context: ./shiphub-api
+      target: dev
+    command: npm run worker
+    env_file:
+      - ${API_ENV_FILE:-./env/development.env}
+    environment:
+      <<: *api-env
+    secrets:
+      - pg_root_pass
+      - mongo_root_pass
+      - jwt_secret
+      - mock_express_api_key
+      - swift_post_api_key
+      - mock_express_webhook_secret
+      - swift_post_webhook_secret
+      - aws_secret_key
+      - aws_access_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
     restart: unless-stopped
 
   web:
@@ -240,3 +272,9 @@ secrets:
     
   jwt_secret:
     file: ./secrets/jwt_secret
+
+  aws_access_key:
+    file: ./secrets/aws_access_key
+  
+  aws_secret_key:
+    file: ./secrets/aws_secret_key

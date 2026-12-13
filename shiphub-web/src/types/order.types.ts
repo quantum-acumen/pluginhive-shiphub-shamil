@@ -1,11 +1,15 @@
 import type { PickupAddress, Seller } from './seller.types';
 
 export const ITEM_STATUSES = [
-  'Pending',
-  'Processing',
-  'Shipped',
-  'Delivered',
-  'Cancelled',
+    'BOOKING',
+    'BOOKED',
+    'UNKNOWN',
+    'FAILED',
+    'IN_TRANSIT',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+    'CANCELLED',
+    'PENDING'
 ] as const;
 
 export const ORDER_STATUSES = [

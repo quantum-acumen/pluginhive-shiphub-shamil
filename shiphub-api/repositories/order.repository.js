@@ -2,6 +2,7 @@ import { HttpError } from '../lib/http-error.js'
 import { generateRequestHash } from "../lib/hash.js";
 import { IdempotencyRecord } from "../models/mongoose-models/idempotency-model.js";
 import { Order } from "../models/mongoose-models/order-model.js";
+import { resolveNextItemStatus } from "../utils/item-progression-engine.js"
 
 // getOrderById
 export const findOrderById = (id) => {
@@ -81,17 +82,18 @@ export async function updateOrder(id, updates) {
 function getItemStatusFromShipment(status) {
     switch (status) {
         case 'BOOKED':
-            return 'Processing';
+            return 'BOOKED';
 
         case 'IN_TRANSIT':
         case 'OUT_FOR_DELIVERY':
-            return 'Shipped';
+            return 'IN_TRANSIT';
 
+        case 'DELIVERY_ATTEMPT_FAILED':
+        case 'RETURN_INITIATED':
+        case 'RETURNED':
         case 'DELIVERED':
-            return 'Delivered';
-
         case 'CANCELLED':
-            return 'Cancelled';
+            return status;
 
         default:
             return null;
@@ -175,26 +177,11 @@ export async function syncOrderItemShipmentStatus({
     if (!item) {
         throw new Error(`Order item not found: ${itemId}`);
     }
-
-    const progression = {
-        Pending: 0,
-        Processing: 1,
-        Shipped: 2,
-        Delivered: 3,
-        Cancelled: -1,
-    };
-
+    
     // Do not let an older event move an item backwards.
-    if (nextItemStatus === 'Cancelled') {
-        if (item.status === 'Delivered') return;
-        item.status = 'Cancelled';
-    } else if (
-        item.status !== 'Cancelled' &&
-        progression[nextItemStatus] >= progression[item.status]
-    ) {
-        item.status = nextItemStatus;
-    }
-
+    item.status = resolveNextItemStatus(item.status, shipmentStatus);
+    item.shipped = true;
+    
     order.status = calculateOrderStatus(order.items);
 
     await order.save();
@@ -204,4 +191,19 @@ export async function syncOrderItemShipmentStatus({
         itemStatus: item.status,
         orderStatus: order.status,
     };
+}
+
+export async function updateItemStatus({ orderId, itemId, status }) {
+    return Order.findOneAndUpdate(
+        { id: orderId, 'items.item_id': itemId },
+        { $set: { 'items.$.status': status } },
+        { new: true }
+    ).lean();
+}
+
+export async function updateOrderStatusIfChanged(orderId, status) {
+    return Order.updateOne(
+        { id: orderId, status: { $ne: status } },
+        { $set: { status } }
+    );
 }

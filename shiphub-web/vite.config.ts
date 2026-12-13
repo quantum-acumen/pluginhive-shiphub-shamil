@@ -28,6 +28,11 @@ export default defineConfig({
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/api/, ''),
         },
+        '/socket.io': {
+            target: 'http://api:3000',
+            ws: true, // Required for WebSocket upgrade
+            changeOrigin: true,
+        },
         // '/seller-api': {
         //     target: process.env.VITE_SELLER_API_TARGET || 'http://127.0.0.1:4000',
         //     changeOrigin: true,

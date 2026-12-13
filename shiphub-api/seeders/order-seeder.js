@@ -11,11 +11,11 @@ const PRIORITIES = ['low', 'normal', 'high'];
 const CHANNELS = ['web', 'app'];
 
 const ITEM_STATUSES = [
-  'Pending',
-  'Processing',
-  'Shipped',
-  'Delivered',
-  'Cancelled',
+  'PENDING',
+  'PENDING',
+  'PENDING',
+  'PENDING',
+  'PENDING',
 ];
 
 function getItemCount(index) {

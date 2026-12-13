@@ -33,9 +33,6 @@ export function carrierAuth({
     return function authenticateCarrier(req, res, next) {
         const received = req.get(header);
 
-        
-    console.log(expectedKey, received)
-
         let provided;
 
         if (scheme) {

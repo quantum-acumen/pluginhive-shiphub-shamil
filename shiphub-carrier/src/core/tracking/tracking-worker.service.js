@@ -1,5 +1,6 @@
 
 import { config } from "../../config/env.js";
+import { logger } from "../../shared/logger.js";
 import { processOneDueTrackingJob } from "./tracking-job.repository.js";
 
 const sleep = (ms) =>
@@ -17,7 +18,7 @@ export function startTrackingWorker({
             const result = await processOneDueTrackingJob();
 
             if (result) {
-            console.log(
+            logger.info(
                 `[Tracking Worker ${workerNumber}]`,
                 `${result.shipment.tracking_number}:`,
                 `${result.event.previous_status} -> ${result.event.current_status}`
@@ -29,7 +30,7 @@ export function startTrackingWorker({
             await sleep(pollIntervalMs);
             }
         } catch (error) {
-            console.error(
+            logger.error(
             `[Tracking Worker ${workerNumber}]`,
             error.message
             );
@@ -44,15 +45,15 @@ export function startTrackingWorker({
         (_, index) => workerLoop(index + 1)
     );
 
-    console.log(
+    logger.info(
         `Tracking worker started with ${concurrency} workers`
     );
 
     return {
         async stop() {
-        stopped = true;
-        await Promise.all(workers);
-        console.log("Tracking workers stopped");
+            stopped = true;
+            await Promise.all(workers);
+            logger.info("Tracking workers stopped");
         }
     };
 }

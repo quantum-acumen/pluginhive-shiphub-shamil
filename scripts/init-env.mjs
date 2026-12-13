@@ -10,6 +10,7 @@ const SECRET_FILES = [
   'pg_root_pass', 'mongo_root_pass', 'jwt_secret',
   'mock_express_api_key', 'swift_post_api_key',
   'mock_express_webhook_secret', 'swift_post_webhook_secret',
+  'aws_access_key', 'aws_secret_key', 
 ];
 
 const ENV_MAPPINGS = [

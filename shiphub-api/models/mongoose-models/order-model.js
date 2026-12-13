@@ -1,7 +1,14 @@
 import mongoose from "mongoose";
 
-const ITEM_STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
-const ORDER_STATUSES = ['Partially Shipped', 'Partially Delivered',...ITEM_STATUSES]
+const ORDER_STATUSES = [
+    'Pending', 
+    'Processing', 
+    'Shipped', 
+    'Delivered', 
+    'Cancelled', 
+    'Partially Shipped', 
+    'Partially Delivered'
+]
 const PRIORITY = ['low', 'normal', 'high']
 const ORDER_CHANNELS = ['web', 'app']
 
@@ -21,14 +28,14 @@ const itemSchema = new mongoose.Schema({
   name:  { type: String, required: true, trim: true, maxlength: 100 },
   type:   { type: String, required: true, trim: true, maxlength: 50 },
   sellerId:  { type: String, required: true },
+  shipped: {type: Boolean, required: true, default: false},
   pickUpAdress: { type: pickupAddressSnapshot, required: true },
-  status:    { type: String, required: true, enum: ITEM_STATUSES, default: 'Pending' }
+  status:    { type: String, required: true, default: 'PENDING' }
 })
 
 const orderSchema = new mongoose.Schema({
   id:        { type: String, required: true, unique: true },
   customer:  { type: String, required: true, trim: true, maxlength: 100 },
-  // product:   { type: String, required: false, trim: true, maxlength: 100 },
   status:    { type: String, required: true, enum: ORDER_STATUSES, default: 'Pending' },
   priority:  { type: String, enum: PRIORITY, default: 'normal' },
   createdAt: { type: Date,   required: true, default: Date.now },

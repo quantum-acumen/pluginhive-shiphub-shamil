@@ -11,12 +11,12 @@ export const fetchShipmentsByOrder = async (args: {
 }, accessToken: string): Promise<Paged<Shipment>> => {
 
 
-  const res = await graphqlRequest<{ shipmentsByOrder: Paged<Shipment> }>(SHIPMENTS_BY_ORDER_QUERY, {
-    orderId: args.id,
-    page: args.page,
-    limit: args.limit,
-  },accessToken);
-  return res.shipmentsByOrder;
+    const res = await graphqlRequest<{ shipmentsByOrder: Paged<Shipment> }>(SHIPMENTS_BY_ORDER_QUERY, {
+        orderId: args.id,
+        page: args.page,
+        limit: args.limit,
+    },accessToken);
+    return res.shipmentsByOrder;
 };
 
 export const createShipment = async ({

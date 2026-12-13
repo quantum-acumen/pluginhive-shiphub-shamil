@@ -8,11 +8,9 @@ export async function receiveCarrierWebhook(req, res, next) {
             payload: req.body,
         });
 
-        return res.status(200).json({   
+        return res.status(202).json({
             success: true,
-            message: result.duplicate
-                ? 'Webhook already processed'
-                : 'Webhook processed',
+            message: 'Webhook accepted for processing',
             data: result,
         });
     } catch (error) {
