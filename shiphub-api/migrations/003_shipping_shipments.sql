@@ -38,17 +38,14 @@ CREATE TABLE IF NOT EXISTS shipments (
 
     status VARCHAR(30) NOT NULL DEFAULT 'BOOKING'
         CHECK (status IN (
-        'BOOKING',
-        'BOOKED',
-        'UNKNOWN',
-        'FAILED',
-        'IN_TRANSIT',
-        'OUT_FOR_DELIVERY',
-        'DELIVERY_ATTEMPT_FAILED',
-        'RETURN_INITIATED',
-        'DELIVERED',
-        'RETURNED',
-        'CANCELLED'
+            'BOOKING',
+            'BOOKED',
+            'UNKNOWN',
+            'FAILED',
+            'IN_TRANSIT',
+            'OUT_FOR_DELIVERY',
+            'DELIVERED',
+            'CANCELLED'
         )),
     carrier_status VARCHAR(100),
     tracking_events JSONB NOT NULL DEFAULT '[]'::jsonb,
