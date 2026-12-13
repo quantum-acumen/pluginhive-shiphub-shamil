@@ -1,0 +1,218 @@
+import http from 'node:http';
+import client from 'prom-client';
+
+/**
+ * Prometheus metrics for shiphub-api and shiphub-worker.
+ * Documented in docs/architecture/metrics.md. shiphub-tracking has the same
+ * helpers (keep the two in step).
+ *
+ * Label rule: every label value must come from a small, fixed set. Never use
+ * order, shipment, user or correlation IDs as labels; those belong in logs.
+ */
+
+export const registry = new client.Registry();
+
+let defaultsStarted = false;
+
+/** Call once at process start with the same name the logger uses. */
+export function initMetrics(service) {
+    registry.setDefaultLabels({ service });
+    if (!defaultsStarted) {
+        // process_* and nodejs_* metrics: CPU, memory, event loop lag, GC.
+        client.collectDefaultMetrics({ register: registry });
+        defaultsStarted = true;
+    }
+}
+
+// Seconds. Covers a cache hit (~5 ms) up to a slow carrier call or retry.
+const LATENCY_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+
+// Known carriers. Anything else is reported as 'unknown' so a bad or hostile
+// payload can never create new time series.
+const CARRIERS = new Set(['MOCK_EXPRESS', 'SWIFT_POST']);
+
+export function carrierLabel(code) {
+    const value = typeof code === 'string' ? code.toUpperCase() : '';
+    return CARRIERS.has(value) ? value : 'unknown';
+}
+
+export function statusClass(statusCode) {
+    const n = Number(statusCode);
+    return n >= 100 && n < 600 ? `${Math.floor(n / 100)}xx` : 'unknown';
+}
+
+// ---- HTTP ---------------------------------------------------------------
+
+export const httpRequestsTotal = new client.Counter({
+    name: 'shiphub_http_requests_total',
+    help: 'HTTP requests completed, by route pattern and status class',
+    labelNames: ['method', 'route', 'status_class'],
+    registers: [registry],
+});
+
+export const httpRequestDuration = new client.Histogram({
+    name: 'shiphub_http_request_duration_seconds',
+    help: 'HTTP request duration in seconds',
+    labelNames: ['method', 'route', 'status_class'],
+    buckets: LATENCY_BUCKETS,
+    registers: [registry],
+});
+
+const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);
+
+/**
+ * The route *pattern* (e.g. /webhooks/:carrier), never the raw URL.
+ * Requests that matched no route (404s, scanners) all share 'unmatched'.
+ */
+export function routeLabel(req) {
+    if (req.metricsRoute) return req.metricsRoute;
+    return 'unmatched';
+}
+
+/**
+ * Express middleware placed before the routers: remembers the matched route
+ * pattern when the response is sent, because Express resets req.baseUrl once
+ * the router stack unwinds.
+ */
+export function captureRoute(req, res, next) {
+    const end = res.end;
+    res.end = function patchedEnd(...args) {
+        if (req.route?.path && typeof req.route.path === 'string') {
+            req.metricsRoute = `${req.baseUrl || ''}${req.route.path}` || '/';
+        }
+        return end.apply(this, args);
+    };
+    next();
+}
+
+export function recordHttpRequest(req, statusCode, durationSeconds) {
+    const labels = {
+        method: METHODS.has(req.method) ? req.method : 'OTHER',
+        route: routeLabel(req),
+        status_class: statusClass(statusCode),
+    };
+    httpRequestsTotal.inc(labels);
+    httpRequestDuration.observe(labels, durationSeconds);
+}
+
+// ---- GraphQL ------------------------------------------------------------
+
+// GraphQL returns HTTP 200 even when a resolver fails, so HTTP status alone
+// would hide most API errors. This counts each operation's outcome.
+export const graphqlOperationsTotal = new client.Counter({
+    name: 'shiphub_graphql_operations_total',
+    help: 'GraphQL operations executed, by operation type and outcome',
+    labelNames: ['operation_type', 'outcome'],
+    registers: [registry],
+});
+
+const OPERATION_TYPES = new Set(['query', 'mutation', 'subscription']);
+
+export function recordGraphqlOperation(operationType, hasErrors) {
+    graphqlOperationsTotal.inc({
+        operation_type: OPERATION_TYPES.has(operationType) ? operationType : 'unknown',
+        outcome: hasErrors ? 'error' : 'success',
+    });
+}
+
+// ---- Orders -------------------------------------------------------------
+
+export const ordersCreatedTotal = new client.Counter({
+    name: 'shiphub_orders_created_total',
+    help: 'Order creation attempts, by outcome (created, replayed, rejected, failed)',
+    labelNames: ['outcome'],
+    registers: [registry],
+});
+
+/** 'rejected' for client errors (4xx), 'failed' for everything else. */
+export function orderFailureOutcome(err) {
+    const status = Number(err?.statusCode ?? err?.status ?? err?.extensions?.http?.status ?? 500);
+    return status >= 400 && status < 500 ? 'rejected' : 'failed';
+}
+
+// ---- Webhooks / queue processing ---------------------------------------
+
+export const webhookProcessingDuration = new client.Histogram({
+    name: 'shiphub_webhook_processing_duration_seconds',
+    help: 'Time to process one carrier webhook message from SQS, in seconds',
+    labelNames: ['carrier', 'outcome'],
+    buckets: LATENCY_BUCKETS,
+    registers: [registry],
+});
+
+export function recordWebhookProcessing(carrierCode, outcome, durationSeconds) {
+    webhookProcessingDuration.observe(
+        { carrier: carrierLabel(carrierCode), outcome },
+        durationSeconds,
+    );
+}
+
+/**
+ * SQS queue depth, read from SQS when Prometheus scrapes.
+ * `readAttributes` returns the SQS attribute map for the queue.
+ * If SQS cannot be read, the series is removed (shows as "no data") rather
+ * than keeping a stale number, and `onError` is called.
+ */
+export function registerQueueDepth({ queue, readAttributes, onError = () => {} }) {
+    const STATES = {
+        visible: 'ApproximateNumberOfMessages',
+        in_flight: 'ApproximateNumberOfMessagesNotVisible',
+        delayed: 'ApproximateNumberOfMessagesDelayed',
+    };
+
+    return new client.Gauge({
+        name: 'shiphub_sqs_queue_depth',
+        help: 'Approximate number of messages in the SQS queue, by state',
+        labelNames: ['queue', 'state'],
+        registers: [registry],
+        async collect() {
+            try {
+                const attributes = await readAttributes(Object.values(STATES));
+                for (const [state, attribute] of Object.entries(STATES)) {
+                    this.set({ queue, state }, Number(attributes?.[attribute] ?? 0));
+                }
+            } catch (error) {
+                this.reset();
+                onError(error);
+            }
+        },
+    });
+}
+
+// ---- Exposition ---------------------------------------------------------
+
+export async function metricsHandler(_req, res) {
+    try {
+        res.setHeader('Content-Type', registry.contentType);
+        res.end(await registry.metrics());
+    } catch {
+        res.statusCode = 500;
+        res.end('Could not collect metrics\n');
+    }
+}
+
+/**
+ * Workers have no web server, so they serve /metrics on their own port.
+ * Only GET /metrics is answered.
+ */
+export function startMetricsServer(port) {
+    const server = http.createServer((req, res) => {
+        if (req.method === 'GET' && req.url?.split('?')[0] === '/metrics') {
+            void metricsHandler(req, res);
+            return;
+        }
+        res.statusCode = 404;
+        res.end();
+    });
+
+    return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, () => {
+            server.off('error', reject);
+            resolve({
+                port: server.address().port,
+                close: () => new Promise((done) => server.close(() => done())),
+            });
+        });
+    });
+}

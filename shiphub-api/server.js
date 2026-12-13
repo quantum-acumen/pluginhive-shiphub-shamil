@@ -5,6 +5,9 @@ import { connectToPostgres, disconnectFromPostgres } from "./config/postgres.js"
 import { config } from "./config/config.js";
 import { createApp } from "./app.js";
 import { initSocket } from "./config/socket.js";
+import { initMetrics } from "./lib/metrics.js";
+
+initMetrics(process.env.SERVICE_NAME || 'shiphub-api');
 
 const PORT = Number(config.port) || 3000;
 const HOST = config.host || "0.0.0.0";

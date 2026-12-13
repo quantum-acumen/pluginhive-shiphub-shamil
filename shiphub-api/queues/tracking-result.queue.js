@@ -3,6 +3,7 @@ import {
     ReceiveMessageCommand,
     DeleteMessageCommand,
     ChangeMessageVisibilityCommand,
+    GetQueueAttributesCommand,
 } from '@aws-sdk/client-sqs';
 import { sqsClient as sqs } from '../config/aws.js';
 import { config } from '../config/config.js';
@@ -87,4 +88,20 @@ export async function changeTrackingResultVisibility(
             ),
         })
     );
+}
+
+// Queue depth for the metrics endpoint. Short timeout so a slow SQS call
+// never holds up a Prometheus scrape.
+export async function getTrackingResultQueueAttributes(attributeNames) {
+    assertQueueUrl();
+
+    const result = await sqs.send(
+        new GetQueueAttributesCommand({
+            QueueUrl: QUEUE_URL,
+            AttributeNames: attributeNames,
+        }),
+        { abortSignal: AbortSignal.timeout(2000) }
+    );
+
+    return result.Attributes ?? {};
 }

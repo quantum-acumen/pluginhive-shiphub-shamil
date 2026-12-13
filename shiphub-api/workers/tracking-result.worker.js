@@ -11,6 +11,7 @@ import { processShipmentWebhook } from '../services/shipment-webhook-processor.s
 import { logger } from '../lib/logger.js';
 import { runWithCorrelation } from '../lib/correlation-context.js';
 import { performance } from 'node:perf_hooks';
+import { recordWebhookProcessing } from '../lib/metrics.js';
 
 function getRetryDelay(receiveCount) {
     const attempt = Math.max(1, Number(receiveCount) || 1);
@@ -72,6 +73,12 @@ export function startTrackingResultWorker({
                 // Acknowledge only after processing succeeds.
                 await acknowledgeTrackingResult(message.ReceiptHandle);
 
+                recordWebhookProcessing(
+                    payload.carrierCode,
+                    result.duplicate ? 'duplicate' : 'success',
+                    (performance.now() - startedAt) / 1000
+                );
+
                 logger.info('Shipment webhook acknowledged', {
                     event: 'shipment.webhook.acknowledged',
                     outcome: result.duplicate ? 'duplicate' : 'success',
@@ -82,6 +89,12 @@ export function startTrackingResultWorker({
                     durationMs: Math.round(performance.now() - startedAt),
                 });
             } catch (error) {
+                recordWebhookProcessing(
+                    payload?.carrierCode,
+                    'failure',
+                    (performance.now() - startedAt) / 1000
+                );
+
                 logger.error('Shipment webhook processing failed', {
                     event: 'shipment.webhook.failed',
                     outcome: 'failure',

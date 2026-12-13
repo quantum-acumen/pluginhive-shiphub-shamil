@@ -9,6 +9,7 @@ import { logger } from '../lib/logger.js';
 import { env } from '../config/env.js';
 import { runWithCorrelation } from '../lib/correlation-context.js';
 import { performance } from 'node:perf_hooks';
+import { recordWebhookProcessing } from '../lib/metrics.js';
 
 function retryDelay(receiveCount) {
     const attempt = Math.max(1, Number(receiveCount) || 1);
@@ -50,6 +51,12 @@ export function startTrackingEventConsumer({
 
                 await acknowledgeTrackingEvent(message.ReceiptHandle);
 
+                recordWebhookProcessing(
+                    event.carrierCode,
+                    result.duplicate ? 'duplicate' : 'success',
+                    (performance.now() - startedAt) / 1000
+                );
+
                 logger.info('Tracking event processed', {
                     event: 'tracking.event.processed',
                     outcome: result.duplicate ? 'duplicate' : 'success',
@@ -61,6 +68,12 @@ export function startTrackingEventConsumer({
                 });
             } catch (error) {
                 const retryDelaySeconds = retryDelay(receiveCount);
+
+                recordWebhookProcessing(
+                    event?.carrierCode,
+                    'failure',
+                    (performance.now() - startedAt) / 1000
+                );
 
                 logger.error('Tracking event processing failed', {
                     event: 'tracking.event.failed',

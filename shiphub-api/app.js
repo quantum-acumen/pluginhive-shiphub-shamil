@@ -13,6 +13,8 @@ import { notFoundHandler } from './middleware/notFound.js';
 import { authenticate } from './middleware/authenticate.js';
 import { authLimiter, graphqlLimiter, webhookLimiter } from './security/rate-limit.js';
 import { logger } from './lib/logger.js';
+import { captureRoute, metricsHandler, recordGraphqlOperation } from './lib/metrics.js';
+import { getOperationAST } from 'graphql';
 
 export function createApp() {
     const app = express();
@@ -22,8 +24,13 @@ export function createApp() {
 
     app.use(securityHeaders);
 
+    // Scraped by Prometheus every few seconds: mounted before the request
+    // logger and rate limiters so scrapes are neither logged nor counted.
+    app.get('/metrics', metricsHandler);
+
     app.use(correlationId);
     app.use(requestLogger);
+    app.use(captureRoute);
 
     app.use('/auth', authLimiter);
     app.use('/webhooks', webhookLimiter);
@@ -48,7 +55,11 @@ export function createApp() {
         createHandler({
             schema: buildedSchema,
             context: createContext,
-            validationRules: [depthLimit(5)]
+            validationRules: [depthLimit(5)],
+            onOperation(_req, args, result) {
+                const operation = getOperationAST(args.document, args.operationName);
+                recordGraphqlOperation(operation?.operation, Boolean(result?.errors?.length));
+            },
         })
     );
 

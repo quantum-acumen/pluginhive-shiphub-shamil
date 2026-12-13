@@ -99,6 +99,8 @@ Redaction is a safety net. The rule still applies: pass the fields you need
 | `db.connected` / `db.created` / `db.exists` | info | Database startup |
 | `db.pool.error` / `db.disconnect.failed` | error | Database failures |
 | `queue.poll.failed` / `queue.visibility.failed` | error | SQS failures |
+| `metrics.started` | info | Worker `/metrics` server listening ([metrics.md](metrics.md)) |
+| `metrics.queue_depth.failed` / `metrics.queue_depth.recovered` | warn / info | SQS queue depth could not be read (logged once), and when it works again |
 
 **Order service (`shiphub-api`, `shiphub-worker`)**
 

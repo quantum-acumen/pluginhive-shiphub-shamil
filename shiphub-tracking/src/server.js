@@ -2,6 +2,9 @@ import { connectToPostgres, disconnectFromPostgres } from "./config/postgres.js"
 import { logger } from "./lib/logger.js";
 import app from "./app.js";
 import { env } from "./config/env.js";
+import { initMetrics } from "./lib/metrics.js";
+
+initMetrics(process.env.SERVICE_NAME || 'shiphub-tracking');
 
 const PORT = Number(env.port) || 3001;
 const HOST = env.host || "0.0.0.0";

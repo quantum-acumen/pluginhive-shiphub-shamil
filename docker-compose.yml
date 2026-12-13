@@ -171,6 +171,8 @@ services:
       - ${API_ENV_FILE:-./env/development.env}
     environment:
       <<: *api-env
+      # /metrics for Prometheus (Docker network only, not published).
+      METRICS_PORT: 9464
     secrets:
       - pg_root_pass
       - mongo_root_pass
@@ -311,6 +313,8 @@ services:
       <<: *api-env
       PORT: 3001
       TRACKING_DATABASE: shiphub_tracking
+      # /metrics for Prometheus (Docker network only, not published).
+      METRICS_PORT: 9464
     secrets:
       - pg_root_pass
       - mongo_root_pass
@@ -361,10 +365,46 @@ services:
       mongo:
         condition: service_healthy
 
+  # ---- Monitoring (docs/architecture/metrics.md) ----
+  # Prometheus scrapes every service's /metrics every 5 s; Grafana draws it.
+  # Both are published on 127.0.0.1 only.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports:
+      - "127.0.0.1:3002:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/shiphub-overview.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   mongo_data:
   web_node_modules:
+  prometheus_data:
+  grafana_data:
 
 secrets:
   pg_root_pass:
