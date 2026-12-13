@@ -1,7 +1,7 @@
 # Debugging finding: tracking history stalls when the tracking worker stops
 
 Live session on the e2e stack (`npm run test:stack`, real SQS queues), 2026-12-13.
-Raw output: kept with the PR description. Correlation ID used: `debug-20261213T201147`.
+Raw output: [iteration-7-evidence/](iteration-7-evidence/). Correlation ID used: `debug-20261213T201147`.
 
 ## Failure injected
 `docker compose -p shiphub_e2e stop tracking-worker`, then a label was bought
