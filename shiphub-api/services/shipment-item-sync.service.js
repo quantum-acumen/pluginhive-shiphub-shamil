@@ -7,7 +7,7 @@ import { notifyItemUpdated } from './notify-api-socket.worker.service.js';
  * and notifies the seller's live view. Shared by the webhook worker and the
  * on-demand tracking refresh. Safe to repeat.
  */
-export async function syncItemFromShipment(shipment) {
+export async function syncItemFromShipment(shipment, { notify = true } = {}) {
     const itemStatus = mapShipmentStatusToItemStatus(shipment.status);
 
     // BOOKING / UNKNOWN / FAILED never change the item.
@@ -19,6 +19,8 @@ export async function syncItemFromShipment(shipment) {
         sellerId: shipment.sellerId,
         itemStatus,
     });
+
+    if (!notify) return synced;
 
     await notifyItemUpdated({
         sellerId: shipment.sellerId,

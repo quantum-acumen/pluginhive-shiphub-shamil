@@ -47,12 +47,13 @@ Database credentials are mounted into containers via Docker secrets at `/run/sec
 | `secrets/pg_root_pass` | `/run/secrets/pg_root_pass` | PostgreSQL root password (`PG_ROOT_PASS_FILE`) |
 | `secrets/mongo_root_pass` | `/run/secrets/mongo_root_pass` | MongoDB root password (`MONGO_ROOT_PASS_FILE`) |
 
-Queue and carrier settings go in `env/<env>.env` (see `env/development.env.example`):
+Queues and carrier settings go in `env/<env>.env` (see `env/development.env.example`):
 
 | Variable | Service | Purpose |
 | :--- | :--- | :--- |
-| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | api | AWS access (never commit real keys) |
-| `SHIPMENT_WEBHOOK_QUEUE_URL` | api | SQS queue for carrier webhook events |
+| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | api, tracking | AWS access (never commit real keys) |
+| `SHIPMENT_WEBHOOK_QUEUE_URL` | api | Queue for carrier events, read by the API worker |
+| `SHIPMENT_TRACKING_QUEUE_URL` | api, tracking | Queue for carrier events, read by shiphub-tracking |
 | `SHIPMENT_WEBHOOK_CONCURRENCY` | api worker | Parallel queue consumers (default 3) |
 | `INTERNAL_API_KEY` | api | Lets the worker trigger socket updates |
 | `CARRIER_TIMEOUT_MS`, `CARRIER_BREAKER_THRESHOLD`, `CARRIER_BREAKER_COOLDOWN_MS` | api | Carrier call timeout and circuit breaker |

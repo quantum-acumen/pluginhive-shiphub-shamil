@@ -2,6 +2,7 @@ import { validateTrackingEventV1 } from '../../contracts/tracking-event.v1.js';
 import { saveTrackingEvent } from './tracking.repository.js';
 import { runWithCorrelation } from '../../lib/correlation-context.js';
 import { logger } from '../../lib/logger.js';
+import { PermanentError } from '../../lib/permanent-error.js';
 
 /**
  * Validates and stores one tracking event. Idempotent: a repeated eventId
@@ -9,7 +10,13 @@ import { logger } from '../../lib/logger.js';
  * ID so every log line here matches the order service's logs.
  */
 export async function processTrackingEvent(rawEvent) {
-    const event = validateTrackingEventV1(rawEvent);
+    let event;
+    try {
+        event = validateTrackingEventV1(rawEvent);
+    } catch (error) {
+        // An invalid event will never succeed: don't retry it.
+        throw new PermanentError(error.message, { cause: error });
+    }
 
     return runWithCorrelation(event.correlationId, async () => {
         const saved = await saveTrackingEvent(event);

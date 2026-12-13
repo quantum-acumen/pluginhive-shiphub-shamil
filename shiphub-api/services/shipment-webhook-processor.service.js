@@ -5,10 +5,17 @@ import {
     applyCarrierWebhookEvent,
 } from '../repositories/shipment.repository.js';
 import { syncItemFromShipment } from './shipment-item-sync.service.js';
+import { PermanentError } from '../lib/permanent-error.js';
 
 export async function processShipmentWebhook(message) {
-    // Throws on anything outside the queue contract.
-    const { carrierCode, event } = parseTrackingMessage(message);
+    // A message outside the queue contract will never succeed: don't retry it.
+    let parsed;
+    try {
+        parsed = parseTrackingMessage(message);
+    } catch (error) {
+        throw new PermanentError(error.message, { cause: error });
+    }
+    const { carrierCode, event } = parsed;
 
     const shipment = await findShipmentByCarrierReference({
         carrierCode,
@@ -16,7 +23,7 @@ export async function processShipmentWebhook(message) {
     });
 
     if (!shipment) {
-        throw new Error(
+        throw new PermanentError(
             `Shipment reference not found: ${event.reference}`
         );
     }
@@ -31,10 +38,12 @@ export async function processShipmentWebhook(message) {
         throw new Error(`Shipment not found: ${shipment.id}`);
     }
 
-    // Intentionally run this even for duplicate PostgreSQL events.
-    // It allows recovery if PostgreSQL committed but MongoDB failed
-    // before the SQS message was acknowledged.
-    await syncItemFromShipment(result.shipment);
+    // Sync MongoDB even for duplicates: it allows recovery if PostgreSQL
+    // committed but MongoDB failed before the SQS message was acknowledged.
+    // Notify the live view only when this event actually changed the status.
+    await syncItemFromShipment(result.shipment, {
+        notify: !result.duplicate && result.applied,
+    });
 
     logger.info('Shipment webhook processed', {
         shipmentId: result.shipment.id,

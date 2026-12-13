@@ -6,6 +6,7 @@ import {
 } from '../queues/tracking-event.queue.js';
 import { processTrackingEvent } from '../modules/tracking/tracking-event.processor.js';
 import { logger } from '../lib/logger.js';
+import { PermanentError } from '../lib/permanent-error.js';
 import { env } from '../config/env.js';
 
 function retryDelay(receiveCount) {
@@ -24,10 +25,15 @@ export function startTrackingEventConsumer({
 
         try {
             if (!message.Body || !message.ReceiptHandle) {
-                throw new Error('Invalid SQS message');
+                throw new PermanentError('Invalid SQS message');
             }
 
-            const event = JSON.parse(message.Body);
+            let event;
+            try {
+                event = JSON.parse(message.Body);
+            } catch (error) {
+                throw new PermanentError('SQS message body is not valid JSON', { cause: error });
+            }
             const result = await processTrackingEvent(event);
 
             await acknowledgeTrackingEvent(message.ReceiptHandle);
@@ -47,6 +53,24 @@ export function startTrackingEventConsumer({
                 receiveCount,
                 error: error.message,
             });
+
+            if (error instanceof PermanentError && message.ReceiptHandle) {
+                // Will never succeed: delete instead of retrying.
+                try {
+                    await acknowledgeTrackingEvent(message.ReceiptHandle);
+                    logger.warn('Tracking event dropped (permanent failure)', {
+                        workerNumber,
+                        messageId: message.MessageId,
+                        receiveCount,
+                    });
+                } catch (deleteError) {
+                    logger.error('Could not delete SQS message', {
+                        messageId: message.MessageId,
+                        error: deleteError.message,
+                    });
+                }
+                return;
+            }
 
             try {
                 await retryTrackingEvent(
