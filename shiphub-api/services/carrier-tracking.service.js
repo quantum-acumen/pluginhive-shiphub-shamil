@@ -10,6 +10,56 @@ import {
 } from '../repositories/shipment.repository.js';
 
 import { syncItemFromShipment } from './shipment-item-sync.service.js';
+import { fetchTrackingHistory } from '../integrations/tracking-service.js';
+
+export const HISTORY_SOURCE = Object.freeze({
+    TRACKING_SERVICE: 'TRACKING_SERVICE',
+    ORDER_FALLBACK: 'ORDER_FALLBACK',
+});
+
+function sortOldestFirst(events) {
+    return [...events].sort(
+        (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt)
+    );
+}
+
+/**
+ * Tracking history is owned by shiphub-tracking. Read it from there with a
+ * short timeout; if the Tracking Service is slow, down, or has not received
+ * the shipment's first event yet, fall back to the copy the Order service
+ * keeps on the shipment row, so the query still answers.
+ */
+async function loadTrackingHistory(shipment, { fetchHistory = fetchTrackingHistory } = {}) {
+    const fallback = {
+        events: sortOldestFirst(shipment.trackingEvents ?? []),
+        historySource: HISTORY_SOURCE.ORDER_FALLBACK,
+    };
+
+    try {
+        const history = await fetchHistory(shipment.id);
+
+        if (!history) {
+            logger.info('Tracking Service has no history for shipment yet; using order copy', {
+                event: 'tracking.history.fallback',
+                reason: 'not_found',
+                shipmentId: shipment.id,
+            });
+            return fallback;
+        }
+
+        return {
+            events: sortOldestFirst(history.events),
+            historySource: HISTORY_SOURCE.TRACKING_SERVICE,
+        };
+    } catch (error) {
+        logger.warn('Tracking Service read failed; using order copy', {
+            event: 'tracking.history.fallback',
+            reason: error.message,
+            shipmentId: shipment.id,
+        });
+        return fallback;
+    }
+}
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,12 +100,14 @@ async function refreshFromCarrier(shipment) {
  * Tracking for one shipment.
  * sellerId = null -> admin (any seller's shipment).
  * refresh = true  -> pull the latest from the carrier first.
+ * Status comes from the Order service (source of truth for the shipment);
+ * event history comes from the Tracking Service, see loadTrackingHistory.
  */
 export async function getShipmentTracking({
     shipmentId,
     sellerId = null,
     refresh = false,
-}) {
+}, options = {}) {
     if (!UUID_PATTERN.test(String(shipmentId ?? ''))) {
         throw HttpError.badRequest('shipmentId must be a valid UUID');
     }
@@ -75,8 +127,12 @@ export async function getShipmentTracking({
         shipment = (await refreshFromCarrier(shipment)) ?? shipment;
     }
 
+    const history = await loadTrackingHistory(shipment, options);
+
     return {
         ...shipment,
+        trackingEvents: history.events,
+        historySource: history.historySource,
         itemStatus: mapShipmentStatusToItemStatus(shipment.status),
     };
 }

@@ -12,6 +12,10 @@ async function start() {
 
     logger.info("Tracking DB connected succefully");
 
+    if (!env.apiInternalKey) {
+        logger.warn('INTERNAL_API_KEY is not set; /internal/v1 will reject every request');
+    }
+
     const server = app.listen(PORT, HOST, () => {
         const address = server.address();
         const activePort = typeof address === 'object' && address ? address.port : PORT;

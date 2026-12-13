@@ -251,8 +251,10 @@ services:
   tracking-api:
     build: ./shiphub-tracking
     command: npm run start:api
-    ports:
-      - "3001:3001"
+    # Internal only: not published on the host. shiphub-api reaches it at
+    # http://tracking-api:3001 on the compose network with x-internal-key.
+    expose:
+      - "3001"
     env_file:
       - ${API_ENV_FILE:-./env/development.env}
     environment:

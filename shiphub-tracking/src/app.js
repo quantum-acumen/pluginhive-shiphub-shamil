@@ -3,6 +3,7 @@ import trackingRoutes from './modules/tracking/tracking.routes.js';
 import { postgresPool as pool } from './config/postgres.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requestId } from './middleware/request-id.js';
+import { requireInternalKey } from './middleware/internal-auth.js';
 import { logger } from './lib/logger.js';
 
 const app = express();
@@ -32,7 +33,7 @@ app.get('/health', async (_req, res) => {
     }
 });
 
-app.use('/internal/v1', trackingRoutes);
+app.use('/internal/v1', requireInternalKey, trackingRoutes);
 app.use(errorHandler);
 
 export default app;
