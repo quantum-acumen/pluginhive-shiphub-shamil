@@ -9,6 +9,7 @@ import {
 
 import { processShipmentWebhook } from '../services/shipment-webhook-processor.service.js';
 import { logger } from '../lib/logger.js';
+import { PermanentError } from '../lib/permanent-error.js';
 
 function getRetryDelay(receiveCount) {
     const attempt = Math.max(1, Number(receiveCount) || 1);
@@ -45,10 +46,15 @@ export function startShipmentWebhookWorker({
 
         try {
             if (!message.Body || !message.ReceiptHandle) {
-                throw new Error('Invalid SQS message structure');
+                throw new PermanentError('Invalid SQS message structure');
             }
 
-            const payload = JSON.parse(message.Body);
+            let payload;
+            try {
+                payload = JSON.parse(message.Body);
+            } catch (error) {
+                throw new PermanentError('SQS message body is not valid JSON', { cause: error });
+            }
 
             const result = await processShipmentWebhook(payload);
 
@@ -71,8 +77,30 @@ export function startShipmentWebhookWorker({
                 error: error.message,
             });
 
-            // Do not delete failed messages.
-            // Let SQS retry and apply its configured DLQ redrive policy.
+            // A permanent failure (bad message, unknown shipment) will never
+            // succeed: delete it now instead of retrying it until the DLQ.
+            if (error instanceof PermanentError && message.ReceiptHandle) {
+                try {
+                    await acknowledgeShipmentWebhook(message.ReceiptHandle);
+
+                    logger.warn('Shipment webhook dropped (permanent failure)', {
+                        worker: workerNumber,
+                        messageId: message.MessageId,
+                        receiveCount,
+                        error: error.message,
+                    });
+                } catch (deleteError) {
+                    logger.error('Failed to delete shipment webhook', {
+                        worker: workerNumber,
+                        messageId: message.MessageId,
+                        error: deleteError.message,
+                    });
+                }
+                return;
+            }
+
+            // Temporary failure: let SQS retry later and apply its configured
+            // DLQ redrive policy after maxReceiveCount.
             if (message.ReceiptHandle) {
                 try {
                     const retryDelay = getRetryDelay(receiveCount);

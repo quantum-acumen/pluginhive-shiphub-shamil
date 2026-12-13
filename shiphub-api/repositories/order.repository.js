@@ -88,11 +88,12 @@ function getItemStatusFromShipment(status) {
         case 'OUT_FOR_DELIVERY':
             return 'IN_TRANSIT';
 
+        case 'DELIVERY_ATTEMPT_FAILED':
+        case 'RETURN_INITIATED':
+        case 'RETURNED':
         case 'DELIVERED':
-            return 'DELIVERED';
-
         case 'CANCELLED':
-            return 'CANCELLED';
+            return status;
 
         default:
             return null;

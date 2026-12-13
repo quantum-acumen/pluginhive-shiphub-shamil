@@ -14,39 +14,53 @@ import {
     notifyItemUpdated,
 } from './notify-api-socket.worker.service.js';
 
-const STATUS_MAP = {
+import { PermanentError } from '../lib/permanent-error.js';
+
+/**
+ * Carrier status -> ShipHub shipment status. This is the single list of
+ * statuses the pipeline handles: the webhook endpoint accepts exactly these
+ * keys, so nothing accepted there can fail here.
+ */
+export const STATUS_MAP = Object.freeze({
     LABEL_CREATED: 'BOOKED',
     BOOKED: 'BOOKED',
     PICKED_UP: 'IN_TRANSIT',
     IN_TRANSIT: 'IN_TRANSIT',
     ARRIVED_AT_FACILITY: 'IN_TRANSIT',
     DEPARTED_FACILITY: 'IN_TRANSIT',
+    AT_TRANSIT_HUB: 'IN_TRANSIT',
+    AT_DESTINATION_HUB: 'IN_TRANSIT',
     OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+    DELIVERY_ATTEMPT_FAILED: 'DELIVERY_ATTEMPT_FAILED',
+    RETURN_INITIATED: 'RETURN_INITIATED',
+    RETURNED: 'RETURNED',
     DELIVERED: 'DELIVERED',
     CANCELLED: 'CANCELLED',
-};
+});
 
 export async function processShipmentWebhook(message) {
+    // Everything below up to the lookup checks the message itself: a bad
+    // message will never succeed, so these are permanent failures.
     if (!message || typeof message !== 'object') {
-        throw new Error('Invalid webhook message');
+        throw new PermanentError('Invalid webhook message');
     }
 
     if (message.version !== 1) {
-        throw new Error('Unsupported webhook version');
+        throw new PermanentError('Unsupported webhook version');
     }
 
     if (message.type !== 'SHIPMENT.TRACKING_UPDATED') {
-        throw new Error('Unsupported webhook type');
+        throw new PermanentError('Unsupported webhook type');
     }
 
     const { carrierCode, event } = message;
 
     if (!carrierCode || typeof carrierCode !== 'string') {
-        throw new Error('Invalid carrier code');
+        throw new PermanentError('Invalid carrier code');
     }
 
     if (!event || typeof event !== 'object') {
-        throw new Error('Invalid tracking event');
+        throw new PermanentError('Invalid tracking event');
     }
 
     if (
@@ -55,11 +69,11 @@ export async function processShipmentWebhook(message) {
         !event.status ||
         !event.occurredAt
     ) {
-        throw new Error('Missing required tracking event fields');
+        throw new PermanentError('Missing required tracking event fields');
     }
 
     if (!Number.isFinite(Date.parse(event.occurredAt))) {
-        throw new Error('Invalid tracking event timestamp');
+        throw new PermanentError('Invalid tracking event timestamp');
     }
 
     const normalizedCarrierCode = carrierCode.toUpperCase();
@@ -68,7 +82,7 @@ export async function processShipmentWebhook(message) {
     const status = STATUS_MAP[normalizedCarrierStatus];
 
     if (!status) {
-        throw new Error(
+        throw new PermanentError(
             `Unsupported carrier status: ${event.status}`
         );
     }
@@ -79,7 +93,7 @@ export async function processShipmentWebhook(message) {
     });
 
     if (!shipment) {
-        throw new Error(
+        throw new PermanentError(
             `Shipment reference not found: ${event.reference}`
         );
     }
@@ -90,7 +104,7 @@ export async function processShipmentWebhook(message) {
         event.carrierShipmentId &&
         shipment.carrierShipmentId !== event.carrierShipmentId
     ) {
-        throw new Error('Webhook carrier shipment ID mismatch');
+        throw new PermanentError('Webhook carrier shipment ID mismatch');
     }
 
     const result = await applyCarrierWebhookEvent({
@@ -106,9 +120,8 @@ export async function processShipmentWebhook(message) {
 
     const updatedShipment = result.shipment;
 
-    // Intentionally run this even for duplicate PostgreSQL events.
-    // It allows recovery if PostgreSQL committed but MongoDB failed
-    // before the SQS message was acknowledged.
+    // Sync MongoDB even for duplicates: it allows recovery if PostgreSQL
+    // committed but MongoDB failed before the SQS message was acknowledged.
     await syncOrderItemShipmentStatus({
         orderId: updatedShipment.orderId,
         itemId: updatedShipment.itemId,
@@ -116,15 +129,21 @@ export async function processShipmentWebhook(message) {
         shipmentStatus: updatedShipment.status,
     });
 
-    await notifyItemUpdated({
-        sellerId: updatedShipment.sellerId,
-        orderId: updatedShipment.orderId,
-        item: {
-            id: updatedShipment.itemId,
-            status: updatedShipment.status,
-            trackingNumber: updatedShipment.trackingNumber,
-        },
-    });
+    // Notify the live view only when this event actually changed the status:
+    // never for a duplicate or an older, out-of-order event.
+    const notified = !result.duplicate && result.applied === true;
+
+    if (notified) {
+        await notifyItemUpdated({
+            sellerId: updatedShipment.sellerId,
+            orderId: updatedShipment.orderId,
+            item: {
+                id: updatedShipment.itemId,
+                status: updatedShipment.status,
+                trackingNumber: updatedShipment.trackingNumber,
+            },
+        });
+    }
 
     logger.info('Shipment webhook processed', {
         shipmentId: updatedShipment.id,
@@ -132,11 +151,14 @@ export async function processShipmentWebhook(message) {
         carrierCode: normalizedCarrierCode,
         status: updatedShipment.status,
         duplicate: result.duplicate,
+        applied: Boolean(result.applied),
     });
 
     return {
         shipmentId: updatedShipment.id,
         eventId: event.eventId,
         duplicate: result.duplicate,
+        applied: Boolean(result.applied),
+        notified,
     };
 }

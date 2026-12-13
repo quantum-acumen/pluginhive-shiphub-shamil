@@ -48,7 +48,7 @@ function normalizeSwiftPost(payload) {
     return {
         carrier: 'swift_post',
         eventId: payload.id,
-        trackingReference: payload.shipment.tracking_code,
+        reference: payload.shipment.tracking_code,
         status: mapCarrierStatus('swift_post', payload.shipment.status),
         occurredAt: parseOccurredAt(payload.timestamp),
         raw: payload,

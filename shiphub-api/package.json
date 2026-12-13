@@ -5,7 +5,7 @@
   "scripts": {
     "worker": "node worker.js",
     "lint": "eslint .",
-    "test": "node --test \"tests/**/*.test.js\"",
+    "test": "node --experimental-test-module-mocks --test \"tests/**/*.test.js\"",
     "test:e2e": "node --env-file=./env/.env.e2e --test \"tests/e2e/*.e2e.test.mjs\"",
     "start": "NODE_ENV=production node server.js",
     "dev": "nodemon -L -e js,mjs,json,graphql server.js",

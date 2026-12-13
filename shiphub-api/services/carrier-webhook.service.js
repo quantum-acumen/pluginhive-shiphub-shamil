@@ -7,21 +7,11 @@ import {
     publishShipmentWebhook,
 } from '../queues/shipment-webhook.queue.js';
 
-const SUPPORTED_STATUSES = new Set([
-    'BOOKED', // Keep only if used internally before LABEL_CREATED
-    'LABEL_CREATED',
-    'PICKED_UP',
-    'IN_TRANSIT',
-    'AT_TRANSIT_HUB',
-    'AT_DESTINATION_HUB',
-    'OUT_FOR_DELIVERY',
-    'DELIVERY_ATTEMPT_FAILED',
-    'RETURN_INITIATED',
-    'DELIVERED',
-    'RETURNED',
-    'CANCELLED',
-    'ARRIVED_AT_FACILITY'
-])
+import { STATUS_MAP } from './shipment-webhook-processor.service.js';
+
+// Accept exactly the statuses the queue worker can process. Keeping one list
+// means a status accepted here can never fail forever in the worker.
+export const SUPPORTED_STATUSES = new Set(Object.keys(STATUS_MAP));
 
 export async function handleCarrierWebhook({
     carrierCode,

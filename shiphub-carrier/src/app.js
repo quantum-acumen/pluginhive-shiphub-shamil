@@ -4,6 +4,7 @@ import mockExpressRoutes from "./modules/mock-express/routes.js";
 import swiftPostRoutes from "./modules/swift-post/routes.js";
 
 import { errorHandler } from "./middlewares/error-middleware.js";
+import { failureInjection } from "./middlewares/failure-injection.js";
 import { logger } from "./shared/logger.js";
 
 
@@ -45,6 +46,9 @@ app.get("/health", (req, res) => {
         status: "healthy"
     });
 });
+
+// Off unless CARRIER_FAIL_RATE is set; used to test retries and the breaker.
+app.use(failureInjection());
 
 app.use("/mock-express", mockExpressRoutes);
 

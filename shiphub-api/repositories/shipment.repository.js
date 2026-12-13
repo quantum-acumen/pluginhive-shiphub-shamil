@@ -3,6 +3,7 @@ import { mapShipment } from '../utils/map-shipment.js';
 import { randomUUID } from 'node:crypto';
 import { mapQuote } from '../utils/map-quote.js';
 import { ALLOWED_TRANSITIONS } from '../constants/shipment-status.js';
+import { PermanentError } from '../lib/permanent-error.js';
 
 export async function getShipmentById(shipmentId, db = pool) {
     const { rows } = await db.query(
@@ -332,6 +333,8 @@ export async function markShipmentBooked({
     const client = await pool.connect();
 
     try {
+        // FOR UPDATE only holds the row lock inside a transaction.
+        await client.query('BEGIN');
 
         const current = await client.query(
             `
@@ -659,7 +662,7 @@ export async function applyCarrierWebhookEvent({
             shipment.carrier_code.toUpperCase() !==
             carrierCode.toUpperCase()
         ) {
-            throw new Error('Webhook carrier code mismatch');
+            throw new PermanentError('Webhook carrier code mismatch');
         }
 
         // Reject a webhook that doesn't match the booked tracking number.
@@ -668,7 +671,7 @@ export async function applyCarrierWebhookEvent({
             event.trackingNumber &&
             shipment.tracking_number !== event.trackingNumber
         ) {
-            throw new Error('Webhook tracking number mismatch');
+            throw new PermanentError('Webhook tracking number mismatch');
         }
 
         if (
@@ -676,7 +679,7 @@ export async function applyCarrierWebhookEvent({
             event.carrierShipmentId &&
             shipment.carrier_shipment_id !== event.carrierShipmentId
         ) {
-            throw new Error('Webhook carrier shipment ID mismatch');
+            throw new PermanentError('Webhook carrier shipment ID mismatch');
         }
 
         const events = Array.isArray(shipment.tracking_events)
@@ -775,6 +778,9 @@ export async function applyCarrierWebhookEvent({
 
         return {
             duplicate: false,
+            // False when the event was only recorded (older or not an allowed
+            // transition): the caller must not announce a change.
+            applied: shouldUpdateStatus,
             shipment: mapShipment(updated.rows[0]),
         };
     } catch (error) {

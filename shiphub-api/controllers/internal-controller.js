@@ -1,4 +1,5 @@
 import { getIO } from '../config/socket.js';
+import { orderRoom } from '../sockets/handlers/item-handler.js';
 
 export function handleItemUpdatedEvent(req, res, next) {
     try {
@@ -16,9 +17,9 @@ export function handleItemUpdatedEvent(req, res, next) {
             io.to(`seller:${sellerId}`).emit('seller:item:updated', item);
         }
 
-        // 2. Notify anyone viewing the specific order details page
-        if (orderId) {
-            io.to(`order:${orderId}`).emit('order:item:updated', item);
+        // 2. Notify this seller's view of the order details page
+        if (orderId && sellerId) {
+            io.to(orderRoom(orderId, sellerId)).emit('order:item:updated', item);
         }
 
         return res.status(204).end();
