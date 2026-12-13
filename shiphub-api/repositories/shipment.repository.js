@@ -284,7 +284,6 @@ export async function reserveShipmentBooking({
             shipment,
         };
     } catch (error) {
-        console.log(error, "shipment repo 289")
         await client.query('ROLLBACK');
 
         // Handle races prevented by unique constraints (transaction is aborted, so omit `client` to use `pool`).

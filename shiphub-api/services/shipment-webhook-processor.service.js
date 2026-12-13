@@ -46,6 +46,8 @@ export async function processShipmentWebhook(message) {
     });
 
     logger.info('Shipment webhook processed', {
+        event: 'shipment.webhook.processed',
+        outcome: result.duplicate ? 'duplicate' : 'success',
         shipmentId: result.shipment.id,
         eventId: event.eventId,
         carrierCode,

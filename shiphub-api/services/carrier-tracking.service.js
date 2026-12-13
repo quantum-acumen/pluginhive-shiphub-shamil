@@ -39,8 +39,10 @@ async function refreshFromCarrier(shipment) {
         await syncItemFromShipment(updated);
     } catch (error) {
         logger.error('Item sync after tracking refresh failed', {
+            event: 'item.sync.failed',
+            outcome: 'failure',
             shipmentId: shipment.id,
-            error: error.message,
+            error,
         });
     }
 

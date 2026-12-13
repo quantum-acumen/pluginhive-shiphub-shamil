@@ -1,8 +1,10 @@
 
 import { CarrierError } from "./error.js";
 import { CORRELATION_HEADER, getCorrelationId } from "../../lib/correlation-context.js";
+import { logger } from "../../lib/logger.js";
+import { performance } from "node:perf_hooks";
 
-export async function carrierRequest(
+async function carrierRequestInner(
     carrier,
     url,
     init = {},
@@ -76,5 +78,50 @@ export async function carrierRequest(
             'Carrier returned invalid JSON',
             { cause: error }
         );
+    }
+}
+
+/**
+ * Calls a carrier and logs one line with the outcome and duration.
+ * Only the carrier, method and path are logged: never headers (API keys)
+ * or request and response bodies.
+ */
+export async function carrierRequest(carrier, url, init = {}, timeoutMs = 3000) {
+    const startedAt = performance.now();
+    const fields = {
+        event: 'carrier.request',
+        carrierCode: carrier,
+        method: init.method ?? 'GET',
+        path: safePath(url),
+    };
+
+    try {
+        const body = await carrierRequestInner(carrier, url, init, timeoutMs);
+
+        logger.info('Carrier request completed', {
+            ...fields,
+            outcome: 'success',
+            durationMs: Math.round(performance.now() - startedAt),
+        });
+
+        return body;
+    } catch (error) {
+        logger.warn('Carrier request failed', {
+            ...fields,
+            outcome: error?.kind ?? 'failure',
+            statusCode: error?.status,
+            durationMs: Math.round(performance.now() - startedAt),
+            error,
+        });
+
+        throw error;
+    }
+}
+
+function safePath(url) {
+    try {
+        return new URL(url).pathname;
+    } catch {
+        return undefined;
     }
 }

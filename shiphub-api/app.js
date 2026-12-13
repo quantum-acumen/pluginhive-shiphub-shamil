@@ -12,6 +12,7 @@ import { securityHeaders } from './security/web-security.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { authenticate } from './middleware/authenticate.js';
 import { authLimiter, graphqlLimiter, webhookLimiter } from './security/rate-limit.js';
+import { logger } from './lib/logger.js';
 
 export function createApp() {
     const app = express();
@@ -58,6 +59,7 @@ export function createApp() {
     app.use(notFoundHandler);
     app.use(createErrorHandler({
         isProduction: process.env.NODE_ENV === 'production',
+        logger,
     }));
 
     return app;

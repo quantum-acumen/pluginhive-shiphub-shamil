@@ -12,18 +12,18 @@ const HOST = config.host || "0.0.0.0";
 async function start() {
     await Promise.all([connectToMongoDb(), connectToPostgres()]);
 
-    logger.info("Databases are connected successfully.");
+    logger.info('Databases connected', { event: 'db.connected' });
 
     const app = createApp();
     const server = http.createServer(app);
     const io = initSocket(server);
 
     server.on('error', async (error) => {
-        logger.error(`Could not start on ${HOST}:${PORT}`, error);
+        logger.error('Could not start HTTP server', { event: 'service.start.failed', host: HOST, port: PORT, error });
         try {
             await Promise.all([disconnectFromMongodb(), disconnectFromPostgres()]);
         } catch (disconnectError) {
-            logger.error('Error while closing database connections', disconnectError);
+            logger.error('Error while closing database connections', { event: 'db.disconnect.failed', error: disconnectError });
         }
         process.exitCode = 1;
     });
@@ -31,7 +31,7 @@ async function start() {
     server.listen(PORT, HOST, () => {
         const address = server.address();
         const activePort = typeof address === 'object' && address ? address.port : PORT;
-        logger.info(`ShipHub API listening on http://${HOST}:${activePort}`);
+        logger.info('ShipHub API listening', { event: 'service.started', host: HOST, port: activePort });
     });
 
     let shuttingDown = false;
@@ -39,10 +39,10 @@ async function start() {
     async function shutdown(signal) {
         if (shuttingDown) return;
         shuttingDown = true;
-        logger.info(`${signal} received; stop accepting requests and drain active connections`);
+        logger.info('Shutdown requested; draining connections', { event: 'service.stopping', signal });
 
         const forceTimer = setTimeout(() => {
-            logger.error(`Shutdown exceeded ${config.shutdownGraceMs}ms; forcing process exit`);
+            logger.error('Shutdown took too long; forcing exit', { event: 'service.stop.forced', graceMs: config.shutdownGraceMs });
             process.exit(1);
         }, config.shutdownGraceMs);
         forceTimer.unref();
@@ -50,11 +50,11 @@ async function start() {
         io.close();
 
         server.close(async (error) => {
-            if (error) logger.error('Error while closing HTTP server', error);
+            if (error) logger.error('Error while closing HTTP server', { event: 'service.stop.failed', error });
             try {
                 await Promise.all([disconnectFromMongodb(), disconnectFromPostgres()]);
             } catch (disconnectError) {
-                logger.error('Error while closing database connections', disconnectError);
+                logger.error('Error while closing database connections', { event: 'db.disconnect.failed', error: disconnectError });
             } finally {
                 clearTimeout(forceTimer);
                 process.exitCode = error ? 1 : 0;
@@ -68,7 +68,7 @@ async function start() {
 }
 
 start().catch(async (error) => {
-    logger.error(`Starting ShipHub failed: ${error.message}`, error);
+    logger.error('ShipHub API failed to start', { event: 'service.start.failed', error });
     await Promise.allSettled([disconnectFromMongodb(), disconnectFromPostgres()]);
     process.exitCode = 1;
 });

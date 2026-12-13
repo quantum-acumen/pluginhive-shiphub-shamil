@@ -51,7 +51,6 @@ export async function purchaseShippingLabel({
     if (!adapter) {
         throw HttpError.badRequest('Carrier adapter not configured');
     }
-                console.log(quote, shipment, "✓")
 
     // 5. Construct the carrier-specific-independent payload.
     const carrierShipment = {
@@ -89,6 +88,15 @@ export async function purchaseShippingLabel({
             error,
         });
 
+        logger.warn('Shipment booking failed', {
+            event: 'shipment.booking.failed',
+            outcome: uncertain ? 'unknown' : 'failure',
+            shipmentId: shipment.id,
+            quoteId,
+            carrierCode: quote.carrierCode,
+            error,
+        });
+
         throw error;
     }
 
@@ -99,14 +107,24 @@ export async function purchaseShippingLabel({
         booking,
     });
 
+    logger.info('Shipment booked', {
+        event: 'shipment.booked',
+        outcome: 'success',
+        shipmentId: booked.id,
+        quoteId,
+        carrierCode: quote.carrierCode,
+    });
+
     // The booking is already committed; a failed publish must not turn a
     // paid label into an error for the seller.
     try {
         await handleBookingConfirm({ shipment: booked });
     } catch (error) {
         logger.error('Booking confirmation publish failed', {
+            event: 'booking.publish.failed',
+            outcome: 'failure',
             shipmentId: booked.id,
-            error: error.message,
+            error,
         });
     }
 

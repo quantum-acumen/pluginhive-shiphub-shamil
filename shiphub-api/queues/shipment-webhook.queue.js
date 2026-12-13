@@ -1,6 +1,7 @@
 import { SendMessageCommand } from '@aws-sdk/client-sqs';
 import { sqsClient as sqs } from '../config/aws.js';
 import { config } from '../config/config.js';
+import { logger } from '../lib/logger.js';
 
 function send(queueUrl, event) {
     return sqs.send(
@@ -34,6 +35,15 @@ export async function publishShipmentWebhook(event) {
         send(shipmentWebhookQueueUrl, event),
         send(trackingQueueUrl, event),
     ]);
+
+    logger.info('Tracking event published', {
+        event: 'tracking.event.published',
+        outcome: 'success',
+        eventId: event.event?.eventId,
+        shipmentId: event.event?.shipmentId,
+        status: event.event?.status,
+        messageId: result.MessageId,
+    });
 
     return {
         messageId: result.MessageId,

@@ -9,8 +9,8 @@ import {
 
 import { processShipmentWebhook } from '../services/shipment-webhook-processor.service.js';
 import { logger } from '../lib/logger.js';
-import { PermanentError } from '../lib/permanent-error.js';
 import { runWithCorrelation } from '../lib/correlation-context.js';
+import { performance } from 'node:perf_hooks';
 
 function getRetryDelay(receiveCount) {
     const attempt = Math.max(1, Number(receiveCount) || 1);
@@ -44,100 +44,82 @@ export function startTrackingResultWorker({
         const receiveCount = Number(
             message.Attributes?.ApproximateReceiveCount ?? 1
         );
+        const startedAt = performance.now();
 
-        let correlationId = null;
-
+        // Read the correlation ID first so every line for this message,
+        // failures included, carries the ID from the original webhook request.
+        let payload = null;
         try {
-            if (!message.Body || !message.ReceiptHandle) {
-                throw new PermanentError('Invalid SQS message structure');
-            }
-
-            let payload;
-            try {
-                payload = JSON.parse(message.Body);
-            } catch (error) {
-                throw new PermanentError('SQS message body is not valid JSON', { cause: error });
-            }
-            correlationId = payload.correlationId ?? null;
-
-            const result = await runWithCorrelation(
-                payload.correlationId,
-                () => processShipmentWebhook(payload)
-            );
-
-            // Acknowledge only after processing succeeds.
-            await acknowledgeTrackingResult(message.ReceiptHandle);
-
-            logger.info('Shipment webhook acknowledged', {
-                worker: workerNumber,
-                messageId: message.MessageId,
-                correlationId,
-                eventId: result.eventId,
-                shipmentId: result.shipmentId,
-                duplicate: result.duplicate,
-                receiveCount,
-            });
-        } catch (error) {
-            logger.error('Shipment webhook processing failed', {
-                worker: workerNumber,
-                messageId: message.MessageId,
-                correlationId,
-                receiveCount,
-                error: error.message,
-            });
-
-            // A permanent failure (bad message, unknown shipment) will never
-            // succeed: delete it now instead of retrying it until the DLQ.
-            if (error instanceof PermanentError && message.ReceiptHandle) {
-                try {
-                    await acknowledgeTrackingResult(message.ReceiptHandle);
-
-                    logger.warn('Shipment webhook dropped (permanent failure)', {
-                        worker: workerNumber,
-                        messageId: message.MessageId,
-                        correlationId,
-                        receiveCount,
-                        error: error.message,
-                    });
-                } catch (deleteError) {
-                    logger.error('Failed to delete shipment webhook', {
-                        worker: workerNumber,
-                        messageId: message.MessageId,
-                        error: deleteError.message,
-                    });
-                }
-                return;
-            }
-
-            // Temporary failure: let SQS retry later and apply its configured
-            // DLQ redrive policy after maxReceiveCount.
-            if (message.ReceiptHandle) {
-                try {
-                    const retryDelay = getRetryDelay(receiveCount);
-
-                    await changeTrackingResultVisibility(
-                        message.ReceiptHandle,
-                        retryDelay
-                    );
-
-                    logger.info('Shipment webhook retry scheduled', {
-                        worker: workerNumber,
-                        messageId: message.MessageId,
-                        receiveCount,
-                        retryDelaySeconds: retryDelay,
-                    });
-                } catch (visibilityError) {
-                    logger.error(
-                        'Failed to change shipment webhook visibility',
-                        {
-                            worker: workerNumber,
-                            messageId: message.MessageId,
-                            error: visibilityError.message,
-                        }
-                    );
-                }
-            }
+            payload = message.Body ? JSON.parse(message.Body) : null;
+        } catch {
+            payload = null;
         }
+
+        return runWithCorrelation(payload?.correlationId, async () => {
+            const base = {
+                worker: workerNumber,
+                messageId: message.MessageId,
+                receiveCount,
+            };
+
+            try {
+                if (!payload || !message.ReceiptHandle) {
+                    throw new Error('Invalid SQS message structure');
+                }
+
+                const result = await processShipmentWebhook(payload);
+
+                // Acknowledge only after processing succeeds.
+                await acknowledgeTrackingResult(message.ReceiptHandle);
+
+                logger.info('Shipment webhook acknowledged', {
+                    event: 'shipment.webhook.acknowledged',
+                    outcome: result.duplicate ? 'duplicate' : 'success',
+                    ...base,
+                    eventId: result.eventId,
+                    shipmentId: result.shipmentId,
+                    duplicate: result.duplicate,
+                    durationMs: Math.round(performance.now() - startedAt),
+                });
+            } catch (error) {
+                logger.error('Shipment webhook processing failed', {
+                    event: 'shipment.webhook.failed',
+                    outcome: 'failure',
+                    ...base,
+                    eventId: payload?.event?.eventId,
+                    shipmentId: payload?.event?.shipmentId,
+                    durationMs: Math.round(performance.now() - startedAt),
+                    error,
+                });
+
+                // Do not delete failed messages.
+                // Let SQS retry and apply its configured DLQ redrive policy.
+                if (message.ReceiptHandle) {
+                    try {
+                        const retryDelay = getRetryDelay(receiveCount);
+
+                        await changeTrackingResultVisibility(
+                            message.ReceiptHandle,
+                            retryDelay
+                        );
+
+                        logger.warn('Shipment webhook retry scheduled', {
+                            event: 'queue.retry.scheduled',
+                            outcome: 'retry',
+                            ...base,
+                            retryDelaySeconds: retryDelay,
+                        });
+                    } catch (visibilityError) {
+                        logger.error('Failed to change shipment webhook visibility', {
+                            event: 'queue.visibility.failed',
+                            outcome: 'failure',
+                            ...base,
+                            error: visibilityError,
+                        });
+                    }
+                }
+            }
+        });
     }
 
     async function workerLoop(workerNumber) {
@@ -159,8 +141,10 @@ export function startTrackingResultWorker({
                 if (signal.aborted) break;
 
                 logger.error('Shipment webhook polling failed', {
+                    event: 'queue.poll.failed',
+                    outcome: 'failure',
                     worker: workerNumber,
-                    error: error.message,
+                    error,
                 });
 
                 try {
@@ -172,6 +156,7 @@ export function startTrackingResultWorker({
         }
 
         logger.info('Shipment webhook worker stopped', {
+            event: 'worker.stopped',
             worker: workerNumber,
         });
     }
@@ -182,6 +167,7 @@ export function startTrackingResultWorker({
     );
 
     logger.info('Shipment webhook workers started', {
+        event: 'worker.started',
         concurrency,
         visibilityTimeout,
     });
@@ -194,7 +180,7 @@ export function startTrackingResultWorker({
 
             await Promise.all(workers);
 
-            logger.info('All shipment webhook workers stopped');
+            logger.info('All shipment webhook workers stopped', { event: 'worker.stopped' });
         },
     };
 }
