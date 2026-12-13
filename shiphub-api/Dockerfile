@@ -16,4 +16,4 @@ ENV NODE_ENV=production
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --chown=node:node . .
 USER node
-CMD ["node", "server.js"]
+CMD ["node", "--import", "./instrumentation.js", "server.js"]

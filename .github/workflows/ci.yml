@@ -7,12 +7,14 @@ on:
       - main
       - iteration-5
       - iteration-7
+      - iteration-8
 
   pull_request:
     branches:
       - main
       - iteration-5
       - iteration-7
+      - iteration-8
 
   workflow_dispatch:
 

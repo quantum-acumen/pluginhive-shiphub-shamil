@@ -1,0 +1,37 @@
+# Prometheus pulls /metrics from each ShipHub process every 5 seconds.
+# Targets use Docker Compose service names; see docs/architecture/metrics.md.
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 15s
+
+# SLIs and error-budget burn alerts (docs/architecture/alerting.md).
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  # Order service: GraphQL/REST API and the shipment webhook worker.
+  - job_name: shiphub-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['api:3000']
+
+  - job_name: shiphub-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['shiphub-worker:9464']
+
+  # Tracking service: read API and the tracking event worker.
+  - job_name: shiphub-tracking
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['tracking-api:3001']
+
+  - job_name: shiphub-tracking-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['tracking-worker:9464']
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

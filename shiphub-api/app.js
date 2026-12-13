@@ -12,6 +12,11 @@ import { securityHeaders } from './security/web-security.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { authenticate } from './middleware/authenticate.js';
 import { authLimiter, graphqlLimiter, webhookLimiter } from './security/rate-limit.js';
+import { logger } from './lib/logger.js';
+import { captureRoute, metricsHandler, recordGraphqlOperation } from './lib/metrics.js';
+import { getOperationAST } from 'graphql';
+import { mountHealth } from './lib/health.js';
+import { apiHealth } from './services/health.service.js';
 
 export function createApp() {
     const app = express();
@@ -21,8 +26,13 @@ export function createApp() {
 
     app.use(securityHeaders);
 
+    // Scraped by Prometheus every few seconds: mounted before the request
+    // logger and rate limiters so scrapes are neither logged nor counted.
+    app.get('/metrics', metricsHandler);
+
     app.use(correlationId);
     app.use(requestLogger);
+    app.use(captureRoute);
 
     app.use('/auth', authLimiter);
     app.use('/webhooks', webhookLimiter);
@@ -35,9 +45,9 @@ export function createApp() {
 
     app.use('/internal', internalRoutes);
 
-    app.get('/health', (req, res) => {
-        res.json({ success: true, message: 'ShipHub API is Healthy' });
-    });
+    // /health/live, /health/ready and /health (= ready): 503 when Postgres,
+    // Mongo or SQS is down. See docs/architecture/health.md.
+    mountHealth(app, apiHealth);
 
     app.get('/', (req, res) => {
         res.json({ success: true, message: 'ShipHub API is running' });
@@ -47,7 +57,11 @@ export function createApp() {
         createHandler({
             schema: buildedSchema,
             context: createContext,
-            validationRules: [depthLimit(5)]
+            validationRules: [depthLimit(5)],
+            onOperation(_req, args, result) {
+                const operation = getOperationAST(args.document, args.operationName);
+                recordGraphqlOperation(operation?.operation, Boolean(result?.errors?.length));
+            },
         })
     );
 
@@ -58,6 +72,7 @@ export function createApp() {
     app.use(notFoundHandler);
     app.use(createErrorHandler({
         isProduction: process.env.NODE_ENV === 'production',
+        logger,
     }));
 
     return app;

@@ -37,7 +37,9 @@ export function validateTrackingEventV1(message) {
         message.version !== TRACKING_EVENT_VERSION ||
         message.type !== TRACKING_EVENT_TYPE
     ) {
-        logger.debug('Unsupported tracking message', {
+        logger.warn('Unsupported tracking message', {
+            event: 'tracking.event.unsupported',
+            outcome: 'rejected',
             version: message?.version,
             type: message?.type,
         });

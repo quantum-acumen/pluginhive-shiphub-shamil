@@ -18,7 +18,7 @@ function createPool(database) {
     application_name: 'shiphub-api',
   });
   pool.on('error', (error) => {
-    logger.error(`Unexpected PostgreSQL pool error (${database}), ${error}`);
+    logger.error('Unexpected PostgreSQL pool error', { event: 'db.pool.error', database, error });
   });
   pools.set(database, pool);
   return pool;
@@ -35,7 +35,7 @@ export async function connectToPostgres({ database = env.postgres.database } = {
   const client = await postgresPool.connect();
   try {
     await client.query('SELECT 1');
-    logger.info(`Connected to PostgreSQL database "${database}"`);
+    logger.info('Connected to PostgreSQL', { event: 'db.connected', database });
   } finally {
     client.release();
   }
@@ -83,9 +83,7 @@ export async function ensurePostgresDatabaseExists(database) {
                     `CREATE DATABASE "${database}"`
                 );
 
-                logger.info(
-                    `Created PostgreSQL database "${database}"`
-                );
+                logger.info('Created PostgreSQL database', { event: 'db.created', database });
             } catch (error) {
                 // Another process may have created it concurrently.
                 if (error.code !== '42P04') {
@@ -93,9 +91,7 @@ export async function ensurePostgresDatabaseExists(database) {
                 }
             }
         } else {
-            logger.info(
-                `PostgreSQL database "${database}" already exists`
-            );
+            logger.info('PostgreSQL database already exists', { event: 'db.exists', database });
         }
     } finally {
         await client.end();

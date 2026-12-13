@@ -248,6 +248,15 @@ enum CarrierCode {
     SWIFT_POST
 }
 
+# Result of turning a carrier on or off for all sellers.
+type CarrierSetting {
+    code: CarrierCode!
+    name: String!
+    enabled: Boolean!
+    # Cached rate entries (rates:v1:<carrier>:*) removed by this change.
+    invalidatedRateKeys: Int!
+}
+
 enum CarrierOperationStatus {
     SUCCESS
     FAILED
@@ -382,6 +391,10 @@ type Query {
 }
 
 type Mutation {
+    # ADMIN only. Enables or disables a carrier for every seller and clears
+    # its cached rates.
+    setCarrierEnabled(carrierCode: CarrierCode!, enabled: Boolean!): CarrierSetting!
+
     # Both arguments are non-null because an order ID and target status
     # are necessary to perform the update.
     updateOrderStatus(

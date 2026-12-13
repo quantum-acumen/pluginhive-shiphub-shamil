@@ -2,11 +2,15 @@ import {
     ReceiveMessageCommand,
     DeleteMessageCommand,
     ChangeMessageVisibilityCommand,
+    GetQueueAttributesCommand,
 } from '@aws-sdk/client-sqs';
 import { sqsClient as sqs } from '../config/aws.js';
 import { env } from '../config/env.js';
+import { withoutTracing } from '../lib/tracing.js';
 
 const INCOMING_QUEUE_URL = env.aws.trackingQueueUrl;
+
+export const TRACKING_QUEUE_URL = INCOMING_QUEUE_URL;
 
 function assertQueueUrl() {
     if (!INCOMING_QUEUE_URL) {
@@ -44,9 +48,11 @@ export async function receiveTrackingEvents({
         MessageAttributeNames: ['All'],
     });
 
-    const result = await sqs.send(command, {
+    // Long polls run all the time, so they get no span of their own. Each
+    // message gets a "process" span in the consumer instead.
+    const result = await withoutTracing(() => sqs.send(command, {
         abortSignal,
-    });
+    }));
 
     return result.Messages ?? [];
 }
@@ -68,4 +74,17 @@ export async function retryTrackingEvent(receiptHandle, seconds) {
         ReceiptHandle: receiptHandle,
         VisibilityTimeout: Math.max(0, Math.min(Math.floor(seconds), 43200)),
     }));
+}
+
+// Queue depth for the metrics endpoint. Short timeout so a slow SQS call
+// never holds up a Prometheus scrape.
+export async function getTrackingQueueAttributes(attributeNames) {
+    assertQueueUrl();
+
+    const result = await withoutTracing(() => sqs.send(new GetQueueAttributesCommand({
+        QueueUrl: INCOMING_QUEUE_URL,
+        AttributeNames: attributeNames,
+    }), { abortSignal: AbortSignal.timeout(2000) }));
+
+    return result.Attributes ?? {};
 }

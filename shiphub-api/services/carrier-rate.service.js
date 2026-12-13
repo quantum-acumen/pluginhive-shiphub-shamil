@@ -1,6 +1,7 @@
 
 import { performance } from 'node:perf_hooks';
 import { ADAPTERS } from '../integrations/carriers/index.js';
+import { rateCache as defaultRateCache } from './rate-cache.service.js';
 
 const UNAVAILABLE_MESSAGES = {
     timeout: 'did not respond in time',
@@ -44,6 +45,7 @@ export async function shopRates({
     toPincode,
     weightKg,
     carrierRecords,
+    rateCache = defaultRateCache,
 }) {
     
     const shipment = {
@@ -75,6 +77,21 @@ export async function shopRates({
 
             const startedAt = performance.now();
 
+            // Cache first: a hit skips the carrier call (and its breaker).
+            const cachedRates = await rateCache.get(code, shipment);
+
+            if (cachedRates) {
+                return {
+                    carrier: code,
+                    carrierName: adapter.name,
+                    status: 'SUCCESS',
+                    responseTimeMs: Math.round(performance.now() - startedAt),
+                    rates: cachedRates,
+                    error: null,
+                    cached: true,
+                };
+            }
+
             try {
 
                 const rates = await adapter.getRates(shipment);
@@ -90,6 +107,8 @@ export async function shopRates({
                     );
                 }
 
+                await rateCache.set(code, shipment, rates);
+
                 return {
                     carrier: code,
                     carrierName: adapter.name,
@@ -97,6 +116,7 @@ export async function shopRates({
                     responseTimeMs,
                     rates,
                     error: null,
+                    cached: false,
                 };
             } catch (error) {
    

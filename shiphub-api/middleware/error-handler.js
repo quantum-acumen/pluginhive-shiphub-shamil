@@ -36,7 +36,8 @@ export function createErrorHandler({ isProduction = false, logger = console } = 
             return next(err);
         }
 
-        const requestId = req.id || req.headers['x-request-id'];
+        // The correlation ID doubles as the request ID clients can quote.
+        const requestId = req.correlationId || req.id;
 
         let statusCode = err.statusCode || err.status || 500;
         let message = err.message || 'Internal Server Error';
@@ -62,16 +63,14 @@ export function createErrorHandler({ isProduction = false, logger = console } = 
         if (statusCode >= 500 && !isOperational) {
             statusCode = 500;
 
-            logger.error(
-                {
-                    requestId,
-                    err,
-                    stack: err.stack,
-                    path: req.originalUrl,
-                    method: req.method,
-                },
-                'Unexpected 500 Internal Server Error'
-            );
+            logger.error('Unexpected 500 Internal Server Error', {
+                event: 'http.error',
+                method: req.method,
+                path: req.originalUrl.split('?')[0],
+                statusCode,
+                outcome: 'failure',
+                error: err,
+            });
 
             if (isProduction) {
                 message = 'An unexpected error occurred. Please try again later.';
@@ -80,7 +79,14 @@ export function createErrorHandler({ isProduction = false, logger = console } = 
             }
         } else if (statusCode >= 500) {
             // Known 5xx errors (like 503 DB outage)
-            logger.error({ requestId, err, path: req.originalUrl, method: req.method }, message);
+            logger.error(message, {
+                event: 'http.error',
+                method: req.method,
+                path: req.originalUrl.split('?')[0],
+                statusCode,
+                outcome: 'failure',
+                error: err,
+            });
         }
 
         res.status(statusCode).json({

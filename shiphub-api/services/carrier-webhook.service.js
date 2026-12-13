@@ -91,8 +91,10 @@ async function handleLabelCreatedWebhook({
         });
     } catch (error) {
         logger.error('Manifest upload failed', {
+            event: 'manifest.upload.failed',
+            outcome: 'failure',
             shipmentId: shipment.id,
-            error: error.message,
+            error,
         });
     }
 
@@ -141,6 +143,9 @@ async function handleTrackingWebhook({
     }
 
     logger.info('Carrier webhook accepted', {
+        event: 'carrier.webhook.accepted',
+        outcome: 'success',
+        carrierCode,
         eventId: message.event.eventId,
         shipmentId: message.event.shipmentId,
         status: message.event.status,
