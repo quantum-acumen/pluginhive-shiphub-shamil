@@ -298,10 +298,23 @@ export function loadConfig({ source = process.env } = {}) {
 
     const awsAccessKey = secret('AWS_ACCESS_KEY_ID');
     const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY');
-    const awsRegion = secret('AWS_REGION')
-    const shipmentWebhookQueueUrl = secret('SHIPMENT_WEBHOOK_QUEUE_URL')
+    const awsRegion = secret('AWS_REGION');
+    const shipmentWebhookQueueUrl = secret('SHIPMENT_WEBHOOK_QUEUE_URL');
+    const shipmentLabelBucketUrl = secret('S3_SHIPMENT_LABELS_BUCKET');
+
+    // Separate queue consumed by shiphub-tracking.
+    const trackingQueueUrl = secret('SHIPMENT_TRACKING_QUEUE_URL', 1, { required: false });
 
     const apiInternalKey = secret('INTERNAL_API_KEY')
+
+    // Tracking Service read API (internal network only). History for
+    // shipmentTracking comes from here; on timeout or error the API falls
+    // back to the copy in its own shipments table.
+    const trackingServiceUrl = string('TRACKING_SERVICE_URL', 'http://tracking-api:3001').replace(/\/$/, '');
+    const trackingServiceTimeoutMs = integer('TRACKING_SERVICE_TIMEOUT_MS', 1500, {
+        min: 100,
+        max: 10000,
+    });
 
     if (errors.length > 0) {
         throw new ConfigValidationError(errors);
@@ -340,9 +353,15 @@ export function loadConfig({ source = process.env } = {}) {
             awsAccessKey,
             awsSecretKey,
             region: awsRegion,
-            shipmentWebhookQueueUrl
+            shipmentWebhookQueueUrl,
+            shipmentLabelBucketUrl,
+            trackingQueueUrl,
         },
         apiInternalKey,
+        trackingService: {
+            url: trackingServiceUrl,
+            timeoutMs: trackingServiceTimeoutMs,
+        },
         sources,
     };
 }

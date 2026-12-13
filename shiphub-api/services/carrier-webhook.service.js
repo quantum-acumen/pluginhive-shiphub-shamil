@@ -1,71 +1,174 @@
 
 import { HttpError } from '../lib/http-error.js';
-
 import { normalizeCarrierWebhook } from '../integrations/carriers/adapters/webhook-adapter.js';
-
+import { publishShipmentWebhook } from '../queues/shipment-webhook.queue.js';
+import { buildTrackingMessage } from '../contracts/tracking-event.contract.js';
+import { uploadShipmentLabel, uploadShipmentManifest } from '../utils/shipment-label.util.js';
 import {
-    publishShipmentWebhook,
-} from '../queues/shipment-webhook.queue.js';
+    saveShipmentLabel,
+    findShipmentForLabel,
+    findShipmentByCarrierReference,
+    getShipmentById,
+} from '../repositories/shipment.repository.js';
+import { logger } from '../lib/logger.js';
 
-import { STATUS_MAP } from './shipment-webhook-processor.service.js';
-
-// Accept exactly the statuses the queue worker can process. Keeping one list
-// means a status accepted here can never fail forever in the worker.
-export const SUPPORTED_STATUSES = new Set(Object.keys(STATUS_MAP));
-
-export async function handleCarrierWebhook({
+async function handleLabelCreatedWebhook({
     carrierCode,
     payload,
 }) {
-    // 1. Normalize carrier-specific payload.
-    const event = normalizeCarrierWebhook(
-        carrierCode,
-        payload
-    );
+    const {
+        event_id: eventId,
+        event_type: eventType,
+        reference,
+        tracking_number: trackingNumber,
+        label,
+    } = payload;
 
-    // 2. Validate normalized event.
     if (
-        typeof event.eventId !== 'string' ||
-        !event.eventId.trim() ||
-        typeof event.reference !== 'string' ||
-        !event.reference.trim() ||
-        typeof event.status !== 'string' ||
-        typeof event.occurredAt !== 'string'
+        eventType !== 'SHIPMENT_LABEL_CREATED' ||
+        typeof eventId !== 'string' ||
+        !eventId.trim() ||
+        typeof reference !== 'string' ||
+        !reference.trim() ||
+        typeof trackingNumber !== 'string' ||
+        !trackingNumber.trim() ||
+        label?.content_type !== 'image/svg+xml' ||
+        typeof label?.content !== 'string' ||
+        !label.content.trim()
     ) {
         throw HttpError.badRequest(
-            'Invalid carrier webhook payload'
+            'Invalid shipment label webhook payload'
         );
     }
 
-    if (!Number.isFinite(Date.parse(event.occurredAt))) {
-        throw HttpError.badRequest(
-            'Invalid event timestamp'
-        );
+    // Basic SVG validation.
+    if (!label.content.trimStart().startsWith('<svg')) {
+        throw HttpError.badRequest('Invalid SVG label content');
     }
 
-    event.status = event.status.toUpperCase();
-
-    if (!SUPPORTED_STATUSES.has(event.status)) {
-        throw HttpError.badRequest(
-            `Unsupported carrier status: ${event.status}`
-        );
-    }
-
-    // 3. Publish normalized event.
-    const message = {
-        version: 1,
-        type: 'SHIPMENT.TRACKING_UPDATED',
+    const shipment = await findShipmentForLabel ({
+        reference,
         carrierCode,
-        receivedAt: new Date().toISOString(),
-        event,
+        trackingNumber,
+    })
+
+    if (!shipment) {
+        throw HttpError.notFound('Shipment not found for label webhook');
+    }
+
+    // 1. Upload to private S3.
+    const labelKey = await uploadShipmentLabel({
+        shipmentId: shipment.id,
+        svg: label.content,
+    });
+
+    // 2. Save S3 object key in existing shipment record
+    // .
+    const updatedSshipment = await saveShipmentLabel({
+        shipmentId: shipment.id,
+        labelKey,
+    });
+
+    // 3. Store the manifest next to the label (private bucket). The label
+    // is already saved, so a manifest failure must not fail the webhook.
+    try {
+        const full = await getShipmentById(shipment.id);
+
+        await uploadShipmentManifest({
+            shipmentId: shipment.id,
+            manifest: {
+                shipmentId: shipment.id,
+                reference,
+                carrierCode,
+                trackingNumber,
+                orderId: full?.orderId ?? null,
+                itemId: full?.itemId ?? null,
+                sellerId: full?.sellerId ?? null,
+                service: full?.service ?? null,
+                label: labelKey,
+                generatedAt: new Date().toISOString(),
+            },
+        });
+    } catch (error) {
+        logger.error('Manifest upload failed', {
+            shipmentId: shipment.id,
+            error: error.message,
+        });
+    }
+
+    return {
+        received: true,
+        uploaded: true,
+        shipmentId: updatedSshipment.id,
+        labelKey: updatedSshipment.label_url,
     };
+}
+
+async function handleTrackingWebhook({
+    carrierCode,
+    payload,
+}) {
+    let message;
+
+    try {
+        const event = normalizeCarrierWebhook(carrierCode, payload);
+
+        // Carriers only know ShipHub's reference. Resolve the shipment here so
+        // every consumer gets shipmentId and itemId on the event.
+        const shipment = await findShipmentByCarrierReference({
+            carrierCode,
+            reference: event.reference,
+        });
+
+        if (!shipment) {
+            throw HttpError.notFound(
+                `Shipment reference not found: ${event.reference}`
+            );
+        }
+
+        message = buildTrackingMessage({
+            carrierCode,
+            event: {
+                ...event,
+                shipmentId: shipment.id,
+                itemId: String(shipment.itemId),
+            },
+        });
+    } catch (error) {
+        // Bad payloads are the sender's fault: 400, not a retried 500.
+        if (error instanceof HttpError) throw error;
+        throw HttpError.badRequest(error.message);
+    }
+
+    logger.info('Carrier webhook accepted', {
+        eventId: message.event.eventId,
+        shipmentId: message.event.shipmentId,
+        status: message.event.status,
+    });
 
     const result = await publishShipmentWebhook(message);
 
-    // 4. Acknowledge webhook receipt.
     return {
         received: true,
         queued: true,
         messageId: result.messageId,
     };
 }
+
+export async function handleCarrierWebhook({
+    carrierCode,
+    payload,
+}) {
+    if (payload?.event_type?.toUpperCase() === 'SHIPMENT_LABEL_CREATED') {
+        return handleLabelCreatedWebhook({
+            carrierCode,
+            payload,
+        });
+    }
+
+    return handleTrackingWebhook({
+        carrierCode,
+        payload,
+    });
+}
+

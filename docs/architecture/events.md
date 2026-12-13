@@ -2,25 +2,23 @@
 
 ## Event walkthrough
 
-1. The carrier (`shiphub-carrier`) sends a signed webhook to `POST /webhooks/carriers`. The
-   carrier name is in the body (`carrier`).
-2. `middleware/verify-carrier-signature.js` checks the HMAC (`x-carrier-signature`) and the
-   timestamp (`x-carrier-timestamp`). Bad signature → `401`.
-3. `integrations/carriers/adapters/webhook-adapter.js` turns the Mock Express or Swift Post payload
-   into one shape: `{ eventId, reference, status, occurredAt, raw }`. Bad payload → `400`.
-4. `services/carrier-webhook.service.js` accepts only the statuses in the processor's `STATUS_MAP`.
-   It sends the event to the SQS queue (`SHIPMENT_WEBHOOK_QUEUE_URL`) and answers `202`.
-5. The API worker (`workers/shipment-webhook.worker.js`, started by `worker.js`) reads the queue and
-   calls `services/shipment-webhook-processor.service.js`. The processor:
-   - finds the shipment by carrier code and `reference`;
-   - applies the event in one PostgreSQL transaction (`SELECT … FOR UPDATE`). A repeated `eventId`
-     is a no-op, and an older or not-allowed status is stored in the history without changing the
-     status;
-   - syncs the MongoDB order item;
-   - only when the status actually changed, asks the API to push `seller:item:updated` (room
-     `seller:<sellerId>`) and `order:item:updated` (room `order:<orderId>:seller:<sellerId>`) over
-     Socket.IO.
-6. The worker deletes the message only after it succeeds. See below for failures.
+1. The carrier (`shiphub-carrier`) sends a signed webhook to `POST /webhooks/carriers` (carrier name
+   in the body).
+2. `verify-carrier-signature` checks the HMAC and timestamp. Bad signature → `401`.
+3. `webhook-adapter.js` normalizes the payload (Mock Express or Swift Post) to one shape:
+   `{ eventId, reference, trackingNumber, status, occurredAt, ... }`. Bad payload → `400`.
+4. The API sends the event to two SQS queues and answers `202`:
+   - `SHIPMENT_WEBHOOK_QUEUE_URL`, read by the API worker (`shiphub-api/worker.js`);
+   - `SHIPMENT_TRACKING_QUEUE_URL`, read by `shiphub-tracking`.
+5. **API worker** (`workers/tracking-result.worker.js`): finds the shipment by carrier reference and
+   applies the event in one PostgreSQL transaction (`FOR UPDATE`). It skips a repeated `eventId`
+   and never moves the status backwards. It then syncs the MongoDB order item. Only when the
+   status actually changed does it notify the API, which pushes `seller:item:updated` (room
+   `seller:<sellerId>`) and `order:item:updated` (room `order:<orderId>:seller:<sellerId>`) over
+   Socket.IO.
+6. **Tracking service** (`consumers/tracking-event.consumer.js`): validates the event and stores it in
+   `tracking_events`, using `eventId` as the primary key.
+7. Each worker deletes the message only after it succeeds (see below for failures).
 
 Socket rooms: a seller can only join their own `seller:` room. `order:subscribe` checks that the
 seller has an item in the order, and the room is per seller, so a seller never gets another
@@ -30,58 +28,104 @@ seller's updates.
 
 | Failure | What happens | Result |
 | :--- | :--- | :--- |
-| Bad signature / bad payload / unknown status at the webhook | `401` / `400`; nothing is queued | The carrier sees the error |
+| Bad signature / bad payload at the webhook | `401` / `400`; nothing is queued | The carrier sees the error |
 | SQS send fails at the webhook | `5xx` to the carrier | The carrier retries with backoff (up to 6 attempts) |
-| Same webhook delivered twice | The second `eventId` is a no-op | No duplicate history entry, no socket update |
+| Same webhook delivered twice | Second `eventId` is a no-op in both services | No duplicate row, no socket update |
 | Out-of-order event (older `occurredAt`) | Stored in history, status not changed | No socket update |
-| Invalid message in the queue (bad JSON, wrong version/type, missing fields) | `PermanentError` → message deleted and logged | Not retried |
-| Unknown shipment reference, carrier or tracking number mismatch | `PermanentError` → message deleted and logged | Not retried |
-| PostgreSQL / MongoDB / network error | Visibility timeout set to 10, 20, 40, 80, then 120 s | Retried; after `maxReceiveCount` it moves to the DLQ |
-| Socket notify fails | Logged only; the database is already committed | The page shows the change on its next refresh |
-| API worker down | Messages wait in the queue | Processed when the worker comes back |
+| Invalid message in the queue (bad JSON, wrong contract) | `PermanentError` → message deleted and logged | Not retried |
+| Unknown shipment reference, carrier or tracking number mismatch | `PermanentError` → deleted and logged | Not retried |
+| DB / Mongo / network error | Visibility timeout set to 10, 20, 40, 80, then 120 s | Retried; after `maxReceiveCount` it moves to the DLQ |
+| Socket notify fails | Logged only; DB is already committed | The page shows the change on its next refresh |
+| Tracking service down | Messages wait in its own queue | Processed when it comes back; `shipmentTracking` serves the order copy (`historySource: ORDER_FALLBACK`) after at most `TRACKING_SERVICE_TIMEOUT_MS` |
 | Carrier API down | Circuit breaker opens after `CARRIER_BREAKER_THRESHOLD` failures | Fast `503` until `CARRIER_BREAKER_COOLDOWN_MS` passes |
 
-To test carrier outages, set `CARRIER_FAIL_RATE` (0 to 1) on `shiphub-carrier`. That share of
-carrier API calls gets a `503` with `Retry-After: 1`. `/health` is never failed.
+To test carrier outages, set `CARRIER_FAIL_RATE` (0 to 1) on `shiphub-carrier`. That share of carrier
+API calls gets a `503` with `Retry-After: 1`. `/health` is never failed.
 
-## Dead-letter queue
+## Dead-letter queue (one per queue)
 
-The DLQ is set up in AWS; the code does not create it. On the webhook queue, set this redrive
-policy:
+DLQs are set up in AWS; the code does not create them. Each source queue has its own DLQ,
+so a failure in one consumer never mixes with the other's:
+
+| Source queue (env var) | Consumer | DLQ | `maxReceiveCount` | Visibility timeout | Retention (source / DLQ) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `shiphub-queue` (`SHIPMENT_WEBHOOK_QUEUE_URL`) | `shiphub-worker` (API worker) | `shiphub-queue-dlq` | 5 | 30 s default; the worker sets 10–120 s per retry | 4 days / 14 days |
+| `tracking-result-queue` (`SHIPMENT_TRACKING_QUEUE_URL`) | `tracking-worker` | `tracking-result-queue-dlq` | 5 | 30 s default; the worker sets 10–120 s per retry | 4 days / 14 days |
+
+Redrive policy on each source queue:
 
 ```json
 { "deadLetterTargetArn": "arn:aws:sqs:<region>:<account>:<queue>-dlq", "maxReceiveCount": "5" }
 ```
 
-- Only temporary failures reach the DLQ. Permanent ones are deleted at once, so the DLQ holds only
-  messages worth replaying.
-- To replay after a fix, use "Start DLQ redrive" in the SQS console. Replays are safe because the
-  worker is idempotent on `eventId`.
-- Set the DLQ retention to 14 days and add a CloudWatch alarm on
-  `ApproximateNumberOfMessagesVisible > 0`.
+- Only temporary failures reach a DLQ. Permanent ones (bad JSON, wrong contract, unknown shipment)
+  are deleted at once and logged as `queue.message.dropped`, so a DLQ only holds messages worth replaying.
+- Alarm on `ApproximateNumberOfMessagesVisible > 0` for each DLQ.
+- To replay after a fix, use "Start DLQ redrive" in the SQS console. Replays are safe because both
+  consumers are idempotent on `eventId`.
+- Both queues and both DLQs use SQS-managed encryption (SSE-SQS).
+
+## S3: shipment labels bucket
+
+`S3_SHIPMENT_LABELS_BUCKET` holds carrier labels (`labels/<shipmentId>.svg`) and booking manifests
+(`manifests/<shipmentId>.json`). Only `shiphub-api` uses it (`utils/shipment-label.util.js`).
+
+| Setting | Value | Why |
+| :--- | :--- | :--- |
+| Block Public Access | All four settings on, at bucket and account level | Labels contain names and addresses; nothing in the bucket is public |
+| Object Ownership | Bucket owner enforced (ACLs disabled) | No object can be made public with an ACL |
+| Bucket policy | Deny any request where `aws:SecureTransport` is `false` | HTTPS only |
+| Encryption | SSE-S3 (AES-256) by default | Encrypted at rest |
+| Versioning | Off | A label can be regenerated from the carrier; no history needed |
+| Access for sellers | Presigned `GetObject` URL, valid 15 min (`expiresIn = 900`), created only after the seller-ownership check | The browser never gets AWS credentials or a permanent link |
+
+`shiphub-tracking` has no S3 access.
+
+**Labels uploaded before the `labels/` prefix** were stored at the bucket root
+(`<shipmentId>.svg`). Each shipment keeps the key it was uploaded with, so its
+signed link still points at the root object, which the policy below does not
+allow. Move them once, then nothing outside the two prefixes is needed:
+
+```bash
+aws s3 mv s3://<labels-bucket>/ s3://<labels-bucket>/labels/ --recursive --exclude "*" --include "*.svg" --exclude "*/*"
+```
+
+```sql
+-- shiphub DB: point stored label keys at the new location
+UPDATE shipments
+SET label_url = jsonb_set(label_url::jsonb, '{key}', to_jsonb('labels/' || (label_url::jsonb->>'key')))::text
+WHERE label_url LIKE '{%' AND label_url::jsonb->>'key' NOT LIKE '%/%';
+```
 
 ## IAM
 
-Least privilege, one policy per role:
+Least privilege, one policy per service. No `*` actions and no `*` resources:
 
 | Principal | Actions | Resource |
 | :--- | :--- | :--- |
-| shiphub-api (web) | `sqs:SendMessage` | webhook queue |
-| shiphub-api (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | webhook queue |
-| Operators | `sqs:StartMessageMoveTask`, `sqs:ReceiveMessage` | DLQ |
+| shiphub-api (web) | `sqs:SendMessage` | `shiphub-queue`, `tracking-result-queue` |
+| shiphub-api (web) | `s3:PutObject`, `s3:GetObject` | `arn:aws:s3:::<labels-bucket>/labels/*`, `arn:aws:s3:::<labels-bucket>/manifests/*` |
+| shiphub-api (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | `shiphub-queue` |
+| shiphub-tracking (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | `tracking-result-queue` |
+| shiphub-tracking (api) | none | Reads only its own PostgreSQL database |
+| Operators | `sqs:StartMessageMoveTask`, `sqs:ReceiveMessage`, `sqs:GetQueueAttributes` | both DLQs |
 
-The keys go in `env/<env>.env` or Docker secrets, never in `*.env.example`. If a key leaks,
-deactivate it in IAM first, then create a new one. Removing it from the code does not remove it
-from git history.
+No service gets `s3:DeleteObject`, `s3:PutObjectAcl`, `s3:PutBucketPolicy` or `s3:ListBucket`.
+The presigned URL works only because the API's own role has `s3:GetObject`; it does not widen access.
+
+The keys go in Docker secrets (`secrets/aws_access_key`, `secrets/aws_secret_key`) or the env file,
+never in `*.env.example`. If a key leaks, deactivate it in IAM first, then create a new one.
 
 ## Why SQS and not SNS
 
-- **We need a buffer, not only delivery.** SNS pushes a message once and keeps nothing. If the
-  worker is down, the message is lost unless it lands in a queue. SQS keeps it until a worker
+- **We need a buffer, not only delivery.** SNS pushes a message once and keeps nothing. If a
+  consumer is down, the message is gone unless it lands in a queue. SQS keeps it until a worker
   deletes it.
-- **Retries and a DLQ.** With SQS the worker controls its own retry timing (visibility timeout),
-  and failed messages end up in a DLQ we can replay.
+- **Retries and a DLQ per consumer.** With SQS, each consumer controls its own retry timing
+  (visibility timeout) and has its own DLQ. A failure in the tracking service never slows down
+  the API worker.
 - **Pull at our own pace.** Workers long-poll with a fixed concurrency, so a burst of webhooks
   can't overload PostgreSQL.
-- **Trade-off:** there is one consumer today. If more services need the same events, the next step
-  is SNS → SQS fan-out: one SNS topic with one SQS queue per consumer. That keeps everything above.
+- **Trade-off:** the API currently sends each event to both queues itself. If more consumers are
+  added, the next step is SNS → SQS fan-out: one SNS topic with one SQS queue per consumer. That
+  keeps everything above and removes the double send.

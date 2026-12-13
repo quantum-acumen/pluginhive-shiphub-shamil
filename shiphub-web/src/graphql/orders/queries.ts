@@ -19,6 +19,7 @@ export const ORDERS_QUERY = /* GraphQL */ `
   query Orders($status: String, $search: String, $priority: Priority, $page: Int, $limit: Int) {
     orders(status: $status, search: $search, priority: $priority, page: $page, limit: $limit) {
       data { id customer status priority }
+      itemStatusCounts { status count }
       pageInfo { page limit total totalPages }
     }
   }

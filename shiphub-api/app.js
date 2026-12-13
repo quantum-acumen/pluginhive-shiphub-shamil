@@ -1,4 +1,5 @@
 import express from 'express';
+import { correlationId } from './middleware/correlation-id.js';
 import { requestLogger } from './middleware/request-logging.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import routes from './routes/index.js';
@@ -20,6 +21,7 @@ export function createApp() {
 
     app.use(securityHeaders);
 
+    app.use(correlationId);
     app.use(requestLogger);
 
     app.use('/auth', authLimiter);

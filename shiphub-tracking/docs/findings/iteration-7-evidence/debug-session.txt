@@ -1,0 +1,62 @@
+### Debugging session 2026-12-13T20:11:47Z - correlation id: debug-20261213T201147
+
+## 0. Before: queue
+{"ApproximateNumberOfMessages":"0","ApproximateNumberOfMessagesNotVisible":"0"}
+
+## 1. Failure injected: tracking-worker stopped
+ Container shiphub_e2e-tracking-worker-1 Stopped 
+
+## 2. Label purchased with x-correlation-id: debug-20261213T201147
+shipment: 738725b7-69ba-4f1f-a502-fe1f92223b9a
+
+## 3. /health while broken
+api:      {"success":true,"message":"ShipHub API is Healthy"}
+tracking: {"success":true,"service":"shiphub-tracking","database":"connected"}
+
+## 4. Symptom: shipmentTracking history
+{"status":"LABEL_CREATED","historySource":"ORDER_FALLBACK","events":[{"status":"LABEL_CREATED"},{"status":"BOOKED"}]}
+
+## 5. Tracking queue depth (SQS)
+{"ApproximateNumberOfMessages":"0","ApproximateNumberOfMessagesNotVisible":"2"}
+
+## 6. Log search for debug-20261213T201147 across services
+shiphub-worker-1   | 2026-12-13T20:11:51.693294223Z [INFO] 2026-12-13T20:11:51.689Z [cid=debug-20261213T201147]: Shipment webhook processed {
+shiphub-worker-1   | 2026-12-13T20:11:51.873537130Z   correlationId: 'debug-20261213T201147',
+api-1              | 2026-12-13T20:11:51.124567744Z [INFO] 2026-12-13T20:11:51.124Z [cid=debug-20261213T201147]: POST /graphql 200
+api-1              | 2026-12-13T20:11:51.201962055Z [INFO] 2026-12-13T20:11:51.201Z [cid=debug-20261213T201147]: POST /graphql 200
+api-1              | 2026-12-13T20:11:51.225168994Z [INFO] 2026-12-13T20:11:51.224Z [cid=debug-20261213T201147]: POST /graphql 200
+api-1              | 2026-12-13T20:11:51.259768676Z [INFO] 2026-12-13T20:11:51.259Z [cid=debug-20261213T201147]: POST /graphql 200
+api-1              | 2026-12-13T20:11:51.284353671Z   idempotencyKey: 'debug-debug-20261213T201147',
+api-1              | 2026-12-13T20:11:51.614158611Z [INFO] 2026-12-13T20:11:51.613Z [cid=debug-20261213T201147]: POST /graphql 200
+(tracking-worker lines with debug-20261213T201147: 0)
+
+## 7. Fix: tracking-worker started again
+ Container shiphub_e2e-tracking-worker-1 Started 
+
+## 8. After the fix
+queue: {"ApproximateNumberOfMessages":"0","ApproximateNumberOfMessagesNotVisible":"2"}
+tracking-worker lines with debug-20261213T201147:
+{"status":"LABEL_CREATED","historySource":"ORDER_FALLBACK","events":[{"status":"LABEL_CREATED"},{"status":"BOOKED"}]}
+
+## 9. ~2 min after restart (receive VisibilityTimeout = 120 s)
+queue: {"ApproximateNumberOfMessages":"0","ApproximateNumberOfMessagesNotVisible":"0"}
+tracking-worker lines with debug-20261213T201147:
+tracking-worker-1  | 2026-12-13T20:13:51.768055968Z [INFO] 2026-12-13T20:13:51.767Z: Tracking event processed {
+tracking-worker-1  | 2026-12-13T20:13:51.768124129Z   eventId: '6b77aa1f-8fbd-47dd-b02e-9f6d38489322',
+tracking-worker-1  | 2026-12-13T20:13:51.768130802Z   correlationId: 'debug-20261213T201147',
+tracking-worker-1  | 2026-12-13T20:13:51.768137384Z   shipmentId: '738725b7-69ba-4f1f-a502-fe1f92223b9a',
+tracking-worker-1  | 2026-12-13T20:13:51.768144207Z   duplicate: false
+tracking-worker-1  | 2026-12-13T20:13:52.041310715Z [INFO] 2026-12-13T20:13:52.040Z: Tracking event stored {
+tracking-worker-1  | 2026-12-13T20:13:52.041345421Z   eventId: 'fa3240ae-240d-4d63-bddb-fe5ae38a4768',
+tracking-worker-1  | 2026-12-13T20:13:52.041348768Z   shipmentId: '3be3860c-0d18-49fd-a512-98cc7c4f14e3',
+tracking-worker-1  | 2026-12-13T20:13:52.041354459Z   duplicate: false
+tracking DB rows for the shipment:
+    status     |            correlation_id            |        occurred_at         
+---------------+--------------------------------------+----------------------------
+ LABEL_CREATED | 21da0c5c-ab02-4ef2-bac9-a53020d62b8e | 2026-12-13 20:11:51.33+00
+ BOOKED        | debug-20261213T201147                | 2026-12-13 20:11:51.364+00
+ PICKED_UP     | dadd9859-b04c-4fba-9e7b-618245bbd73e | 2026-12-13 20:13:25.714+00
+ IN_TRANSIT    | 8adc1ef9-4144-4764-9b45-d48c1de16a58 | 2026-12-13 20:14:37.781+00
+(4 rows)
+
+shipmentTracking: {"status":"IN_TRANSIT","historySource":"TRACKING_SERVICE","events":[{"status":"LABEL_CREATED"},{"status":"BOOKED"},{"status":"PICKED_UP"},{"status":"IN_TRANSIT"}]}

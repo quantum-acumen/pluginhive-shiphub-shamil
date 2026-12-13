@@ -8,48 +8,59 @@ function parseOccurredAt(rawTimestamp) {
     return date.toISOString();
 }
 
-function normalizeMockExpress(payload) {
-    // Support both nested (`payload.data.*`) and flat (`payload.*`) shapes
-    const data = payload?.data ?? payload;
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
-    const eventId = payload?.event_id ?? payload?.eventId ?? payload?.id;
-    const reference = data?.reference ?? data?.tracking_number ?? data?.tracking_id;
-    const status = data?.current_status ?? data?.status;
-    const rawTimestamp = payload?.occurred_at ?? data?.timestamp ?? payload?.timestamp;
+/**
+ * Mock Express payload (shiphub-carrier/.../mock-express/webhook.mapper.js):
+ * { event_id, event_type, carrier, occurred_at,
+ *   data: { tracking_number, reference, previous_status, current_status, description } }
+ */
+function normalizeMockExpress(payload) {
+    const data = payload?.data;
 
     if (
-        typeof eventId !== 'string' || !eventId.trim() ||
-        typeof reference !== 'string' || !reference.trim() ||
-        typeof status !== 'string' || !status.trim()
+        !isText(payload?.event_id) ||
+        !isText(data?.reference) ||
+        !isText(data?.current_status)
     ) {
         throw new Error('Invalid MockExpress webhook payload');
     }
 
     return {
-        carrier: 'mock_express',
-        eventId,
-        reference,
-        status: mapCarrierStatus('mock_express', status),
-        occurredAt: parseOccurredAt(rawTimestamp),
+        eventId: payload.event_id,
+        reference: data.reference,
+        trackingNumber: data.tracking_number ?? null,
+        status: mapCarrierStatus('mock_express', data.current_status),
+        previousStatus: data.previous_status ?? null,
+        description: data.description ?? null,
+        occurredAt: parseOccurredAt(payload.occurred_at),
         raw: payload,
     };
 }
 
+/**
+ * Swift Post payload (shiphub-carrier/.../swift-post/webhook.mapper.js):
+ * { notification_id, notification_type, carrier_code, timestamp,
+ *   consignment: { consignment_number, reference_id, old_state, new_state, message } }
+ */
 function normalizeSwiftPost(payload) {
+    const consignment = payload?.consignment;
+
     if (
-        typeof payload?.id !== 'string' ||
-        typeof payload?.shipment?.tracking_code !== 'string' ||
-        typeof payload?.shipment?.status !== 'string' ||
-        typeof payload?.timestamp !== 'string'
+        !isText(payload?.notification_id) ||
+        !isText(consignment?.reference_id) ||
+        !isText(consignment?.new_state)
     ) {
         throw new Error('Invalid SwiftPost webhook payload');
     }
 
     return {
-        carrier: 'swift_post',
-        eventId: payload.id,
-        reference: payload.shipment.tracking_code,
-        status: mapCarrierStatus('swift_post', payload.shipment.status),
+        eventId: payload.notification_id,
+        reference: consignment.reference_id,
+        trackingNumber: consignment.consignment_number ?? null,
+        status: mapCarrierStatus('swift_post', consignment.new_state),
+        previousStatus: consignment.old_state ?? null,
+        description: consignment.message ?? null,
         occurredAt: parseOccurredAt(payload.timestamp),
         raw: payload,
     };

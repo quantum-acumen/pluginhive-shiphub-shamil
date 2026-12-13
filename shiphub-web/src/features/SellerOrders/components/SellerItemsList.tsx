@@ -10,9 +10,10 @@ type SellerItemListProps = Readonly<{
     rows: SellerItem[];
     hasFilters: boolean;
     onViewRates: (item: SellerItem) => void;
+    onViewShipment: (item: SellerItem) => void;
 }>;
 
-export function SellerItemList({ rows, hasFilters, onViewRates }: SellerItemListProps) {
+export function SellerItemList({ rows, hasFilters, onViewRates,onViewShipment }: SellerItemListProps) {
     const columns: Column<SellerItem>[] = [
         { key: 'order', header: 'Order', cell: (i) => i.orderId },
         { key: 'customer', header: 'Customer', cell: (i) => i.customer },
@@ -24,11 +25,14 @@ export function SellerItemList({ rows, hasFilters, onViewRates }: SellerItemList
         header: 'Actions',
         align: 'center',
         cell: (i) =>
-        i.status?.toLowerCase() === 'pending' && (
+        i.status?.toLowerCase() === 'pending' ? (
           <Button variant="outline" size="sm" onClick={() => onViewRates(i)}>
             Shipping rates
           </Button>
-        ),
+        ):
+        (<Button variant="outline" size="sm" onClick={() => onViewShipment(i)}>
+            View shipment history
+        </Button> )
     },
   ];
 

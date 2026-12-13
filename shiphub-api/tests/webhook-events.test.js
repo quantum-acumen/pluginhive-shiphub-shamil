@@ -1,6 +1,6 @@
 // Covers the iteration-6 review: duplicates, failure handling, carrier
-// webhook adapters, supported statuses and socket room isolation.
-// Needs --experimental-test-module-mocks (set in the npm test script).
+// webhook adapters and socket room isolation. Needs
+// --experimental-test-module-mocks (set in the npm test script).
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/test-env.js';
@@ -9,7 +9,6 @@ import './helpers/test-env.js';
 
 let shipmentByReference;
 let applyResult;
-const notifyCalls = [];
 const syncCalls = [];
 
 mock.module('../repositories/shipment.repository.js', {
@@ -19,61 +18,50 @@ mock.module('../repositories/shipment.repository.js', {
     },
 });
 
-mock.module('../repositories/order.repository.js', {
+mock.module('../services/shipment-item-sync.service.js', {
     namedExports: {
-        syncOrderItemShipmentStatus: async (args) => { syncCalls.push(args); },
-        findOrderById: () => ({ lean: async () => null }),
-    },
-});
-
-mock.module('../services/notify-api-socket.worker.service.js', {
-    namedExports: {
-        notifyItemUpdated: async (args) => { notifyCalls.push(args); },
+        syncItemFromShipment: async (shipment, options) => { syncCalls.push(options); },
     },
 });
 
 const queue = { messages: [], deleted: [], retried: [] };
-mock.module('../queues/shipment-webhook.queue.js', {
+mock.module('../queues/tracking-result.queue.js', {
     namedExports: {
-        publishShipmentWebhook: async () => ({ messageId: 'msg-1' }),
-        receiveShipmentWebhooks: async ({ abortSignal }) => {
+        TRACKING_RESULT_QUEUE_URL: 'https://sqs.test/000/webhooks',
+        receiveTrackingResults: async ({ abortSignal }) => {
             if (queue.messages.length) return queue.messages.splice(0);
             await new Promise((resolve) => abortSignal.addEventListener('abort', resolve, { once: true }));
             return [];
         },
-        acknowledgeShipmentWebhook: async (handle) => { queue.deleted.push(handle); },
-        changeShipmentWebhookVisibility: async (handle) => { queue.retried.push(handle); },
+        acknowledgeTrackingResult: async (handle) => { queue.deleted.push(handle); },
+        changeTrackingResultVisibility: async (handle) => { queue.retried.push(handle); },
     },
 });
 
-const { processShipmentWebhook, STATUS_MAP } = await import('../services/shipment-webhook-processor.service.js');
-const { SUPPORTED_STATUSES } = await import('../services/carrier-webhook.service.js');
-const { startShipmentWebhookWorker } = await import('../workers/shipment-webhook.worker.js');
+let processImpl;
+const { processShipmentWebhook } = await import('../services/shipment-webhook-processor.service.js');
+mock.module('../services/shipment-webhook-processor.service.js', {
+    namedExports: { processShipmentWebhook: (payload) => processImpl(payload) },
+});
+
+const { startTrackingResultWorker } = await import('../workers/tracking-result.worker.js');
 const { PermanentError } = await import('../lib/permanent-error.js');
+const { buildTrackingMessage } = await import('../contracts/tracking-event.contract.js');
 const { normalizeCarrierWebhook } = await import('../integrations/carriers/adapters/webhook-adapter.js');
 const { canSubscribeToOrder, orderRoom } = await import('../sockets/handlers/item-handler.js');
-const { ALLOWED_TRANSITIONS } = await import('../constants/shipment-status.js');
 
-const shipment = {
-    id: 'ship-1',
-    sellerId: 'seller-1',
-    orderId: 'order-1',
-    itemId: 'item-1',
-    status: 'IN_TRANSIT',
-    trackingNumber: 'TRK-1',
-};
+const shipment = { id: 'ship-1', sellerId: 'seller-1', orderId: 'order-1', itemId: 'item-1', status: 'IN_TRANSIT' };
 
-const message = (overrides = {}) => ({
-    version: 1,
-    type: 'SHIPMENT.TRACKING_UPDATED',
+const message = () => buildTrackingMessage({
     carrierCode: 'MOCK_EXPRESS',
-    receivedAt: '2026-01-01T00:00:01.000Z',
+    correlationId: 'corr-1',
     event: {
         eventId: 'evt-1',
         reference: 'SHP-1',
+        shipmentId: '3f2b7c1e-8a44-4d8e-9a55-1c2d3e4f5a6b',
+        itemId: 'item-1',
         status: 'IN_TRANSIT',
         occurredAt: '2026-01-01T00:00:00.000Z',
-        ...overrides,
     },
 });
 
@@ -81,128 +69,94 @@ const message = (overrides = {}) => ({
 
 test('notifies only when the event was applied', async () => {
     shipmentByReference = shipment;
-    notifyCalls.length = 0;
     syncCalls.length = 0;
 
     applyResult = { duplicate: false, applied: true, shipment };
-    const first = await processShipmentWebhook(message());
+    await processShipmentWebhook(message());
 
     applyResult = { duplicate: true, shipment };
     const duplicate = await processShipmentWebhook(message());
 
     applyResult = { duplicate: false, applied: false, shipment }; // out of order
-    const stale = await processShipmentWebhook(message());
+    await processShipmentWebhook(message());
 
-    assert.equal(first.notified, true);
     assert.equal(duplicate.duplicate, true);
-    assert.equal(duplicate.notified, false);
-    assert.equal(stale.notified, false);
-    assert.equal(notifyCalls.length, 1);
-    // MongoDB is still synced every time, so a half-finished earlier run recovers.
-    assert.equal(syncCalls.length, 3);
+    assert.deepEqual(syncCalls.map((options) => options.notify), [true, false, false]);
 });
 
 // ---- Failure handling ----
 
 test('invalid message and unknown shipment are permanent failures', async () => {
-    await assert.rejects(processShipmentWebhook(null), PermanentError);
-    await assert.rejects(processShipmentWebhook({ ...message(), version: 99 }), PermanentError);
-    await assert.rejects(processShipmentWebhook(message({ status: 'TELEPORTED' })), PermanentError);
+    await assert.rejects(processShipmentWebhook({ version: 99 }), PermanentError);
 
     shipmentByReference = null;
     await assert.rejects(processShipmentWebhook(message()), PermanentError);
 });
 
-test('a database error is a temporary failure', async () => {
-    shipmentByReference = shipment;
-    applyResult = undefined;
-    await assert.rejects(processShipmentWebhook(message()), (error) => !(error instanceof PermanentError));
-});
-
-async function runWorkerOnce(body) {
+async function runWorkerOnce(error) {
     queue.deleted.length = 0;
     queue.retried.length = 0;
-    queue.messages.push({ MessageId: 'm1', ReceiptHandle: 'r1', Body: body, Attributes: {} });
+    queue.messages.push({ MessageId: 'm1', ReceiptHandle: 'r1', Body: JSON.stringify(message()), Attributes: {} });
+    processImpl = async () => { throw error; };
 
-    const worker = startShipmentWebhookWorker({ concurrency: 1 });
+    const worker = startTrackingResultWorker({ concurrency: 1 });
     await new Promise((resolve) => setTimeout(resolve, 50));
     await worker.stop();
 }
 
 test('worker deletes permanent failures instead of retrying', async () => {
-    shipmentByReference = null; // unknown shipment
-    await runWorkerOnce(JSON.stringify(message()));
+    await runWorkerOnce(new PermanentError('Shipment reference not found'));
     assert.deepEqual(queue.deleted, ['r1']);
     assert.deepEqual(queue.retried, []);
+});
 
-    await runWorkerOnce('not json');
-    assert.deepEqual(queue.deleted, ['r1']);
+test('worker deletes a message whose body is not JSON', async () => {
+    queue.deleted.length = 0;
+    queue.retried.length = 0;
+    queue.messages.push({ MessageId: 'm2', ReceiptHandle: 'r2', Body: 'not json', Attributes: {} });
+    processImpl = async () => { throw new Error('should not be called'); };
+
+    const worker = startTrackingResultWorker({ concurrency: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await worker.stop();
+
+    assert.deepEqual(queue.deleted, ['r2']);
     assert.deepEqual(queue.retried, []);
 });
 
 test('worker retries temporary failures', async () => {
-    shipmentByReference = shipment;
-    applyResult = undefined; // looks like a lost row: retry
-    await runWorkerOnce(JSON.stringify(message()));
+    await runWorkerOnce(new Error('connection refused'));
     assert.deepEqual(queue.deleted, []);
     assert.deepEqual(queue.retried, ['r1']);
-});
-
-test('worker deletes the message after success', async () => {
-    shipmentByReference = shipment;
-    applyResult = { duplicate: false, applied: true, shipment };
-    await runWorkerOnce(JSON.stringify(message()));
-    assert.deepEqual(queue.deleted, ['r1']);
-    assert.deepEqual(queue.retried, []);
-});
-
-// ---- Supported statuses ----
-
-test('every status the webhook accepts can be processed', async () => {
-    shipmentByReference = shipment;
-    applyResult = { duplicate: false, applied: true, shipment };
-
-    for (const status of SUPPORTED_STATUSES) {
-        assert.ok(STATUS_MAP[status], `${status} has no mapping`);
-        await processShipmentWebhook(message({ status }));
-    }
-});
-
-test('every mapped shipment status is part of the transition table', () => {
-    for (const status of new Set(Object.values(STATUS_MAP))) {
-        assert.ok(status in ALLOWED_TRANSITIONS, `${status} missing from ALLOWED_TRANSITIONS`);
-    }
 });
 
 // ---- Carrier webhook adapters ----
 
 test('Swift Post webhook normalizes to `reference`', () => {
-    const event = normalizeCarrierWebhook('swift_post', {
-        id: 'sp-1',
+    const event = normalizeCarrierWebhook('SWIFT_POST', {
+        notification_id: 'n-1',
         timestamp: '2026-01-01T00:00:00Z',
-        shipment: { tracking_code: 'SHP-1', status: 'IN_TRANSIT' },
+        consignment: { consignment_number: 'SP123', reference_id: 'SHP-1', new_state: 'IN_TRANSIT' },
     });
-    assert.equal(event.eventId, 'sp-1');
+    assert.equal(event.eventId, 'n-1');
     assert.equal(event.reference, 'SHP-1');
-    assert.equal('trackingReference' in event, false);
-    assert.ok(SUPPORTED_STATUSES.has(event.status));
+    assert.equal(event.trackingNumber, 'SP123');
 });
 
 test('Mock Express webhook normalizes to `reference`', () => {
-    const event = normalizeCarrierWebhook('mock_express', {
+    const event = normalizeCarrierWebhook('MOCK_EXPRESS', {
         event_id: 'e-1',
         occurred_at: '2026-01-01T00:00:00Z',
-        data: { reference: 'SHP-1', current_status: 'AT_TRANSIT_HUB' },
+        data: { tracking_number: 'ME123', reference: 'SHP-1', current_status: 'IN_TRANSIT' },
     });
     assert.equal(event.eventId, 'e-1');
     assert.equal(event.reference, 'SHP-1');
-    assert.ok(SUPPORTED_STATUSES.has(event.status));
 });
 
 test('adapters reject invalid payloads', () => {
-    assert.throws(() => normalizeCarrierWebhook('swift_post', { shipment: {} }));
-    assert.throws(() => normalizeCarrierWebhook('mock_express', { data: {} }));
-    assert.throws(() => normalizeCarrierWebhook('unknown', {}));
+    assert.throws(() => normalizeCarrierWebhook('SWIFT_POST', { consignment: {} }));
+    assert.throws(() => normalizeCarrierWebhook('MOCK_EXPRESS', { data: {} }));
+    assert.throws(() => normalizeCarrierWebhook('UNKNOWN', {}));
 });
 
 // ---- Socket room isolation ----

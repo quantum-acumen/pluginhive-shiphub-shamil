@@ -1,4 +1,4 @@
-
+import { randomUUID } from 'node:crypto';
 import { formatMockExpressWebhook } from "../../modules/mock-express/webhook.mapper.js";
 import { formatSwiftPostWebhook } from "../../modules/swift-post/webhook.mapper.js";
 
@@ -58,4 +58,57 @@ export async function insertTrackingOutboxEvent(
             payload
         ]
     );
+}
+
+export async function insertLabelCreatedOutboxEvent(
+    client,
+    shipment,
+    labelSvg
+) {
+    if (!labelSvg) {
+        throw new Error('Shipping label SVG is required');
+    }
+
+    const eventId = randomUUID();
+
+    const payload = {
+        event_id: eventId,
+        event_type: 'SHIPMENT_LABEL_CREATED',
+        event_version: 1,
+        occurred_at: new Date().toISOString(),
+
+        // ShipHub shipment reference, not carrier DB ID.
+        reference: shipment.reference,
+
+        carrier_code: shipment.carrier_code,
+        carrier: shipment.carrier_code,
+        tracking_number: shipment.tracking_number,
+
+        label: {
+            content_type: 'image/svg+xml',
+            content: labelSvg
+        }
+    };
+
+    await client.query(
+        `
+            INSERT INTO webhook_outbox (
+                event_id,
+                shipment_id,
+                carrier_code,
+                event_type,
+                payload
+            )
+            VALUES ($1, $2, $3, $4, $5)
+        `,
+        [
+            eventId,
+            shipment.id,
+            shipment.carrier_code,
+            'SHIPMENT_LABEL_CREATED',
+            payload
+        ]
+    );
+
+    return eventId;
 }

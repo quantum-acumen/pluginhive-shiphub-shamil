@@ -3,6 +3,7 @@ import { generateRequestHash } from "../lib/hash.js";
 import { IdempotencyRecord } from "../models/mongoose-models/idempotency-model.js";
 import { Order } from "../models/mongoose-models/order-model.js";
 import { resolveNextItemStatus } from "../utils/item-progression-engine.js"
+import { ITEM_STATUS } from "../constants/item-status.js";
 
 // getOrderById
 export const findOrderById = (id) => {
@@ -33,7 +34,14 @@ export async function findAllOrders({
         query.priority = filters.priority;
     }
 
-    const [orders, total] = await Promise.all([
+    // Item counts by status over ALL orders matching the filters, not just this page.
+    const itemCountsPromise = Order.aggregate([
+        { $match: query },
+        { $unwind: '$items' },
+        { $group: { _id: { $toUpper: '$items.status' }, count: { $sum: 1 } } },
+    ]);
+
+    const [orders, total, itemCounts] = await Promise.all([
         Order.find(query)
         .select('-_id')
         .sort({ priority: 1, createdAt: -1, id: 1 })
@@ -41,9 +49,14 @@ export async function findAllOrders({
         .limit(limit)
         .lean(),
         Order.countDocuments(query),
+        itemCountsPromise,
     ]);
 
-    return { orders, total };
+    const itemStatusCounts = itemCounts
+        .map(({ _id, count }) => ({ status: _id, count }))
+        .sort((a, b) => a.status.localeCompare(b.status));
+
+    return { orders, total, itemStatusCounts };
 }
 
 export async function findIdempotentOrder(idempotencyKey, orderData) {
@@ -79,47 +92,31 @@ export async function updateOrder(id, updates) {
     );
 }
 
-function getItemStatusFromShipment(status) {
-    switch (status) {
-        case 'BOOKED':
-            return 'BOOKED';
-
-        case 'IN_TRANSIT':
-        case 'OUT_FOR_DELIVERY':
-            return 'IN_TRANSIT';
-
-        case 'DELIVERY_ATTEMPT_FAILED':
-        case 'RETURN_INITIATED':
-        case 'RETURNED':
-        case 'DELIVERED':
-        case 'CANCELLED':
-            return status;
-
-        default:
-            return null;
-    }
-}
-
-function calculateOrderStatus(items) {
-    const activeItems = items.filter(
-        (item) => item.status !== 'Cancelled'
+export function calculateOrderStatus(items) {
+    const active = items.filter(
+        (item) => item.status !== ITEM_STATUS.CANCELLED
     );
 
-    if (activeItems.length === 0) {
+    if (active.length === 0) {
         return 'Cancelled';
     }
 
-    const delivered = activeItems.filter(
-        (item) => item.status === 'Delivered'
-    ).length;
+    const count = (statuses) =>
+        active.filter((item) => statuses.includes(item.status)).length;
 
-    const shipped = activeItems.filter(
-        (item) =>
-            item.status === 'Shipped' ||
-            item.status === 'Delivered'
-    ).length;
+    const delivered = count([ITEM_STATUS.DELIVERED]);
 
-    if (delivered === activeItems.length) {
+    // Handed to the carrier and moving (or on its way back).
+    const shipped = count([
+        ITEM_STATUS.IN_TRANSIT,
+        ITEM_STATUS.OUT_FOR_DELIVERY,
+        ITEM_STATUS.DELIVERY_ATTEMPT_FAILED,
+        ITEM_STATUS.RETURN_INITIATED,
+        ITEM_STATUS.RETURNED,
+        ITEM_STATUS.DELIVERED,
+    ]);
+
+    if (delivered === active.length) {
         return 'Delivered';
     }
 
@@ -127,7 +124,7 @@ function calculateOrderStatus(items) {
         return 'Partially Delivered';
     }
 
-    if (shipped === activeItems.length) {
+    if (shipped === active.length) {
         return 'Shipped';
     }
 
@@ -135,7 +132,7 @@ function calculateOrderStatus(items) {
         return 'Partially Shipped';
     }
 
-    if (activeItems.some((item) => item.status === 'Processing')) {
+    if (count([ITEM_STATUS.BOOKED]) > 0) {
         return 'Processing';
     }
 
@@ -146,11 +143,10 @@ export async function syncOrderItemShipmentStatus({
     orderId,
     itemId,
     sellerId,
-    shipmentStatus,
+    itemStatus,
 }) {
-    const nextItemStatus = getItemStatusFromShipment(shipmentStatus);
-
-    if (!nextItemStatus) return;
+    // itemStatus is already a rigid item status (constants/item-status.js).
+    if (!itemStatus) return null;
 
     const order = await Order.findOne({
         id: orderId,
@@ -179,7 +175,7 @@ export async function syncOrderItemShipmentStatus({
     }
     
     // Do not let an older event move an item backwards.
-    item.status = resolveNextItemStatus(item.status, shipmentStatus);
+    item.status = resolveNextItemStatus(item.status, itemStatus);
     item.shipped = true;
     
     order.status = calculateOrderStatus(order.items);

@@ -1,18 +1,23 @@
-import type { OrderSummary } from '../../../types';
 import styles from './StatusSummary.module.css';
 
-export function StatusSummary({ orders }: { orders: OrderSummary[] }) {
-  const counts = new Map<string, number>();
-  for (const order of orders) counts.set(order.status, (counts.get(order.status) ?? 0) + 1);
+type ItemStatusCount = { status: string; count: number };
 
+// Counts come from the server for ALL matching orders, not just the current page.
+export function StatusSummary({
+  totalOrders,
+  itemCounts,
+}: {
+  totalOrders: number;
+  itemCounts: ItemStatusCount[];
+}) {
   return (
-    <ul className={styles.summary} aria-label="Order counts">
+    <ul className={styles.summary} aria-label="Order and item counts">
       <li className={styles.count}>
-        Total <strong>{orders.length}</strong>
+        Orders <strong>{totalOrders}</strong>
       </li>
-      {[...counts].map(([status, count]) => (
+      {itemCounts.map(({ status, count }) => (
         <li key={status} className={styles.count}>
-          {status} <strong>{count}</strong>
+          {status.replaceAll('_', ' ')} <strong>{count}</strong>
         </li>
       ))}
     </ul>
