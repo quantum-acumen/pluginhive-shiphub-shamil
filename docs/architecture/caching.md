@@ -45,9 +45,7 @@ which share the same Redis, so both sides clear the same key.
   request that failed (nothing is stored when the database read throws).
 
 ## Hit and miss counts
-The cache keeps `hits`, `misses` and `errors` counters and logs `cache.hit`,
-`cache.miss`, `cache.invalidate` and `cache.error` events at debug level.
-They are exposed as Prometheus counters in Day 34.
+See "Both caches" below: Prometheus counters and trace spans.
 
 # Rate cache
 
@@ -78,8 +76,32 @@ carrier call is skipped.
 Carrier price lists change rarely, while sellers often re-open the same item
 or compare items on the same lane. The cap is 900 seconds (15 minutes), the
 life of a saved quote, so a quote is never built from rates older than a quote
-is allowed to be. There is no invalidation: ShipHub is not told when a carrier
-changes its prices, so the TTL is the only limit.
+is allowed to be. The TTL is the safety net; changes that ShipHub knows about
+clear the cache at once (below).
+
+## Invalidation
+`rateCache.invalidateCarrier(code)` removes every `rates:v1:<carrierCode>:*` key
+of one carrier, using `SCAN` (never `KEYS`, so Redis is not blocked) and
+`UNLINK`. The carrier code is checked against `^[A-Z][A-Z0-9_]*$`, so a caller
+can never pass a glob that matches other carriers' keys.
+
+| Event | Trigger | Reason label |
+| :--- | :--- | :--- |
+| A carrier's rates change (new rate card deployed, contract change) | `POST /internal/carriers/:carrierCode/rates-changed` with `x-internal-key` | `carrier_rates_changed` |
+| A carrier is disabled | GraphQL `setCarrierEnabled(carrierCode, enabled: false)` (ADMIN) | `carrier_disabled` |
+| A carrier is re-enabled | GraphQL `setCarrierEnabled(carrierCode, enabled: true)` (ADMIN) | `carrier_enabled` |
+
+Disabling clears the carrier's keys even though `shopRates` stops asking it,
+so nothing stale is served the moment it is turned back on.
+
+Carriers are enabled or disabled for **all sellers** (`carriers.is_enabled`).
+There is no per-seller carrier setting yet. When one is added, it needs no
+extra invalidation: the cached value has no seller data and the seller filter
+runs before the cache is read.
+
+The database change is committed first. If Redis then fails, the change still
+succeeds, `cache.invalidate.failed` is logged at error level, and old rates
+can be served until the TTL expires.
 
 ## What is never cached
 - A failed carrier call (timeout, error, open circuit breaker), so a failure is
@@ -91,7 +113,39 @@ A cache hit skips the carrier's circuit breaker, and the result carries
 
 # Both caches
 
+## Hit and miss counts (Prometheus)
+Exposed on `/metrics` of `shiphub-api`:
+
+| Metric | Labels | Meaning |
+| :--- | :--- | :--- |
+| `shiphub_cache_requests_total` | `cache` = `rates` or `tracking`; `result` = `hit`, `miss` or `error` | One per lookup. An `error` (Redis down or bad entry) is also served as a miss, but counted on its own so an outage does not look like a cold cache. |
+| `shiphub_cache_invalidated_keys_total` | `cache`; `reason` = `shipment_updated`, `carrier_rates_changed`, `carrier_disabled`, `carrier_enabled` | Keys removed by invalidation. |
+
+```promql
+# Hit ratio per cache over the last 5 minutes
+sum by (cache) (rate(shiphub_cache_requests_total{result="hit"}[5m]))
+  / sum by (cache) (rate(shiphub_cache_requests_total[5m]))
+```
+
+The in-memory `stats` object on each cache is kept for tests only.
+
+## In traces
+Every lookup is its own span, `cache get rates` or `cache get tracking`, a
+child of the request span, with `cache.hit` = `true`/`false`, `cache.name`,
+`cache.key`, `db.system = redis`, and `shiphub.carrier` for rates. A failed
+read also has `cache.error = true`. In Jaeger, a cached `getShippingRates`
+shows a `cache get rates` span with `cache.hit=true` and **no** carrier HTTP
+span after it. Logs still carry `cache.hit`, `cache.miss`, `cache.invalidate`
+and `cache.error` events at debug level.
+
 ## Tests
+`shiphub-api/tests/rate-cache-invalidation.test.js`: `invalidateCarrier` removes
+every lane of one carrier and nothing else, refuses globs, is a no-op with Redis
+off; disabling a carrier and a rate change clear its keys; a Redis failure does
+not fail the change; hit/miss/error reach `shiphub_cache_requests_total`.
+`shiphub-api/tests/tracing.test.js` checks the `cache get rates` spans carry
+`cache.hit` false then true and join the request trace.
+
 `shiphub-api/tests/rate-cache.test.js` uses an in-memory fake client: key
 shape, hit after a set, TTL set, empty and failed answers not stored, Redis down
 or off falls back without errors, and `shopRates` answers fully from the cache.

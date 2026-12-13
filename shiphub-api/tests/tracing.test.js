@@ -125,3 +125,32 @@ test('log lines carry traceId and spanId of the active span', () => {
     assert.equal(lines[0].spanId.length, 16);
     assert.equal(lines[1].traceId, undefined);
 });
+
+test('rate cache lookups are spans marked cache.hit true or false', async () => {
+    const { createRateCache } = await import('../services/rate-cache.service.js');
+    const store = new Map();
+    const cache = createRateCache({
+        getClient: () => ({
+            get: async (key) => store.get(key) ?? null,
+            set: async (key, value) => store.set(key, value),
+        }),
+    });
+    const lane = { fromPincode: '560001', toPincode: '682001', weightKg: 1 };
+    exporter.reset();
+
+    await tracer.startActiveSpan('shopRates', async (parent) => {
+        await cache.get('MOCK_EXPRESS', lane);                       // miss
+        await cache.set('MOCK_EXPRESS', lane, [{ pricePaise: 100 }]);
+        await cache.get('MOCK_EXPRESS', lane);                       // hit
+        parent.end();
+    });
+
+    const spans = (await finishedSpans()).filter((span) => span.name === 'cache get rates');
+    assert.deepEqual(spans.map((span) => span.attributes['cache.hit']), [false, true]);
+    const parentId = (await finishedSpans()).find((span) => span.name === 'shopRates').spanContext().spanId;
+    for (const span of spans) {
+        assert.equal(span.parentSpanContext?.spanId ?? span.parentSpanId, parentId, 'cache span joins the request trace');
+        assert.equal(span.attributes['cache.name'], 'rates');
+        assert.equal(span.attributes['shiphub.carrier'], 'MOCK_EXPRESS');
+    }
+});

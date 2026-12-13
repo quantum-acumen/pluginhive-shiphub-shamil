@@ -15,9 +15,12 @@ export const requestLogger = (req, res, next) => {
         recordHttpRequest(req, statusCode, durationMs / 1000);
 
         // Healthchecks run every few seconds; only show them when they fail.
-        const level = statusCode >= 500 ? 'error'
-            : statusCode >= 400 ? 'warn'
-                : path === '/health' ? 'debug'
+        // A failed readiness probe is a dependency problem, already shown in
+        // the body; warn rather than error so a DB outage does not flood the log.
+        const isHealth = path === '/health' || path.startsWith('/health/');
+        const level = isHealth ? (statusCode >= 400 ? 'warn' : 'debug')
+            : statusCode >= 500 ? 'error'
+                : statusCode >= 400 ? 'warn'
                     : 'info';
 
         logger[level]('HTTP request completed', {

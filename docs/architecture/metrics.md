@@ -123,6 +123,16 @@ logs `metrics.queue_depth.failed` once, and `metrics.queue_depth.recovered`
 when it works again. The IAM user needs `sqs:GetQueueAttributes` on both
 queues.
 
+### Cache metrics
+
+| Metric | Type | Labels |
+| :--- | :--- | :--- |
+| `shiphub_cache_requests_total` | Counter | `cache` (`rates`, `tracking`), `result` (`hit`, `miss`, `error`) |
+| `shiphub_cache_invalidated_keys_total` | Counter | `cache`, `reason` |
+
+Hit ratio query and details: [caching.md](caching.md). SLIs built on these
+metrics: [alerting.md](alerting.md).
+
 ### Default process metrics
 
 `prom-client` also exports `process_*` and `nodejs_*` metrics: CPU, memory, event loop lag, GC and active handles.

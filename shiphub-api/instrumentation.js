@@ -19,7 +19,7 @@ import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentation
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 
 // Requests that would only add noise: Prometheus scrapes and healthchecks.
-const IGNORED_PATHS = new Set(['/metrics', '/health']);
+const IGNORED_PATHS = new Set(['/metrics', '/health', '/health/live', '/health/ready']);
 
 const enabled =
     process.env.OTEL_SDK_DISABLED !== 'true' &&

@@ -5,6 +5,10 @@ global:
   scrape_timeout: 4s
   evaluation_interval: 15s
 
+# SLIs and error-budget burn alerts (docs/architecture/alerting.md).
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
 scrape_configs:
   # Order service: GraphQL/REST API and the shipment webhook worker.
   - job_name: shiphub-api

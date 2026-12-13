@@ -83,3 +83,25 @@ export function markActiveSpanFailed(error) {
     span.recordException(error);
     span.setStatus({ code: SpanStatusCode.ERROR, message: error?.message });
 }
+
+/**
+ * Run a cache lookup inside its own span, "cache get <cache>", so a trace
+ * shows whether the request was served from Redis. fn returns the cached
+ * value or null; the span gets cache.hit = true/false. Attributes must not
+ * contain IDs that are only useful in logs (the key is fine: no personal data).
+ */
+export function runInCacheSpan(cache, attributes, fn) {
+    return tracer.startActiveSpan(
+        `cache get ${cache}`,
+        { kind: SpanKind.CLIENT, attributes: definedOnly({ 'cache.name': cache, 'db.system': 'redis', ...attributes }) },
+        async (span) => {
+            try {
+                const value = await fn(span);
+                span.setAttribute('cache.hit', value !== null && value !== undefined);
+                return value;
+            } finally {
+                span.end();
+            }
+        },
+    );
+}

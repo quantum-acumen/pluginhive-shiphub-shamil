@@ -1,6 +1,8 @@
 import { getRedis } from '../lib/redis.js';
 import { config } from '../config/config.js';
 import { logger } from '../lib/logger.js';
+import { recordCacheInvalidation, recordCacheLookup } from '../lib/metrics.js';
+import { runInCacheSpan } from '../lib/tracing.js';
 
 const KEY_VERSION = 'v1';
 
@@ -18,6 +20,18 @@ const toGrams = (weightKg) => Math.round(Number(weightKg) * 1000);
  */
 export const rateKey = (carrierCode, { fromPincode, toPincode, weightKg }) =>
     `rates:${KEY_VERSION}:${carrierCode}:${normalizePincode(fromPincode)}:${normalizePincode(toPincode)}:${toGrams(weightKg)}`;
+
+// Carrier codes are plain upper-case words; anything else is refused so a
+// caller can never pass a glob that matches other carriers' keys.
+const CARRIER_CODE = /^[A-Z][A-Z0-9_]{0,49}$/;
+
+/** SCAN pattern for every cached lane of one carrier. */
+export const carrierRatePattern = (carrierCode) => {
+    if (!CARRIER_CODE.test(String(carrierCode ?? ''))) {
+        throw new Error(`Invalid carrier code: ${carrierCode}`);
+    }
+    return `rates:${KEY_VERSION}:${carrierCode}:*`;
+};
 
 /**
  * Cache for one carrier's normalized rates (what adapter.getRates returns).
@@ -37,32 +51,38 @@ export function createRateCache({
 
         const key = rateKey(carrierCode, shipment);
 
-        try {
-            const raw = await client.get(key);
+        return runInCacheSpan('rates', { 'cache.key': key, 'shiphub.carrier': carrierCode }, async (span) => {
+            try {
+                const raw = await client.get(key);
 
-            if (!raw) {
+                if (!raw) {
+                    stats.misses += 1;
+                    recordCacheLookup('rates', 'miss');
+                    logger.debug('Rate cache miss', { event: 'cache.miss', cache: 'rates', key });
+                    return null;
+                }
+
+                const rates = JSON.parse(raw);
+                if (!Array.isArray(rates)) throw new Error('Cached rates are not an array');
+
+                stats.hits += 1;
+                recordCacheLookup('rates', 'hit');
+                logger.debug('Rate cache hit', { event: 'cache.hit', cache: 'rates', key });
+                return rates;
+            } catch (error) {
+                stats.errors += 1;
                 stats.misses += 1;
-                logger.debug('Rate cache miss', { event: 'cache.miss', cache: 'rates', key });
+                recordCacheLookup('rates', 'error');
+                span.setAttribute('cache.error', true);
+                logger.debug('Rate cache read failed', {
+                    event: 'cache.error',
+                    cache: 'rates',
+                    key,
+                    error: error.message,
+                });
                 return null;
             }
-
-            const rates = JSON.parse(raw);
-            if (!Array.isArray(rates)) throw new Error('Cached rates are not an array');
-
-            stats.hits += 1;
-            logger.debug('Rate cache hit', { event: 'cache.hit', cache: 'rates', key });
-            return rates;
-        } catch (error) {
-            stats.errors += 1;
-            stats.misses += 1;
-            logger.debug('Rate cache read failed', {
-                event: 'cache.error',
-                cache: 'rates',
-                key,
-                error: error.message,
-            });
-            return null;
-        }
+        });
     }
 
     async function set(carrierCode, shipment, rates) {
@@ -84,7 +104,39 @@ export function createRateCache({
         }
     }
 
-    return { get, set, stats, ttlSeconds };
+    /**
+     * Removes every cached lane of one carrier (rates:v1:<carrier>:*).
+     * Called when the carrier's rates change or the carrier is disabled or
+     * re-enabled. Uses SCAN, never KEYS, so Redis is not blocked, and UNLINK
+     * so large values are freed in the background.
+     * Returns the number of keys removed. Throws if Redis fails, so the
+     * caller can report that the old rates may still be served until the TTL.
+     */
+    async function invalidateCarrier(carrierCode, { reason = 'carrier_rates_changed' } = {}) {
+        const pattern = carrierRatePattern(carrierCode);
+        const client = getClient();
+        if (!client) return 0;
+
+        let cursor = '0';
+        let removed = 0;
+        do {
+            const [next, keys] = await client.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+            cursor = next;
+            if (keys.length) removed += await client.unlink(...keys);
+        } while (cursor !== '0');
+
+        recordCacheInvalidation('rates', reason, removed);
+        logger.info('Rate cache invalidated for carrier', {
+            event: 'cache.invalidate',
+            cache: 'rates',
+            carrier: carrierCode,
+            reason,
+            keys: removed,
+        });
+        return removed;
+    }
+
+    return { get, set, invalidateCarrier, stats, ttlSeconds };
 }
 
 export const rateCache = createRateCache();

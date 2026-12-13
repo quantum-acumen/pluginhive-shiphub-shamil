@@ -116,6 +116,13 @@ the message body still links its log lines.
 | `GET /metrics`, `GET /health` | Prometheus and Docker call them every few seconds. |
 | `fs`, `dns`, `net` | One span per file read or socket. Too much noise for this app. |
 
+## Cache spans
+
+Every Redis cache lookup is a child span `cache get rates` or
+`cache get tracking` with `cache.hit` = `true`/`false` (and `cache.error` when
+Redis failed). A cached rate quote therefore shows `cache.hit=true` and no
+carrier HTTP span for that carrier. Details: [caching.md](caching.md).
+
 ## Running the trace viewer
 
 Jaeger starts with the rest of the stack:

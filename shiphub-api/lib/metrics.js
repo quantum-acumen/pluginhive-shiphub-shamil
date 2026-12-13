@@ -179,6 +179,42 @@ export function registerQueueDepth({ queue, readAttributes, onError = () => {} }
     });
 }
 
+// ---- Caches (Redis) -----------------------------------------------------
+
+const CACHES = new Set(['rates', 'tracking']);
+const cacheLabel = (name) => (CACHES.has(name) ? name : 'unknown');
+
+// result: hit | miss | error. An error is also served as a miss, but is
+// counted on its own so a Redis outage does not look like a cold cache.
+export const cacheRequestsTotal = new client.Counter({
+    name: 'shiphub_cache_requests_total',
+    help: 'Cache lookups, by cache and result (hit, miss, error)',
+    labelNames: ['cache', 'result'],
+    registers: [registry],
+});
+
+export const cacheInvalidationsTotal = new client.Counter({
+    name: 'shiphub_cache_invalidated_keys_total',
+    help: 'Cache keys removed by invalidation, by cache and reason',
+    labelNames: ['cache', 'reason'],
+    registers: [registry],
+});
+
+const RESULTS = new Set(['hit', 'miss', 'error']);
+const INVALIDATION_REASONS = new Set(['shipment_updated', 'carrier_rates_changed', 'carrier_disabled', 'carrier_enabled']);
+
+export function recordCacheLookup(cache, result) {
+    cacheRequestsTotal.inc({ cache: cacheLabel(cache), result: RESULTS.has(result) ? result : 'error' });
+}
+
+export function recordCacheInvalidation(cache, reason, keys = 1) {
+    if (keys <= 0) return;
+    cacheInvalidationsTotal.inc(
+        { cache: cacheLabel(cache), reason: INVALIDATION_REASONS.has(reason) ? reason : 'other' },
+        keys,
+    );
+}
+
 // ---- Exposition ---------------------------------------------------------
 
 export async function metricsHandler(_req, res) {

@@ -15,6 +15,8 @@ import { authLimiter, graphqlLimiter, webhookLimiter } from './security/rate-lim
 import { logger } from './lib/logger.js';
 import { captureRoute, metricsHandler, recordGraphqlOperation } from './lib/metrics.js';
 import { getOperationAST } from 'graphql';
+import { mountHealth } from './lib/health.js';
+import { apiHealth } from './services/health.service.js';
 
 export function createApp() {
     const app = express();
@@ -43,9 +45,9 @@ export function createApp() {
 
     app.use('/internal', internalRoutes);
 
-    app.get('/health', (req, res) => {
-        res.json({ success: true, message: 'ShipHub API is Healthy' });
-    });
+    // /health/live, /health/ready and /health (= ready): 503 when Postgres,
+    // Mongo or SQS is down. See docs/architecture/health.md.
+    mountHealth(app, apiHealth);
 
     app.get('/', (req, res) => {
         res.json({ success: true, message: 'ShipHub API is running' });

@@ -1,0 +1,139 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  ShipHub queue alarms: tracking queue depth and age, and one alarm per DLQ.
+  Thresholds and reasoning: docs/architecture/alerting.md.
+  Deploy: aws cloudformation deploy --stack-name shiphub-alarms
+          --template-file infra/cloudwatch/alarms.yml
+          --parameter-overrides AlarmEmail=<you@example.com>
+
+Parameters:
+  TrackingQueueName:
+    Type: String
+    Default: tracking-result-queue
+    Description: Queue read by shiphub-tracking (SHIPMENT_TRACKING_QUEUE_URL)
+  TrackingDlqName:
+    Type: String
+    Default: tracking-result-queue-dlq
+  WebhookDlqName:
+    Type: String
+    Default: shiphub-queue-dlq
+    Description: DLQ of the queue read by shiphub-worker (SHIPMENT_WEBHOOK_QUEUE_URL)
+  DepthThreshold:
+    Type: Number
+    Default: 50
+    Description: Visible messages on the tracking queue, sustained for 5 minutes
+  OldestMessageAgeSeconds:
+    Type: Number
+    Default: 300
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Optional. Subscribed to the alarm topic (confirm the email AWS sends).
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+
+Resources:
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: shiphub-alarms
+
+  AlarmEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties:
+      TopicArn: !Ref AlarmTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  # Consumer stopped or far behind. Normal depth is ~0: three workers clear a
+  # carrier burst in seconds.
+  TrackingQueueDepthHigh:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shiphub-tracking-queue-depth-high
+      AlarmDescription: >
+        More than DepthThreshold messages waiting on the tracking queue for 5 minutes.
+        Check tracking-worker is running (docker compose ps tracking-worker) and its logs.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !Ref TrackingQueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 5
+      DatapointsToAlarm: 5
+      Threshold: !Ref DepthThreshold
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+  # Catches a slow trickle that never reaches the depth threshold but still
+  # breaks the freshness SLO.
+  TrackingQueueOldestMessageOld:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shiphub-tracking-queue-oldest-message-old
+      AlarmDescription: Oldest message on the tracking queue is older than OldestMessageAgeSeconds for 5 minutes.
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions:
+        - Name: QueueName
+          Value: !Ref TrackingQueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 5
+      DatapointsToAlarm: 5
+      Threshold: !Ref OldestMessageAgeSeconds
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+  # Any message in a DLQ means an event was retried maxReceiveCount times and
+  # is no longer being processed. Permanent failures never get here, so every
+  # DLQ message is worth a look.
+  TrackingDlqNotEmpty:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shiphub-tracking-dlq-not-empty
+      AlarmDescription: Messages in the tracking DLQ. Inspect, fix, then "Start DLQ redrive".
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !Ref TrackingDlqName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+  WebhookDlqNotEmpty:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shiphub-webhook-dlq-not-empty
+      AlarmDescription: Messages in the shiphub-worker DLQ. Inspect, fix, then "Start DLQ redrive".
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !Ref WebhookDlqName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+Outputs:
+  AlarmTopicArn:
+    Value: !Ref AlarmTopic

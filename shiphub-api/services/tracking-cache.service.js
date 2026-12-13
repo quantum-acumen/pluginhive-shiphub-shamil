@@ -1,6 +1,8 @@
 import { getRedis } from '../lib/redis.js';
 import { config } from '../config/config.js';
 import { logger } from '../lib/logger.js';
+import { recordCacheInvalidation, recordCacheLookup } from '../lib/metrics.js';
+import { runInCacheSpan } from '../lib/tracing.js';
 
 const KEY_VERSION = 'v1';
 const DATE_FIELDS = ['bookedAt', 'lastTrackedAt', 'createdAt', 'updatedAt'];
@@ -23,36 +25,42 @@ export function createTrackingCache({
         const client = getClient();
         if (!client) return null;
 
-        try {
-            const raw = await client.get(trackingKey(shipmentId));
+        return runInCacheSpan('tracking', { 'cache.key': trackingKey(shipmentId) }, async (span) => {
+            try {
+                const raw = await client.get(trackingKey(shipmentId));
 
-            if (!raw) {
+                if (!raw) {
+                    stats.misses += 1;
+                    recordCacheLookup('tracking', 'miss');
+                    logger.debug('Tracking cache miss', { event: 'cache.miss', shipmentId });
+                    return null;
+                }
+
+                const shipment = JSON.parse(raw);
+
+                // JSON turns dates into strings; give them back as Dates so the
+                // cached and uncached answers look identical.
+                for (const field of DATE_FIELDS) {
+                    if (shipment[field]) shipment[field] = new Date(shipment[field]);
+                }
+
+                stats.hits += 1;
+                recordCacheLookup('tracking', 'hit');
+                logger.debug('Tracking cache hit', { event: 'cache.hit', shipmentId });
+                return shipment;
+            } catch (error) {
+                stats.errors += 1;
                 stats.misses += 1;
-                logger.debug('Tracking cache miss', { event: 'cache.miss', shipmentId });
+                recordCacheLookup('tracking', 'error');
+                span.setAttribute('cache.error', true);
+                logger.debug('Tracking cache read failed', {
+                    event: 'cache.error',
+                    shipmentId,
+                    error: error.message,
+                });
                 return null;
             }
-
-            const shipment = JSON.parse(raw);
-
-            // JSON turns dates into strings; give them back as Dates so the
-            // cached and uncached answers look identical.
-            for (const field of DATE_FIELDS) {
-                if (shipment[field]) shipment[field] = new Date(shipment[field]);
-            }
-
-            stats.hits += 1;
-            logger.debug('Tracking cache hit', { event: 'cache.hit', shipmentId });
-            return shipment;
-        } catch (error) {
-            stats.errors += 1;
-            stats.misses += 1;
-            logger.debug('Tracking cache read failed', {
-                event: 'cache.error',
-                shipmentId,
-                error: error.message,
-            });
-            return null;
-        }
+        });
     }
 
     async function set(shipmentId, shipment) {
@@ -85,7 +93,8 @@ export function createTrackingCache({
         if (!client || !shipmentId) return;
 
         try {
-            await client.del(trackingKey(shipmentId));
+            const removed = await client.del(trackingKey(shipmentId));
+            recordCacheInvalidation('tracking', 'shipment_updated', removed);
             logger.debug('Tracking cache invalidated', { event: 'cache.invalidate', shipmentId });
         } catch (error) {
             // The TTL is the safety net: the stale entry expires on its own.
