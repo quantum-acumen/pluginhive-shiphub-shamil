@@ -119,9 +119,17 @@ type OrderItem {
     type: String!
 }
 
+type ItemStatusCount {
+    status: String!
+    count: Int!
+}
+
 type OrderPage {
     # The page always contains a data array, even when empty.
     data: [Order!]!
+
+    # Items per status across ALL orders matching the filters (not just this page).
+    itemStatusCounts: [ItemStatusCount!]!
 
     # The page always contains page info
     pageInfo: PageInfo!
@@ -161,6 +169,29 @@ type Shipment {
 
     createdAt: String!
     updatedAt: String
+}
+
+# Tracking for one shipment. Event and shipment statuses are the carrier's own.
+# itemStatus is the rigid order-item status derived from the shipment
+# (PENDING, BOOKED, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERY_ATTEMPT_FAILED,
+# RETURN_INITIATED, RETURNED, DELIVERED, CANCELLED); null while BOOKING,
+# UNKNOWN or FAILED.
+type ShipmentTracking {
+    shipmentId: ID!
+    shipmentReference: String!
+    itemId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String
+    trackingNumber: String
+
+    status: ShipmentStatus!
+    carrierStatus: String
+    itemStatus: String
+
+    events: [TrackingEvent!]!
+
+    lastTrackedAt: String
 }
 
 type ShippedItemPage {
@@ -220,18 +251,24 @@ enum CarrierOperationStatus {
     CIRCUIT_OPEN
 }
 
+# Shipment status mirrors the carrier status once the carrier reports.
+# BOOKING / BOOKED / UNKNOWN / FAILED are ShipHub-internal booking states.
 enum ShipmentStatus {
-    BOOKING_PENDING
+    BOOKING
     BOOKED
+    UNKNOWN
+    FAILED
+    LABEL_CREATED
     PICKED_UP
     IN_TRANSIT
+    AT_TRANSIT_HUB
+    AT_DESTINATION_HUB
     OUT_FOR_DELIVERY
-    DELIVERED
-    FAILED
-    CANCELLED
-    UNKNOWN
-    RETURNED
+    DELIVERY_ATTEMPT_FAILED
     RETURN_INITIATED
+    RETURNED
+    DELIVERED
+    CANCELLED
 }
 
 # Inputs
@@ -334,6 +371,10 @@ type Query {
     catalogItems(search: String, limit: Int): [CatlogItem]!
 
     sellerItems(filters: SellerItemFilter, page: Int = 1, limit: Int = 20): SellerItemPage!
+
+    # Sellers: own shipments only. Admins: any shipment.
+    # refresh: true pulls the latest from the carrier before answering.
+    shipmentTracking(shipmentId: ID!, refresh: Boolean = false): ShipmentTracking!
 }
 
 type Mutation {

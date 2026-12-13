@@ -85,7 +85,8 @@ Revokes the current refresh session family and clears authentication cookies.
 | `Priority` | `low`, `normal`, `high` |
 | `CarrierCode` | `MOCK_EXPRESS`, `SWIFT_POST` |
 | `CarrierOperationStatus` | `SUCCESS`, `FAILED`, `TIMEOUT`, `CIRCUIT_OPEN` |
-| `ShipmentStatus` | `BOOKING_PENDING`, `BOOKED`, `PICKED_UP`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERED`, `FAILED`, `CANCELLED` |
+| `ShipmentStatus` | `BOOKING`, `BOOKED`, `UNKNOWN`, `FAILED` (ShipHub booking states) and the carrier statuses `LABEL_CREATED`, `PICKED_UP`, `IN_TRANSIT`, `AT_TRANSIT_HUB`, `AT_DESTINATION_HUB`, `OUT_FOR_DELIVERY`, `DELIVERY_ATTEMPT_FAILED`, `RETURN_INITIATED`, `RETURNED`, `DELIVERED`, `CANCELLED` |
+| Item status | `PENDING`, `BOOKED`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERY_ATTEMPT_FAILED`, `RETURN_INITIATED`, `RETURNED`, `DELIVERED`, `CANCELLED` |
 
 ---
 
@@ -402,6 +403,33 @@ query GetCarrierShipmentByItem(\$itemId: ID!) {
     }
     createdAt
     updatedAt
+  }
+}
+```
+
+---
+
+### 8. Shipment Tracking (`shipmentTracking`)
+Tracking for one shipment by its UUID. Event and shipment statuses are the carrier's own; `itemStatus` is the rigid order-item status derived from them. Sellers can only read their own shipments; admins can read any. `refresh: true` pulls the latest from the carrier first.
+
+| Argument | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `shipmentId` | `ID!` | Required | Shipment UUID. |
+| `refresh` | `Boolean` | `false` | Fetch live tracking from the carrier before answering. |
+
+```graphql
+query ShipmentTracking($shipmentId: ID!, $refresh: Boolean) {
+  shipmentTracking(shipmentId: $shipmentId, refresh: $refresh) {
+    shipmentId
+    shipmentReference
+    itemId
+    carrier
+    trackingNumber
+    status
+    carrierStatus
+    itemStatus
+    lastTrackedAt
+    events { eventId status description location occurredAt }
   }
 }
 ```
