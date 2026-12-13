@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { OrderStatus, Priority } from '../../../types';
-import { fetchOrders, updateOrderStatus } from '../../../api/orders';
+import { fetchOrders } from '../../../api/orders';
 import { useAsync } from '../../../hooks/useAsync';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { AddNewOrder } from '../../../components/modals/AddNewOrder';
@@ -20,7 +20,7 @@ export function Orders() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingId] = useState<string | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 400);
   
@@ -37,18 +37,10 @@ export function Orders() {
   const ordersQuery = useAsync(fetchOrders, {
     auto: [{ status, priority, searchQuery: debouncedSearch, page, limit }, accessToken!],
   });
-  const statusMutation = useAsync(updateOrderStatus);
 
   const result = ordersQuery.data;
   const orders = result?.data ?? [];
   const hasFilters = Boolean(search || status || priority);
-
-  const handleMarkAsShipped = async (orderId: string) => {
-    setPendingId(orderId);
-    const updated = await statusMutation.run({ id: orderId, status: 'Shipped' }, accessToken!);
-    setPendingId(null);
-    if (updated) ordersQuery.refetch();
-  };
 
   const handleOrderCreated = () => {
     setIsModalOpen(false);
@@ -76,14 +68,11 @@ export function Orders() {
           onStatusChange={setStatus}
           onPriorityChange={setPriority}
         />
-        <StatusSummary orders={orders} />
+        <StatusSummary
+          totalOrders={result?.total ?? 0}
+          itemCounts={result?.itemStatusCounts ?? []}
+        />
       </div>
-
-      {statusMutation.error && (
-        <p className={styles.notice} role="alert">
-          Couldn’t update the order: {statusMutation.error.message}
-        </p>
-      )}
 
       <AsyncState
         what="orders"
@@ -96,7 +85,6 @@ export function Orders() {
                 orders={orders}
                 hasFilters={hasFilters}
                 pendingId={pendingId}
-                onMarkAsShipped={handleMarkAsShipped}
             />
         </div>
 
