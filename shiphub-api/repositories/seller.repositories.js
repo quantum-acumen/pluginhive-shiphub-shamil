@@ -88,14 +88,14 @@ export async function findSellersByIds(ids) {
 
 export async function findPaginatedItemsBySeller({
   sellerId,
-  statuses,
+  status,
   searchRegex,
   skip,
   limit
 }) {
     const itemMatch = {
         'items.sellerId': sellerId,
-        ...(statuses && { 'items.status': { $in: statuses } }),
+        ...(status && { 'items.status': status }),
     };
 
     const pipeline = [

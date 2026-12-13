@@ -6,6 +6,7 @@ import { validateNewOrder } from '../validators/order.validator.js';
 import { findItemsWithPickupAddress } from '../repositories/item.repository.js';
 import { validationError } from '../errors/app.errors.js';
 import { findAllOrders, findOrderById, insertOrder } from '../repositories/order.repository.js';
+import { ITEM_STATUS } from '../constants/item-status.js';
 import { buildPaginatedResponse } from '../utils/pagination.js';
 
 export { findOrderById } from '../repositories/order.repository.js';
@@ -113,7 +114,7 @@ async function saveOrder({ customer, priority, itemIds }) {
                 address: row.address,
                 pincode: row.pincode,
             },
-            status: 'Pending',
+            status: ITEM_STATUS.PENDING,
         };
     });
 
@@ -134,16 +135,19 @@ export async function getAllOrders(filters = {}) {
         priority: priority && priority !== 'ALL' ? priority : null,
     };
 
-    const { orders, total } = await findAllOrders({
+    const { orders, total, itemStatusCounts } = await findAllOrders({
         filters: cleanFilters,
         skip,
         limit: safeLimit,
     });
-    return buildPaginatedResponse({
-		data:orders, 
-		total, 
-        page:safePage, 
-		limit:safeLimit
-	})
+    return {
+        ...buildPaginatedResponse({
+            data: orders,
+            total,
+            page: safePage,
+            limit: safeLimit,
+        }),
+        itemStatusCounts,
+    };
 }
 

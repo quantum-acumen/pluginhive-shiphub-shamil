@@ -1,0 +1,37 @@
+/**
+ * Rigid order-item statuses. Items never expose raw carrier statuses.
+ */
+export const ITEM_STATUS = Object.freeze({
+    PENDING: 'PENDING',
+    BOOKED: 'BOOKED',
+    IN_TRANSIT: 'IN_TRANSIT',
+    OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+    DELIVERY_ATTEMPT_FAILED: 'DELIVERY_ATTEMPT_FAILED',
+    RETURN_INITIATED: 'RETURN_INITIATED',
+    RETURNED: 'RETURNED',
+    DELIVERED: 'DELIVERED',
+    CANCELLED: 'CANCELLED',
+});
+
+// shipment status (carrier status or internal BOOKED) -> item status
+const SHIPMENT_TO_ITEM_STATUS = Object.freeze({
+    BOOKED: ITEM_STATUS.BOOKED,
+    LABEL_CREATED: ITEM_STATUS.BOOKED,
+
+    PICKED_UP: ITEM_STATUS.IN_TRANSIT,
+    IN_TRANSIT: ITEM_STATUS.IN_TRANSIT,
+    AT_TRANSIT_HUB: ITEM_STATUS.IN_TRANSIT,
+    AT_DESTINATION_HUB: ITEM_STATUS.IN_TRANSIT,
+
+    OUT_FOR_DELIVERY: ITEM_STATUS.OUT_FOR_DELIVERY,
+    DELIVERY_ATTEMPT_FAILED: ITEM_STATUS.DELIVERY_ATTEMPT_FAILED,
+    RETURN_INITIATED: ITEM_STATUS.RETURN_INITIATED,
+    RETURNED: ITEM_STATUS.RETURNED,
+    DELIVERED: ITEM_STATUS.DELIVERED,
+    CANCELLED: ITEM_STATUS.CANCELLED,
+});
+
+/** Returns null for statuses that must not change the item (BOOKING, UNKNOWN, FAILED). */
+export function mapShipmentStatusToItemStatus(shipmentStatus) {
+    return SHIPMENT_TO_ITEM_STATUS[String(shipmentStatus ?? '').toUpperCase()] ?? null;
+}
