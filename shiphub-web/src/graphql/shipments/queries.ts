@@ -9,3 +9,20 @@ export const SHIPMENTS_BY_ORDER_QUERY = /* GraphQL */ `
   }
   ${SHIPMENT_FIELDS}
 `;
+export const SHIPMENT_TRACKING_QUERY = /* GraphQL */ `
+  query ShipmentTracking($shipmentId: ID!, $refresh: Boolean) {
+    shipmentTracking(shipmentId: $shipmentId, refresh: $refresh) {
+      shipmentId
+      shipmentReference
+      itemId
+      carrier
+      carrierName
+      trackingNumber
+      status
+      carrierStatus
+      itemStatus
+      lastTrackedAt
+      events { eventId status description location occurredAt }
+    }
+  }
+`;

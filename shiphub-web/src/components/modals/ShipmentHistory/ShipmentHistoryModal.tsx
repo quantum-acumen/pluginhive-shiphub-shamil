@@ -1,5 +1,8 @@
 
 import { useEffect } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { useAsync } from '@/hooks/useAsync';
+import { fetchShipmentTracking } from '@/api/shipments';
 import type { SellerItem } from '@/types/seller.types';
 import { TrackingTimeline } from './TrackingTimeline';
 import styles from './ShipmentHistoryModal.module.css';
@@ -13,9 +16,29 @@ interface ShipmentHistoryModalProps {
 export function ShipmentHistoryModal({
     item,
     onClose,
-    loading = false,
+    loading: parentLoading = false,
 }: ShipmentHistoryModalProps) {
-    const shipment = item.shipment;
+    const { accessToken } = useAuth();
+    const listShipment = item.shipment;
+
+    // The modal loads its own tracking data by shipment id.
+    const trackingQuery = useAsync(fetchShipmentTracking, {
+        auto: listShipment?.id ? [{ shipmentId: listShipment.id }, accessToken!] : null,
+    });
+
+    const tracking = trackingQuery.data;
+    const loading = parentLoading || (trackingQuery.loading && !tracking);
+
+    // Tracking is the fresher source; the list row fills in label and reference.
+    const shipment = listShipment && {
+        ...listShipment,
+        ...(tracking && {
+            status: tracking.status,
+            carrierStatus: tracking.carrierStatus,
+            trackingNumber: tracking.trackingNumber,
+            shipmentReference: tracking.shipmentReference,
+        }),
+    };
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -31,8 +54,7 @@ export function ShipmentHistoryModal({
         };
     }, [onClose]);
 
-    const isBookingPending =
-        shipment?.status === 'BOOKING_PENDING';
+    const isBookingPending = shipment?.status === 'BOOKING';
 
   return (
     <div
@@ -161,9 +183,16 @@ export function ShipmentHistoryModal({
                   </p>
                 )}
 
-                <TrackingTimeline
-                  events={shipment.trackingEvents ?? []}
-                />
+                {trackingQuery.error ? (
+                  <p className={styles.notice} role="alert">
+                    Couldn't load tracking updates.{' '}
+                    <button type="button" onClick={trackingQuery.refetch}>
+                      Retry
+                    </button>
+                  </p>
+                ) : (
+                  <TrackingTimeline events={tracking?.events ?? []} />
+                )}
               </div>
             </>
           )}
