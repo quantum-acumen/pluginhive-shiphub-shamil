@@ -2,14 +2,14 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
-    receiveShipmentWebhooks,
-    acknowledgeShipmentWebhook,
-    changeShipmentWebhookVisibility,
-} from '../queues/shipment-webhook.queue.js';
+    receiveTrackingResults,
+    acknowledgeTrackingResult,
+    changeTrackingResultVisibility,
+} from '../queues/tracking-result.queue.js'
 
 import { processShipmentWebhook } from '../services/shipment-webhook-processor.service.js';
 import { logger } from '../lib/logger.js';
-import { PermanentError } from '../lib/permanent-error.js';
+import { runWithCorrelation } from '../lib/correlation-context.js';
 
 function getRetryDelay(receiveCount) {
     const attempt = Math.max(1, Number(receiveCount) || 1);
@@ -18,7 +18,7 @@ function getRetryDelay(receiveCount) {
     return Math.min(10 * (2 ** (attempt - 1)), 120);
 }
 
-export function startShipmentWebhookWorker({
+export function startTrackingResultWorker({
     concurrency = Number(
         process.env.SHIPMENT_WEBHOOK_CONCURRENCY ?? 3
     ),
@@ -44,26 +44,28 @@ export function startShipmentWebhookWorker({
             message.Attributes?.ApproximateReceiveCount ?? 1
         );
 
+        let correlationId = null;
+
         try {
             if (!message.Body || !message.ReceiptHandle) {
-                throw new PermanentError('Invalid SQS message structure');
+                throw new Error('Invalid SQS message structure');
             }
 
-            let payload;
-            try {
-                payload = JSON.parse(message.Body);
-            } catch (error) {
-                throw new PermanentError('SQS message body is not valid JSON', { cause: error });
-            }
+            const payload = JSON.parse(message.Body);
+            correlationId = payload.correlationId ?? null;
 
-            const result = await processShipmentWebhook(payload);
+            const result = await runWithCorrelation(
+                payload.correlationId,
+                () => processShipmentWebhook(payload)
+            );
 
             // Acknowledge only after processing succeeds.
-            await acknowledgeShipmentWebhook(message.ReceiptHandle);
+            await acknowledgeTrackingResult(message.ReceiptHandle);
 
             logger.info('Shipment webhook acknowledged', {
                 worker: workerNumber,
                 messageId: message.MessageId,
+                correlationId,
                 eventId: result.eventId,
                 shipmentId: result.shipmentId,
                 duplicate: result.duplicate,
@@ -73,39 +75,18 @@ export function startShipmentWebhookWorker({
             logger.error('Shipment webhook processing failed', {
                 worker: workerNumber,
                 messageId: message.MessageId,
+                correlationId,
                 receiveCount,
                 error: error.message,
             });
 
-            // A permanent failure (bad message, unknown shipment) will never
-            // succeed: delete it now instead of retrying it until the DLQ.
-            if (error instanceof PermanentError && message.ReceiptHandle) {
-                try {
-                    await acknowledgeShipmentWebhook(message.ReceiptHandle);
-
-                    logger.warn('Shipment webhook dropped (permanent failure)', {
-                        worker: workerNumber,
-                        messageId: message.MessageId,
-                        receiveCount,
-                        error: error.message,
-                    });
-                } catch (deleteError) {
-                    logger.error('Failed to delete shipment webhook', {
-                        worker: workerNumber,
-                        messageId: message.MessageId,
-                        error: deleteError.message,
-                    });
-                }
-                return;
-            }
-
-            // Temporary failure: let SQS retry later and apply its configured
-            // DLQ redrive policy after maxReceiveCount.
+            // Do not delete failed messages.
+            // Let SQS retry and apply its configured DLQ redrive policy.
             if (message.ReceiptHandle) {
                 try {
                     const retryDelay = getRetryDelay(receiveCount);
 
-                    await changeShipmentWebhookVisibility(
+                    await changeTrackingResultVisibility(
                         message.ReceiptHandle,
                         retryDelay
                     );
@@ -133,7 +114,7 @@ export function startShipmentWebhookWorker({
     async function workerLoop(workerNumber) {
         while (!signal.aborted) {
             try {
-                const messages = await receiveShipmentWebhooks({
+                const messages = await receiveTrackingResults({
                     maxMessages: 1,
                     waitTimeSeconds: 20,
                     visibilityTimeout,

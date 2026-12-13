@@ -2,14 +2,15 @@
 import { HttpError } from '../lib/http-error.js';
 import { normalizeCarrierWebhook } from '../integrations/carriers/adapters/webhook-adapter.js';
 import { publishShipmentWebhook } from '../queues/shipment-webhook.queue.js';
-import { uploadShipmentLabel } from '../utils/shipment-label.util.js';
-import { saveShipmentLabel, findShipmentForLabel } from '../repositories/shipment.repository.js';
-
-import { STATUS_MAP } from './shipment-webhook-processor.service.js';
-
-// Accept exactly the statuses the queue worker can process. Keeping one list
-// means a status accepted here can never fail forever in the worker.
-export const SUPPORTED_STATUSES = new Set(Object.keys(STATUS_MAP));
+import { buildTrackingMessage } from '../contracts/tracking-event.contract.js';
+import { uploadShipmentLabel, uploadShipmentManifest } from '../utils/shipment-label.util.js';
+import {
+    saveShipmentLabel,
+    findShipmentForLabel,
+    findShipmentByCarrierReference,
+    getShipmentById,
+} from '../repositories/shipment.repository.js';
+import { logger } from '../lib/logger.js';
 
 async function handleLabelCreatedWebhook({
     carrierCode,
@@ -45,12 +46,15 @@ async function handleLabelCreatedWebhook({
         throw HttpError.badRequest('Invalid SVG label content');
     }
 
-
     const shipment = await findShipmentForLabel ({
         reference,
         carrierCode,
         trackingNumber,
     })
+
+    if (!shipment) {
+        throw HttpError.notFound('Shipment not found for label webhook');
+    }
 
     // 1. Upload to private S3.
     const labelKey = await uploadShipmentLabel({
@@ -65,6 +69,33 @@ async function handleLabelCreatedWebhook({
         labelKey,
     });
 
+    // 3. Store the manifest next to the label (private bucket). The label
+    // is already saved, so a manifest failure must not fail the webhook.
+    try {
+        const full = await getShipmentById(shipment.id);
+
+        await uploadShipmentManifest({
+            shipmentId: shipment.id,
+            manifest: {
+                shipmentId: shipment.id,
+                reference,
+                carrierCode,
+                trackingNumber,
+                orderId: full?.orderId ?? null,
+                itemId: full?.itemId ?? null,
+                sellerId: full?.sellerId ?? null,
+                service: full?.service ?? null,
+                label: labelKey,
+                generatedAt: new Date().toISOString(),
+            },
+        });
+    } catch (error) {
+        logger.error('Manifest upload failed', {
+            shipmentId: shipment.id,
+            error: error.message,
+        });
+    }
+
     return {
         received: true,
         uploaded: true,
@@ -77,45 +108,43 @@ async function handleTrackingWebhook({
     carrierCode,
     payload,
 }) {
-    const event = normalizeCarrierWebhook(
-        carrierCode,
-        payload
-    );
+    let message;
 
-    if (
-        typeof event.eventId !== 'string' ||
-        !event.eventId.trim() ||
-        typeof event.reference !== 'string' ||
-        !event.reference.trim() ||
-        typeof event.status !== 'string' ||
-        typeof event.occurredAt !== 'string'
-    ) {
-        throw HttpError.badRequest(
-            'Invalid carrier webhook payload'
-        );
+    try {
+        const event = normalizeCarrierWebhook(carrierCode, payload);
+
+        // Carriers only know ShipHub's reference. Resolve the shipment here so
+        // every consumer gets shipmentId and itemId on the event.
+        const shipment = await findShipmentByCarrierReference({
+            carrierCode,
+            reference: event.reference,
+        });
+
+        if (!shipment) {
+            throw HttpError.notFound(
+                `Shipment reference not found: ${event.reference}`
+            );
+        }
+
+        message = buildTrackingMessage({
+            carrierCode,
+            event: {
+                ...event,
+                shipmentId: shipment.id,
+                itemId: String(shipment.itemId),
+            },
+        });
+    } catch (error) {
+        // Bad payloads are the sender's fault: 400, not a retried 500.
+        if (error instanceof HttpError) throw error;
+        throw HttpError.badRequest(error.message);
     }
 
-    if (!Number.isFinite(Date.parse(event.occurredAt))) {
-        throw HttpError.badRequest(
-            'Invalid event timestamp'
-        );
-    }
-
-    event.status = event.status.toUpperCase();
-
-    if (!SUPPORTED_STATUSES.has(event.status)) {
-        throw HttpError.badRequest(
-            `Unsupported carrier status: ${event.status}`
-        );
-    }
-
-    const message = {
-        version: 1,
-        type: 'SHIPMENT.TRACKING_UPDATED',
-        carrierCode,
-        receivedAt: new Date().toISOString(),
-        event,
-    };
+    logger.info('Carrier webhook accepted', {
+        eventId: message.event.eventId,
+        shipmentId: message.event.shipmentId,
+        status: message.event.status,
+    });
 
     const result = await publishShipmentWebhook(message);
 
@@ -142,3 +171,4 @@ export async function handleCarrierWebhook({
         payload,
     });
 }
+

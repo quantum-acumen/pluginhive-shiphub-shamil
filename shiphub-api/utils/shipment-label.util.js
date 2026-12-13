@@ -38,6 +38,33 @@ export async function uploadShipmentLabel({
 }
 
 /**
+ * Upload the JSON manifest that accompanies a label (same private bucket).
+ * Key: manifests/<shipmentId>.json
+ */
+export async function uploadShipmentManifest({ shipmentId, manifest }) {
+    if (!shipmentId || !manifest) {
+        throw new Error('shipmentId and manifest are required');
+    }
+
+    const key = `manifests/${shipmentId}.json`;
+
+    await s3Client.send(
+        new PutObjectCommand({
+            Bucket: shipmentLabelsBucket,
+            Key: key,
+            Body: Buffer.from(JSON.stringify(manifest, null, 2), 'utf-8'),
+            ContentType: 'application/json',
+        })
+    );
+
+    return {
+        bucket: shipmentLabelsBucket,
+        key,
+        contentType: 'application/json',
+    };
+}
+
+/**
  * Generate a temporary private S3 URL.
  */
 export async function getShipmentLabelUrl({
@@ -74,9 +101,7 @@ export async function getShipmentLabelUrl({
         Key: resolvedKey,
 
         ResponseContentType: meta?.contentType || 'image/svg+xml',
-        ...(true && {
-            ResponseContentDisposition: `attachment; filename="${'as.svg'}"`,
-        }),
+        ResponseContentDisposition: 'attachment; filename="as.svg"',
     });
 
     return getSignedUrl(s3Client, command, { expiresIn });

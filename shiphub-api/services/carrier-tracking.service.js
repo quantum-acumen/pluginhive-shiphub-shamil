@@ -1,44 +1,82 @@
 import { ADAPTERS } from '../integrations/carriers/index.js';
 import { HttpError } from '../lib/http-error.js';
+import { mapShipmentStatusToItemStatus } from '../constants/item-status.js';
+import { logger } from '../lib/logger.js';
 
 import {
+    getShipmentById,
     findShipmentByIdForSeller,
     updateShipmentTracking,
 } from '../repositories/shipment.repository.js';
 
-export async function refreshShipmentTracking({
-    shipmentId,
-    sellerId,
-}) {
-    // 1. Retrieve existing shipment.
-    const shipment = await findShipmentByIdForSeller({
-        shipmentId,
-        sellerId,
-    });
+import { syncItemFromShipment } from './shipment-item-sync.service.js';
 
-    if (!shipment) {
-        throw HttpError.notFound('Shipment not found');
-    }
+const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-    // 2. Select carrier.
+async function refreshFromCarrier(shipment) {
     const adapter = ADAPTERS[shipment.carrierCode];
 
     if (!adapter) {
         throw HttpError.badRequest('Carrier adapter not configured');
     }
 
-    // 3. Ask the carrier for tracking.
-    const tracking = await adapter.getTracking(
-        shipment.trackingNumber
-    );
+    if (!shipment.trackingNumber) {
+        throw HttpError.conflict('Shipment has no tracking number yet');
+    }
 
-    // 4. Persist the latest tracking information.
-    return updateShipmentTracking({
+    const tracking = await adapter.getTracking(shipment.trackingNumber);
+
+    const updated = await updateShipmentTracking({
         shipmentId: shipment.id,
-        status: tracking.status,
         carrierStatus: tracking.carrierStatus,
         events: tracking.events,
-        estimatedDeliveryAt: tracking.estimatedDeliveryAt,
-        rawResponse: tracking.rawResponse,
     });
+
+    // Keep the order item in step with what the carrier just told us.
+    try {
+        await syncItemFromShipment(updated);
+    } catch (error) {
+        logger.error('Item sync after tracking refresh failed', {
+            shipmentId: shipment.id,
+            error: error.message,
+        });
+    }
+
+    return updated;
+}
+
+/**
+ * Tracking for one shipment.
+ * sellerId = null -> admin (any seller's shipment).
+ * refresh = true  -> pull the latest from the carrier first.
+ */
+export async function getShipmentTracking({
+    shipmentId,
+    sellerId = null,
+    refresh = false,
+}) {
+    if (!UUID_PATTERN.test(String(shipmentId ?? ''))) {
+        throw HttpError.badRequest('shipmentId must be a valid UUID');
+    }
+
+    let shipment = sellerId === null
+        ? await getShipmentById(shipmentId)
+        : await findShipmentByIdForSeller({
+            shipmentId,
+            sellerId: String(sellerId),
+        });
+
+    if (!shipment) {
+        throw HttpError.notFound('Shipment not found');
+    }
+
+    if (refresh) {
+        shipment = (await refreshFromCarrier(shipment)) ?? shipment;
+    }
+
+    return {
+        ...shipment,
+        itemStatus: mapShipmentStatusToItemStatus(shipment.status),
+    };
 }
