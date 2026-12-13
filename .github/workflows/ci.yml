@@ -27,6 +27,9 @@ jobs:
   quality:
     name: Lint, Test and Build
     runs-on: ubuntu-latest
+    # A normal run takes ~2 min. Without a limit a stalled runner (e.g. a
+    # hung image pull in docker compose up --build) waits GitHub's 6 hours.
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -62,16 +65,20 @@ jobs:
           ls -ln secrets
 
       - name: Run lint
+        timeout-minutes: 5
         run: npm run lint
 
       - name: Run API unit tests
+        timeout-minutes: 5
         run: npm test --prefix shiphub-api
 
       - name: Run tracking service tests (unit + cross-service contract)
+        timeout-minutes: 5
         run: npm test --prefix shiphub-tracking
 
       # Start Docker environment required by integration tests
       - name: Start E2E Docker stack
+        timeout-minutes: 10
         run: npm run test:stack
 
       # Dump container status and MongoDB logs if stack startup or healthcheck fails
@@ -87,16 +94,20 @@ jobs:
 
       # Run carrier tests against Docker services
       - name: Run carrier tests
+        timeout-minutes: 10
         run: npm test --prefix shiphub-carrier
 
       # Run API E2E tests
       - name: Run API E2E tests
+        timeout-minutes: 10
         run: npm run test:e2e
 
       # Always clean up Docker containers
       - name: Stop E2E Docker stack
+        timeout-minutes: 5
         if: always()
         run: npm run test:down
 
       - name: Build frontend
+        timeout-minutes: 10
         run: npm run build
