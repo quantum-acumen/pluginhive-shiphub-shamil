@@ -53,7 +53,7 @@ export function getRates(req, res) {
             quotes: quotes.map((quote) => ({
                 service_code: quote.serviceCode,
                 estimated_days: quote.estimatedDays,
-                amount_paise: quote.amount,
+                amount_paise: quote.amount * 100, // rate engine works in INR
                 currency: quote.currency
             }))
         });
