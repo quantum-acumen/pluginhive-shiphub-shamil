@@ -1,6 +1,6 @@
 import { requireRole } from '../../authorization/guards.js';
 import { purchaseShippingLabel } from '../../services/carrier-booking.service.js';
-// import { refreshShipmentTracking } from '../../services/carrier-tracking.service.js';
+import { getShipmentTracking } from '../../services/carrier-tracking.service.js';
 
 import {
     getShippingRatesForItem,
@@ -8,6 +8,33 @@ import {
 import { validateReqBody } from '../../validators/req-body.validator.js';
 
 export const carrierResolvers = {
+
+    Query: {
+        shipmentTracking: async (_, { shipmentId, refresh = false }, ctx) => {
+            const user = requireRole(ctx, ['SELLER', 'ADMIN']);
+
+            // Sellers are scoped to their own shipments; admins see all.
+            const shipment = await getShipmentTracking({
+                shipmentId,
+                sellerId: user.role === 'SELLER' ? user.sellerId : null,
+                refresh,
+            });
+
+            return {
+                shipmentId: shipment.id,
+                shipmentReference: shipment.shipmentReference,
+                itemId: shipment.itemId,
+                carrier: shipment.carrierCode,
+                carrierName: shipment.carrierName,
+                trackingNumber: shipment.trackingNumber,
+                status: shipment.status,
+                carrierStatus: shipment.carrierStatus,
+                itemStatus: shipment.itemStatus,
+                events: shipment.trackingEvents,
+                lastTrackedAt: shipment.lastTrackedAt,
+            };
+        },
+    },
 
     Mutation: {
         getShippingRates: async (_, { input }, ctx) => {

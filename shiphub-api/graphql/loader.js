@@ -17,9 +17,7 @@ export async function batchShipmentsByItemIds(itemIds) {
 
 export function createBatchShipmentsByItemIds(sellerId) {
     return async function (itemIds) { 
-        console.log(itemIds,"asas")
         const shipmentMap = await findShipmentsByItemIds(itemIds, sellerId);
-        console.log(shipmentMap,"sas")
         return itemIds.map((id) => shipmentMap.get(String(id)) ?? null);;
     }
 }
