@@ -1,4 +1,7 @@
-BEGIN;
+-- Renamed from 004 so it runs after 004_shipment_delivery_exception_statuses.sql.
+-- Safe to run again on databases that already applied it as 004: it drops and
+-- re-adds the constraint and index, and the UPDATE is a no-op the second time.
+-- No BEGIN/COMMIT: scripts/migrate.js wraps each file in a transaction.
 
 -- shipments.status now mirrors the carrier's own status once tracking starts.
 ALTER TABLE shipments
@@ -39,5 +42,3 @@ DROP INDEX IF EXISTS uq_shipments_seller_item;
 CREATE UNIQUE INDEX uq_shipments_seller_item
     ON shipments (seller_id, item_id)
     WHERE status NOT IN ('FAILED', 'CANCELLED', 'RETURNED');
-
-COMMIT;
