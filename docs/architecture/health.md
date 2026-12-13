@@ -26,6 +26,10 @@ uses to stop sending traffic.
 
 - Redis is optional because both caches fall back to the database
   ([caching.md](caching.md)). Redis down gives `200` with `"status": "degraded"`.
+- The SQS check needs `sqs:GetQueueAttributes` on those queues, granted to
+  `shiphub-api (web)` and `shiphub-tracking (api)` in the IAM table in
+  [events.md](events.md). Without it the check fails with `AccessDenied` and
+  readiness returns `503` even when the queues are fine.
 - The SQS result is cached for 15 seconds so probes every few seconds do not
   each become a billed AWS call.
 - Checks run in parallel; a hanging dependency counts as down after its
