@@ -1,5 +1,6 @@
 
 import { CarrierError } from "./error.js";
+import { CORRELATION_HEADER, getCorrelationId } from "../../lib/correlation-context.js";
 
 export async function carrierRequest(
     carrier,
@@ -9,10 +10,17 @@ export async function carrierRequest(
 ) {
     let response;
 
+    const headers = new Headers(init.headers ?? {});
+    const correlationId = getCorrelationId();
+
+    if (correlationId) {
+        headers.set(CORRELATION_HEADER, correlationId);
+    }
+
     try {
         response = await fetch(url, {
             ...init,
-            headers: new Headers(init.headers ?? {}),
+            headers,
             signal: AbortSignal.timeout(timeoutMs),
         });
     } catch (error) {
