@@ -1,9 +1,8 @@
-
 import { S3Client } from '@aws-sdk/client-s3';
 import { config } from './config.js';
 
 const region = config.aws.region;
-const bucket = config.aws.shipmentWebhookQueueUrl;
+const bucket = config.aws.shipmentLabelBucketUrl;
 
 if (!region) {
     throw new Error('AWS_REGION is required');

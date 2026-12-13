@@ -298,8 +298,12 @@ export function loadConfig({ source = process.env } = {}) {
 
     const awsAccessKey = secret('AWS_ACCESS_KEY_ID');
     const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY');
-    const awsRegion = secret('AWS_REGION')
-    const shipmentWebhookQueueUrl = secret('S3_SHIPMENT_LABELS_BUCKET')
+    const awsRegion = secret('AWS_REGION');
+    const shipmentWebhookQueueUrl = secret('SHIPMENT_WEBHOOK_QUEUE_URL');
+    const shipmentLabelBucketUrl = secret('S3_SHIPMENT_LABELS_BUCKET');
+
+    // Separate queue consumed by shiphub-tracking.
+    const trackingQueueUrl = secret('SHIPMENT_TRACKING_QUEUE_URL', 1, { required: false });
 
     const apiInternalKey = secret('INTERNAL_API_KEY')
 
@@ -340,7 +344,9 @@ export function loadConfig({ source = process.env } = {}) {
             awsAccessKey,
             awsSecretKey,
             region: awsRegion,
-            shipmentWebhookQueueUrl
+            shipmentWebhookQueueUrl,
+            shipmentLabelBucketUrl,
+            trackingQueueUrl,
         },
         apiInternalKey,
         sources,
