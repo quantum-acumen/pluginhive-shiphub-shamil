@@ -1,34 +1,53 @@
-// Live cross-service test. Needs the Docker stack (API on 3000, tracking on 3001,
-// both queues configured). Skipped unless E2E_BASE_URL and E2E_ITEM_ID are set.
+// Live cross-service test against the Docker stack (npm run test:stack).
+// Flow: label purchase -> API publishes SHIPMENT.TRACKING_UPDATED -> SQS ->
+// tracking-worker -> shiphub_tracking DB -> API reads it back from
+// tracking-api for GraphQL shipmentTracking.
+//
+// Needs E2E_BASE_URL, E2E_ITEM_ID, E2E_SELLER_EMAIL, E2E_SELLER_PASSWORD.
+// tracking-api is not published on the host, so everything goes through the
+// API; the correlation ID is checked in the tracking-worker's logs.
+// Set E2E_REQUIRE_CROSS_SERVICE=1 to fail instead of skip when not configured.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 
 const API = (process.env.E2E_BASE_URL ?? '').replace(/\/$/, '');
-const TRACKING = (process.env.E2E_TRACKING_URL ?? 'http://127.0.0.1:3001').replace(/\/$/, '');
-const ready = API && process.env.E2E_ITEM_ID && process.env.E2E_SELLER_EMAIL && process.env.E2E_SELLER_PASSWORD;
-const skip = ready ? false : 'set E2E_BASE_URL, E2E_ITEM_ID, E2E_SELLER_EMAIL, E2E_SELLER_PASSWORD';
-
+const PROJECT = process.env.E2E_COMPOSE_PROJECT ?? 'shiphub_e2e';
 const CARRIER = process.env.E2E_CARRIER_CODE ?? 'MOCK_EXPRESS';
+const DOCKER_CONTROL = process.env.E2E_DOCKER_CONTROL !== '0';
+
+const missing = ['E2E_BASE_URL', 'E2E_ITEM_ID', 'E2E_SELLER_EMAIL', 'E2E_SELLER_PASSWORD']
+    .filter((name) => !process.env[name]);
+
+if (missing.length && process.env.E2E_REQUIRE_CROSS_SERVICE === '1') {
+    throw new Error(`cross-service e2e is required but not configured: ${missing.join(', ')}`);
+}
+const skip = missing.length ? `set ${missing.join(', ')}` : false;
+const dockerSkip = skip || (!DOCKER_CONTROL && 'E2E_DOCKER_CONTROL=0');
+
 const RATES = `mutation($input: ShippingRateInput!){ getShippingRates(input:$input){ results{ carrier status rates{ quoteId } } } }`;
 const BUY = `mutation($input: PurchaseShippingLabelInput!){ purchaseShippingLabel(input:$input){ id shipmentId status } }`;
+const TRACKING = `query($id: ID!){ shipmentTracking(shipmentId:$id){ shipmentId status historySource events{ eventId status occurredAt } } }`;
 
-test('both services are healthy', { skip }, async () => {
-    assert.equal((await fetch(`${API}/health`)).status, 200);
-    assert.equal((await fetch(`${TRACKING}/health`)).status, 200);
-});
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test('label purchase reaches the tracking service with the same correlation id', { skip, timeout: 90_000 }, async () => {
-    const correlationId = `e2e-${randomUUID()}`;
+function compose(...args) {
+    return execFileSync('docker', ['compose', '-p', PROJECT, ...args], { encoding: 'utf8' });
+}
 
-    const login = await fetch(`${API}/auth/login`, {
+async function login() {
+    const res = await fetch(`${API}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: process.env.E2E_SELLER_EMAIL, password: process.env.E2E_SELLER_PASSWORD }),
     });
-    const token = (await login.json()).data.accessToken;
+    assert.equal(res.status, 200, 'seller login failed');
+    return (await res.json()).data.accessToken;
+}
 
-    const gql = async (query, variables) => {
+function graphql(token, correlationId) {
+    return async (query, variables) => {
         const res = await fetch(`${API}/graphql`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-correlation-id': correlationId },
@@ -39,25 +58,72 @@ test('label purchase reaches the tracking service with the same correlation id',
         assert.ok(!body.errors, JSON.stringify(body.errors));
         return body.data;
     };
+}
+
+// One label per run, shared by the tests below.
+let shipmentId;
+let correlationId;
+let token;
+
+test('API is healthy', { skip }, async () => {
+    assert.equal((await fetch(`${API}/health`)).status, 200);
+});
+
+test('label purchase reaches the Tracking Service and the API reads history from it', { skip, timeout: 120_000 }, async () => {
+    correlationId = `e2e-${randomUUID()}`;
+    token = await login();
+    const gql = graphql(token, correlationId);
 
     const rates = await gql(RATES, { input: { itemId: process.env.E2E_ITEM_ID } });
     const quote = rates.getShippingRates.results.find((r) => r.carrier === CARRIER)?.rates?.[0];
     assert.ok(quote, `no ${CARRIER} rate`);
 
     const label = (await gql(BUY, { input: { quoteId: quote.quoteId, idempotencyKey: `e2e-${randomUUID()}` } })).purchaseShippingLabel;
-    assert.ok(label.id);
+    shipmentId = label.id; // ShippingLabel.id is the shipment UUID (shipmentId is the reference)
+    assert.ok(shipmentId, 'label purchase returned no shipment id');
 
-    // Poll the tracking service (async: API -> SQS -> tracking worker -> its own DB).
-    let events = [];
-    for (let i = 0; i < 40 && events.length === 0; i++) {
-        const res = await fetch(`${TRACKING}/internal/v1/shipments/${label.id}/tracking`);
-        if (res.status === 200) events = (await res.json()).data?.events ?? [];
-        if (events.length === 0) await new Promise((r) => setTimeout(r, 2000));
+    // Async path: API -> SQS -> tracking-worker -> its own DB. Poll the API
+    // until it reports history served by the Tracking Service.
+    let tracking;
+    for (let i = 0; i < 45; i++) {
+        tracking = (await gql(TRACKING, { id: shipmentId })).shipmentTracking;
+        if (tracking.historySource === 'TRACKING_SERVICE' && tracking.events.length > 0) break;
+        await sleep(2000);
     }
 
-    assert.ok(events.length > 0, 'tracking service never received the event');
-    assert.ok(
-        events.some((e) => (e.correlationId ?? e.correlation_id) === correlationId),
-        `no event carried correlation id ${correlationId}: ${JSON.stringify(events)}`,
-    );
+    console.log('shipmentTracking:', JSON.stringify(tracking));
+    assert.equal(tracking.historySource, 'TRACKING_SERVICE', 'API never served history from the Tracking Service');
+    assert.ok(tracking.events.length > 0, 'Tracking Service returned no events');
+});
+
+test('tracking-worker logged the same correlation id', { skip: dockerSkip, timeout: 30_000 }, async () => {
+    assert.ok(correlationId, 'previous test did not run');
+    const lines = compose('logs', '--no-color', 'tracking-worker')
+        .split('\n')
+        .filter((line) => line.includes(correlationId));
+    console.log(`tracking-worker lines with ${correlationId}:\n${lines.join('\n')}`);
+    assert.ok(lines.length > 0, `correlation id ${correlationId} not found in tracking-worker logs`);
+});
+
+test('API falls back to the order copy when the Tracking Service is down', { skip: dockerSkip, timeout: 180_000 }, async () => {
+    assert.ok(shipmentId, 'previous test did not run');
+    const gql = graphql(token, `e2e-fallback-${randomUUID()}`);
+
+    compose('stop', 'tracking-api');
+    try {
+        const started = Date.now();
+        const tracking = (await gql(TRACKING, { id: shipmentId })).shipmentTracking;
+        console.log(`fallback answered in ${Date.now() - started}ms:`, JSON.stringify(tracking));
+        assert.equal(tracking.historySource, 'ORDER_FALLBACK');
+        assert.equal(tracking.shipmentId, shipmentId);
+    } finally {
+        compose('start', 'tracking-api');
+        // Wait for the healthcheck so the stack is left healthy.
+        for (let i = 0; i < 30; i++) {
+            const id = compose('ps', '-q', 'tracking-api').trim();
+            const health = execFileSync('docker', ['inspect', '-f', '{{.State.Health.Status}}', id], { encoding: 'utf8' }).trim();
+            if (health === 'healthy') break;
+            await sleep(2000);
+        }
+    }
 });

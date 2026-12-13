@@ -6,8 +6,11 @@ Both follow the same failure rules (below).
 # Tracking cache
 
 ## What is cached
-The tracking view of one shipment (status, carrier status, events) that the
-`shipmentTracking` GraphQL query returns. Locally this is Redis in Docker
+The Order service's view of one shipment (status, carrier status, carrier,
+tracking number, owner) that the `shipmentTracking` GraphQL query starts from.
+Event history is **not** served from this cache: it is read from the Tracking
+Service on every request (with a timeout and the cached/order copy as fallback),
+so a cache hit never hides events the Tracking Service has already stored. Locally this is Redis in Docker
 Compose; in AWS the same code works with ElastiCache by changing `REDIS_URL`.
 
 ## Key

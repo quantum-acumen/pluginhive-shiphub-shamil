@@ -5,6 +5,7 @@ import { errorHandler } from './middleware/error-handler.js';
 import { requestId } from './middleware/request-id.js';
 import { requestLogger } from './middleware/request-logging.js';
 import { captureRoute, metricsHandler } from './lib/metrics.js';
+import { requireInternalKey } from './middleware/internal-auth.js';
 
 const app = express();
 
@@ -36,7 +37,7 @@ app.get('/health', async (_req, res) => {
     }
 });
 
-app.use('/internal/v1', trackingRoutes);
+app.use('/internal/v1', requireInternalKey, trackingRoutes);
 app.use(errorHandler);
 
 export default app;

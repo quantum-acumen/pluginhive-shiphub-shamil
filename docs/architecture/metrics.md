@@ -155,7 +155,7 @@ docker compose up -d --build -V      # -V: fresh node_modules volumes, so prom-c
 | What | Where |
 |---|---|
 | API metrics | `curl -s localhost:3000/metrics \| grep shiphub_` |
-| Tracking API metrics | `curl -s localhost:3001/metrics \| grep shiphub_` |
+| Tracking API metrics | `docker compose exec tracking-api wget -qO- http://127.0.0.1:3001/metrics \| grep shiphub_` (port 3001 is not published) |
 | Prometheus | http://localhost:9090. Status → Targets should show all four `shiphub-*` jobs **UP**. |
 | Grafana | http://localhost:3002, user `admin`, password `admin` (or `GRAFANA_ADMIN_PASSWORD`). The home dashboard is **ShipHub overview**. |
 

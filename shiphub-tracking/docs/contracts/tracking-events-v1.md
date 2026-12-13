@@ -82,6 +82,6 @@ cp env/development.env.example env/development.env   # fill queue URLs, bucket
 node scripts/init-env.mjs                            # creates local secrets
 docker compose up --build
 curl localhost:3000/health   # order service
-curl localhost:3001/health   # tracking service
+docker compose exec tracking-api wget -qO- http://127.0.0.1:3001/health   # tracking service (port not published)
 ```
 Create two SQS queues (webhook + tracking), each with a dead-letter queue.

@@ -36,39 +36,69 @@ seller's updates.
 | Unknown shipment reference, carrier or tracking number mismatch | `PermanentError` → deleted and logged | Not retried |
 | DB / Mongo / network error | Visibility timeout set to 10, 20, 40, 80, then 120 s | Retried; after `maxReceiveCount` it moves to the DLQ |
 | Socket notify fails | Logged only; DB is already committed | The page shows the change on its next refresh |
-| Tracking service down | Messages wait in its own queue | Processed when it comes back; the API is unaffected |
+| Tracking service down | Messages wait in its own queue | Processed when it comes back; `shipmentTracking` serves the order copy (`historySource: ORDER_FALLBACK`) after at most `TRACKING_SERVICE_TIMEOUT_MS` |
 | Carrier API down | Circuit breaker opens after `CARRIER_BREAKER_THRESHOLD` failures | Fast `503` until `CARRIER_BREAKER_COOLDOWN_MS` passes |
 
 To test carrier outages, set `CARRIER_FAIL_RATE` (0 to 1) on `shiphub-carrier`. That share of carrier
 API calls gets a `503` with `Retry-After: 1`. `/health` is never failed.
 
-## Dead-letter queue
+## Dead-letter queue (one per queue)
 
-Each of the two queues needs its own DLQ, set up in AWS (it is not created by code):
+DLQs are set up in AWS; the code does not create them. Each source queue has its own DLQ,
+so a failure in one consumer never mixes with the other's:
+
+| Source queue (env var) | Consumer | DLQ | `maxReceiveCount` | Visibility timeout | Retention (source / DLQ) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `shiphub-queue` (`SHIPMENT_WEBHOOK_QUEUE_URL`) | `shiphub-worker` (API worker) | `shiphub-queue-dlq` | 5 | 30 s default; the worker sets 10–120 s per retry | 4 days / 14 days |
+| `tracking-result-queue` (`SHIPMENT_TRACKING_QUEUE_URL`) | `tracking-worker` | `tracking-result-queue-dlq` | 5 | 30 s default; the worker sets 10–120 s per retry | 4 days / 14 days |
+
+Redrive policy on each source queue:
 
 ```json
 { "deadLetterTargetArn": "arn:aws:sqs:<region>:<account>:<queue>-dlq", "maxReceiveCount": "5" }
 ```
 
-- Only temporary failures reach the DLQ. Permanent ones are deleted at once, so the DLQ holds
-  messages worth replaying.
-- To replay after a fix, use SQS "Start DLQ redrive" in the console. Replays are safe because both
+- Only temporary failures reach a DLQ. Permanent ones (bad JSON, wrong contract, unknown shipment)
+  are deleted at once and logged as `queue.message.dropped`, so a DLQ only holds messages worth replaying.
+- Alarm on `ApproximateNumberOfMessagesVisible > 0` for each DLQ.
+- To replay after a fix, use "Start DLQ redrive" in the SQS console. Replays are safe because both
   consumers are idempotent on `eventId`.
-- Set the DLQ retention to 14 days and alarm on `ApproximateNumberOfMessagesVisible > 0`.
+- Both queues and both DLQs use SQS-managed encryption (SSE-SQS).
+
+## S3: shipment labels bucket
+
+`S3_SHIPMENT_LABELS_BUCKET` holds carrier labels (`labels/<shipmentId>.svg`) and booking manifests
+(`manifests/<shipmentId>.json`). Only `shiphub-api` uses it (`utils/shipment-label.util.js`).
+
+| Setting | Value | Why |
+| :--- | :--- | :--- |
+| Block Public Access | All four settings on, at bucket and account level | Labels contain names and addresses; nothing in the bucket is public |
+| Object Ownership | Bucket owner enforced (ACLs disabled) | No object can be made public with an ACL |
+| Bucket policy | Deny any request where `aws:SecureTransport` is `false` | HTTPS only |
+| Encryption | SSE-S3 (AES-256) by default | Encrypted at rest |
+| Versioning | Off | A label can be regenerated from the carrier; no history needed |
+| Access for sellers | Presigned `GetObject` URL, valid 15 min (`expiresIn = 900`), created only after the seller-ownership check | The browser never gets AWS credentials or a permanent link |
+
+`shiphub-tracking` has no S3 access.
 
 ## IAM
 
-Least privilege, one policy per service:
+Least privilege, one policy per service. No `*` actions and no `*` resources:
 
 | Principal | Actions | Resource |
 | :--- | :--- | :--- |
-| shiphub-api (web) | `sqs:SendMessage` | both queues |
-| shiphub-api (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | webhook queue |
-| shiphub-tracking | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | tracking queue |
-| Operators | `sqs:StartMessageMoveTask`, `sqs:ReceiveMessage` | DLQs |
+| shiphub-api (web) | `sqs:SendMessage` | `shiphub-queue`, `tracking-result-queue` |
+| shiphub-api (web) | `s3:PutObject`, `s3:GetObject` | `arn:aws:s3:::<labels-bucket>/labels/*`, `arn:aws:s3:::<labels-bucket>/manifests/*` |
+| shiphub-api (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | `shiphub-queue` |
+| shiphub-tracking (worker) | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | `tracking-result-queue` |
+| shiphub-tracking (api) | none | Reads only its own PostgreSQL database |
+| Operators | `sqs:StartMessageMoveTask`, `sqs:ReceiveMessage`, `sqs:GetQueueAttributes` | both DLQs |
 
-The keys go in the env file or the Docker secrets, never in `*.env.example`. If a key leaks,
-deactivate it in IAM first, then create a new one.
+No service gets `s3:DeleteObject`, `s3:PutObjectAcl`, `s3:PutBucketPolicy` or `s3:ListBucket`.
+The presigned URL works only because the API's own role has `s3:GetObject`; it does not widen access.
+
+The keys go in Docker secrets (`secrets/aws_access_key`, `secrets/aws_secret_key`) or the env file,
+never in `*.env.example`. If a key leaks, deactivate it in IAM first, then create a new one.
 
 ## Why SQS and not SNS
 

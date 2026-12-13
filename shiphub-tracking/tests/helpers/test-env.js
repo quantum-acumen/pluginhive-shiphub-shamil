@@ -8,4 +8,5 @@ Object.assign(process.env, {
     AWS_SECRET_ACCESS_KEY: 'test-secret',
     AWS_REGION: 'ap-southeast-2',
     SHIPMENT_TRACKING_QUEUE_URL: 'http://localhost/queue/tracking-test',
+    INTERNAL_API_KEY: 'test-internal-key-not-real',
 });

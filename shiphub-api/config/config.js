@@ -313,6 +313,14 @@ export function loadConfig({ source = process.env } = {}) {
     // Capped at 15 minutes, the life of a saved quote, so a quote is never
     // built from carrier rates older than the quote itself is allowed to be.
     const rateCacheTtlSeconds = integer('RATE_CACHE_TTL_SECONDS', 300, { min: 5, max: 900 });
+    // Tracking Service read API (internal network only). History for
+    // shipmentTracking comes from here; on timeout or error the API falls
+    // back to the copy in its own shipments table.
+    const trackingServiceUrl = string('TRACKING_SERVICE_URL', 'http://tracking-api:3001').replace(/\/$/, '');
+    const trackingServiceTimeoutMs = integer('TRACKING_SERVICE_TIMEOUT_MS', 1500, {
+        min: 100,
+        max: 10000,
+    });
 
     if (errors.length > 0) {
         throw new ConfigValidationError(errors);
@@ -359,6 +367,10 @@ export function loadConfig({ source = process.env } = {}) {
         trackingCacheTtlSeconds,
         rateCacheTtlSeconds,
         apiInternalKey,
+        trackingService: {
+            url: trackingServiceUrl,
+            timeoutMs: trackingServiceTimeoutMs,
+        },
         sources,
     };
 }

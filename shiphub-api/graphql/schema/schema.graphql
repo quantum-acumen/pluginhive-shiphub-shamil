@@ -191,6 +191,10 @@ type ShipmentTracking {
 
     events: [TrackingEvent!]!
 
+    # Where events came from: TRACKING_SERVICE, or ORDER_FALLBACK when the
+    # Tracking Service timed out, failed, or has no record for this shipment yet.
+    historySource: String!
+
     lastTrackedAt: String
 }
 

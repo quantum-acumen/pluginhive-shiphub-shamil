@@ -31,6 +31,7 @@ export const carrierResolvers = {
                 carrierStatus: shipment.carrierStatus,
                 itemStatus: shipment.itemStatus,
                 events: shipment.trackingEvents,
+                historySource: shipment.historySource,
                 lastTrackedAt: shipment.lastTrackedAt,
             };
         },
