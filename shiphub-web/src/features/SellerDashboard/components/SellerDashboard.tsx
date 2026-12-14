@@ -10,7 +10,7 @@ export function SellerDashboard() {
     const { accessToken } = useAuth();
     
     const summaryQuery = useAsync(fetchSellerItemsSummary, {
-        auto: [ {},accessToken!],
+        auto: [ accessToken!],
     });
     
     const summary = summaryQuery.data?.sellerItemSummary ?? null;

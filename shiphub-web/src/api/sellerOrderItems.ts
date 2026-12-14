@@ -21,8 +21,7 @@ export const fetchSellerItems = async (
 
 
 export const fetchSellerItemsSummary = async (
-  _args: {},
-  accessToken: string,
+    accessToken: string,
 ): Promise<{sellerItemSummary: sellerItemSummary}> => {
     return await graphqlRequest<{sellerItemSummary: sellerItemSummary}>(
         SELLER_ITEMS_SUMMARY_QUERY,
