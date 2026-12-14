@@ -24,6 +24,7 @@ export function SellerDashboard() {
             >
                 <div className={styles.summaryHead}>
                     <StatusSummary
+                        totalLabel="TOTAL ITEMS"
                         totalOrders={summary?.totalItems ?? 0}
                         itemCounts={summary?.byStatus ?? []}
                     />

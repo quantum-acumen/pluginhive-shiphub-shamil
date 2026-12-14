@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-// import manageIcon from '../../assets/gear.svg'
 import styles from "./Navbar.module.css";
-// import LogoutButton from "@/features/Auth/components/LogoutButton";
 import { useAuth } from "@/hooks/useAuth";
 import { ManagePage } from "@/types/manage.types";
 import { getVisibleItems } from "@/libs/getVisibleItems";
-import { MANAGE_ITEMS } from "@/config/manage-items";
+import { MANAGE_ITEMS, PAGE_ROUTES } from "@/config/manage-items";
 
 export default function Navbar() {
     const [isOpen, setIsOpen] = useState(false);
@@ -16,17 +14,20 @@ export default function Navbar() {
     const { pathname } = useLocation();
     const navigate = useNavigate()
 
-    const currentPage: ManagePage = pathname.startsWith("/orders")
-        ? "orders"
-        : pathname.startsWith("/my-orders")
-            ? "my-orders"
-            : "dashboard";
+    function getCurrentPage(pathname: string): ManagePage | null {
+    const match = PAGE_ROUTES.find(
+        ({ path }) => pathname === path || pathname.startsWith(path + "/")
+    );
+    return match?.page ?? null;   // null = "none of these pages"
+    }
+
+    const currentPage = getCurrentPage(pathname);
 
     const items = useMemo(() => {
             return getVisibleItems(
             MANAGE_ITEMS,
             user?.role,
-            currentPage,
+            currentPage ?? "",
         );
     }, [user?.role, currentPage]);
 
@@ -37,9 +38,6 @@ export default function Navbar() {
             navigate("/login", { replace: true });
         }
     };
-
-//   const items = useMemo(() => getVisibleItems(user, pathname), [user, pathname]);
-
 
   // Close the panel on outside click or Escape
   useEffect(() => {

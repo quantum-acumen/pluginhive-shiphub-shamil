@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import { HomePage } from "@/pages/Home";
 import { OrdersPage } from "@/pages/Orders";
 import { OrderDetailsPage } from "@/pages/OrderDetails";
@@ -40,6 +40,7 @@ export const router = createBrowserRouter([
         {
             element: <RequireAuth roles={["SELLER"]} />,
             children: [
+                { path: "/", element: <Navigate to="/dashboard" replace /> },
                 { path: "/dashboard", element: <SellerDashboard /> },
                 { path: "/my-orders", element: <SellerOrdersPage /> },
             ],
