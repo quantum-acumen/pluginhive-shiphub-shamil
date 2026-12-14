@@ -7,7 +7,6 @@
     "node": ">=22"
   },
   "scripts": {
-    "k": "node scripts/backfill-item-status-view.js",
     "setup": "node scripts/init-env.mjs && npm run install:all",
     "dev": "cross-env API_ENV_FILE=./env/development.env CARRIER_ENV_FILE=./shiphub-carrier/env/development.env docker compose up -d --build",
     "dev:logs": "docker compose logs -f api web shiphub-carrier shiphub-carrier-worker",
