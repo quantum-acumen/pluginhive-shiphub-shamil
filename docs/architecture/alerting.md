@@ -17,8 +17,8 @@ treat missing data as not breaching (SQS stops sending metrics for idle queues).
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `shiphub-tracking-queue-depth-high` | `ApproximateNumberOfMessagesVisible`, Maximum | `tracking-result-queue` | > 50 | 5 of 5 one-minute periods | Normal depth is ~0: three workers clear a carrier burst in seconds. 50 for 5 minutes means `tracking-worker` is stopped or far behind. |
 | `shiphub-tracking-queue-oldest-message-old` | `ApproximateAgeOfOldestMessage`, Maximum | `tracking-result-queue` | > 300 s | 5 of 5 one-minute periods | Catches a slow trickle that never reaches 50 but leaves history minutes stale. |
-| `shiphub-tracking-dlq-not-empty` | `ApproximateNumberOfMessagesVisible`, Maximum | `tracking-result-queue-dlq` | > 0 | 1 one-minute period | Permanent failures are deleted, so anything here was retried `maxReceiveCount` (5) times and needs a person. |
-| `shiphub-webhook-dlq-not-empty` | `ApproximateNumberOfMessagesVisible`, Maximum | `shiphub-queue-dlq` | > 0 | 1 one-minute period | Same, for the API worker's queue. |
+| `shiphub-tracking-dlq-not-empty` | `ApproximateNumberOfMessagesVisible`, Maximum | `tracking-result-dlqueue` | > 0 | 1 one-minute period | Permanent failures are deleted, so anything here was retried `maxReceiveCount` (10) times and needs a person. |
+| `shiphub-webhook-dlq-not-empty` | `ApproximateNumberOfMessagesVisible`, Maximum | `shiphub-dlqueue` | > 0 | 1 one-minute period | Same, for the API worker's queue (`maxReceiveCount` 3). |
 
 Deploy (needs `cloudformation:*`, `cloudwatch:PutMetricAlarm`, `sns:CreateTopic`):
 
@@ -27,6 +27,12 @@ aws cloudformation deploy --stack-name shiphub-alarms \
   --template-file infra/cloudwatch/alarms.yml \
   --parameter-overrides AlarmEmail=<you@example.com>
 ```
+
+The DLQ names default to the deployed queues (`tracking-result-dlqueue`,
+`shiphub-dlqueue`). If yours differ, pass `TrackingDlqName=` and
+`WebhookDlqName=`: an alarm on a queue that does not exist gets no data and
+stays OK forever. Check with
+`aws sqs get-queue-attributes --attribute-names RedrivePolicy --queue-url <source queue>`.
 
 ### Runbook
 
@@ -51,7 +57,7 @@ docker compose start tracking-worker     # drains them
 scripts/alarm-drill.sh history shiphub-tracking-queue-depth-high
 
 # DLQ
-scripts/alarm-drill.sh dlq               # one drill message in the tracking DLQ
+scripts/alarm-drill.sh dlq               # one drill message in the tracking DLQ (read from its RedrivePolicy)
 # ~1-2 min later: shiphub-tracking-dlq-not-empty = ALARM
 scripts/alarm-drill.sh clear-dlq         # deletes drill messages only, never purges
 # ~1-2 min later: OK
