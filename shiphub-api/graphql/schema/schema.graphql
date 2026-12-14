@@ -257,6 +257,13 @@ type CarrierSetting {
     invalidatedRateKeys: Int!
 }
 
+type StatusCount { status: String!  count: Int! }
+
+type SellerItemSummary {
+    totalItems: Int!
+    byStatus: [StatusCount!]!
+}
+
 enum CarrierOperationStatus {
     SUCCESS
     FAILED
@@ -385,9 +392,10 @@ type Query {
 
     sellerItems(filters: SellerItemFilter, page: Int = 1, limit: Int = 20): SellerItemPage!
 
-    # Sellers: own shipments only. Admins: any shipment.
     # refresh: true pulls the latest from the carrier before answering.
     shipmentTracking(shipmentId: ID!, refresh: Boolean = false): ShipmentTracking!
+
+    sellerItemSummary: SellerItemSummary!
 }
 
 type Mutation {

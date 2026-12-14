@@ -1,3 +1,33 @@
+### Why adding CQRS worth
+
+Before the implimentation of CQRS i were aggregating mongodb to get the items by seller inside the Order model, its almost taking 1s (showed by opentelamtry). When i made the dashboard fetch to  direct read ItemStatusView it the latency almost down to 100ms. Also the ItemViewShape is easly matches my need. Instead of get dashboard/summary -> query sellerItemSummary, that only read from itemStatusView.
+
+### tracing result
+`mehere@LAPTOP-GMBC4TRO:~/projects/shiphub-capstone$ docker compose exec api node -e "fetch('http://localhost:3000/metrics').then(r=>r.text()).then(t=>console.log(t.split('\n').filter(l=>l.includes('projection')).join('\n')))"
+# HELP shiphub_projection_lag_seconds Lag of the last event applied to a read model, in seconds
+# TYPE shiphub_projection_lag_seconds gauge
+shiphub_projection_lag_seconds{projection="order_status_view",service="shiphub-api"} 3.026
+# HELP shiphub_projection_lag_duration_seconds Distribution of projection lag, in seconds
+# TYPE shiphub_projection_lag_duration_seconds histogram
+shiphub_projection_lag_duration_seconds_bucket{le="0.05",service="shiphub-api",projection="order_status_view"} 0
+shiphub_projection_lag_duration_seconds_bucket{le="0.1",service="shiphub-api",projection="order_status_view"} 0
+shiphub_projection_lag_duration_seconds_bucket{le="0.25",service="shiphub-api",projection="order_status_view"} 0
+shiphub_projection_lag_duration_seconds_bucket{le="0.5",service="shiphub-api",projection="order_status_view"} 0
+shiphub_projection_lag_duration_seconds_bucket{le="1",service="shiphub-api",projection="order_status_view"} 0
+shiphub_projection_lag_duration_seconds_bucket{le="2.5",service="shiphub-api",projection="order_status_view"} 0
+shiphub_projection_lag_duration_seconds_bucket{le="5",service="shiphub-api",projection="order_status_view"} 3
+shiphub_projection_lag_duration_seconds_bucket{le="10",service="shiphub-api",projection="order_status_view"} 3
+shiphub_projection_lag_duration_seconds_bucket{le="30",service="shiphub-api",projection="order_status_view"} 3
+shiphub_projection_lag_duration_seconds_bucket{le="60",service="shiphub-api",projection="order_status_view"} 3
+shiphub_projection_lag_duration_seconds_bucket{le="120",service="shiphub-api",projection="order_status_view"} 3
+shiphub_projection_lag_duration_seconds_bucket{le="+Inf",service="shiphub-api",projection="order_status_view"} 3
+shiphub_projection_lag_duration_seconds_sum{service="shiphub-api",projection="order_status_view"} 9.469
+shiphub_projection_lag_duration_seconds_count{service="shiphub-api",projection="order_status_view"} 3
+# HELP shiphub_projection_events_total Events handled by a projection, by outcome
+# TYPE shiphub_projection_events_total counter
+shiphub_projection_events_total{projection="order_status_view",event_type="OrderCreated",outcome="applied",service="shiphub-api"} 3
+mehere@LAPTOP-GMBC4TRO:~/projects/shiphub-capstone$`
+
 **ShipHub** — Order, seller, and shipment management platform built with Node.js, Express, GraphQL, React, PostgreSQL, and MongoDB.
 
 ### Prerequisites

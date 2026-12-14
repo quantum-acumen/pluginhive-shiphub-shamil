@@ -105,3 +105,22 @@ export function runInCacheSpan(cache, attributes, fn) {
         },
     );
 }
+
+/** Run fn inside an internal child span (e.g. the projection step). */
+export function runInSpan(name, attributes, fn) {
+    return tracer.startActiveSpan(
+        name,
+        { kind: SpanKind.INTERNAL, attributes: definedOnly(attributes ?? {}) },
+        async (span) => {
+            try {
+                return await fn(span);
+            } catch (error) {
+                span.recordException(error);
+                span.setStatus({ code: SpanStatusCode.ERROR, message: error?.message });
+                throw error;
+            } finally {
+                span.end();
+            }
+        },
+    );
+}
