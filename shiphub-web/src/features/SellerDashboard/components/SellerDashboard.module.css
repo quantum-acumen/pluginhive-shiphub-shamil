@@ -1,0 +1,18 @@
+.page { display: flex; flex-direction: column; gap: 16px; }
+
+.summaryHead {
+    margin: 8px;
+    width: 100%;
+    display: flex;
+    justify-content: flex-end;
+    border: 1px solid rgb(19, 39, 39);
+}
+
+.error {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid #d64545;
+  background: #fef5f5;
+  color: #8f2a2a;
+  font-size: 13px;
+}

@@ -22,3 +22,12 @@ export const SELLER_ITEMS_QUERY = /* GraphQL */ `
     }
   }
 `;
+
+export const SELLER_ITEMS_SUMMARY_QUERY = /* GraphQL */ `
+  query SellerItemsSummary {
+    sellerItemSummary {
+        totalItems
+        byStatus { status count }
+    }
+  }
+`;
