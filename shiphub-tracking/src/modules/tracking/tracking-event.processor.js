@@ -6,7 +6,7 @@ import { PermanentError } from '../../lib/permanent-error.js';
 
 /**
  * Validates and stores one tracking event. Idempotent: a repeated eventId
- * is a no-op, so SQS redelivery is safe. Runs under the event's correlation
+ * for the same shipment is a no-op, so SQS redelivery is safe. Runs under the event's correlation
  * ID so every log line here matches the order service's logs.
  */
 export async function processTrackingEvent(rawEvent) {
