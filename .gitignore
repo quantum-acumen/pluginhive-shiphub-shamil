@@ -16,3 +16,6 @@ cookies.txt
 
 # TypeScript build artifacts
 *.tsbuildinfo
+
+# untrack local pres folder
+pres/
