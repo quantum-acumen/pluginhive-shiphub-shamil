@@ -372,6 +372,7 @@ services:
       - swift_post_webhook_secret
       - aws_secret_key
       - aws_access_key
+      - auth-private-key-b64
     restart: "no"
     depends_on:
       postgres:
