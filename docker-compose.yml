@@ -32,7 +32,7 @@ x-api-env: &api-env
   # Remove this line, or set OTEL_SDK_DISABLED=true, to turn tracing off.
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
 
-  AUTH_PRIVATE_KEY_FILE: /run/secrets/auth-private-key-b64
+  AUTH_PRIVATE_KEY_FILE: /run/secrets/auth_private_key_b64
 
 x-carrier-env: &carrier-env
   PGHOST: postgres
@@ -120,7 +120,7 @@ services:
       - swift_post_webhook_secret
       - aws_secret_key
       - aws_access_key
-      - auth-private-key-b64
+      - auth_private_key_b64
     volumes:
       - ./shiphub-api:/app
       - /app/node_modules
@@ -152,7 +152,7 @@ services:
       - swift_post_webhook_secret
       - aws_secret_key
       - aws_access_key
-      - auth-private-key-b64
+      - auth_private_key_b64
     volumes:
       - ./shiphub-api:/app
       - /app/node_modules
@@ -191,7 +191,7 @@ services:
       - swift_post_webhook_secret
       - aws_secret_key
       - aws_access_key
-      - auth-private-key-b64
+      - auth_private_key_b64
     depends_on:
       postgres:
         condition: service_healthy
@@ -297,7 +297,7 @@ services:
       - swift_post_webhook_secret
       - aws_secret_key
       - aws_access_key
-      - auth-private-key-b64
+      - auth_private_key_b64
     volumes:
       - ./shiphub-tracking:/app
       - /app/node_modules
@@ -337,7 +337,7 @@ services:
       - swift_post_webhook_secret
       - aws_secret_key
       - aws_access_key
-      - auth-private-key-b64
+      - auth_private_key_b64
 
     volumes:
       - ./shiphub-tracking:/app
@@ -372,7 +372,7 @@ services:
       - swift_post_webhook_secret
       - aws_secret_key
       - aws_access_key
-      - auth-private-key-b64
+      - auth_private_key_b64
     restart: "no"
     depends_on:
       postgres:
@@ -460,5 +460,5 @@ secrets:
   aws_secret_key:
     file: ./secrets/aws_secret_key
 
-  auth-private-key-b64:
-    file: ./secrets/auth-private-key-b64
+  auth_private_key_b64:
+    file: ./secrets/auth_private_key_b64
