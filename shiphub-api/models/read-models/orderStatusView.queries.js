@@ -1,4 +1,6 @@
 import { OrderStatusView } from './orderStatusView.model.js';
+import { buildPaginatedResponse } from '../../utils/pagination.js';
+import { escapeRegex } from '../../lib/regex.js';
 
 const toRow = (orderId, i) => ({
     orderId,
@@ -60,4 +62,60 @@ export async function summaryForSeller(sellerId) {
         totalItems: rows.reduce((s, r) => s + r.count, 0),
         byStatus: rows.map((r) => ({ status: r._id ?? 'UNKNOWN', count: r.count }))
     };
+}
+
+export async function listSellerItems(sellerId, { page = 1, limit = 20, status, orderId, search } = {}) {
+    const sid = String(sellerId);
+    const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
+    const normalizedStatus = status ? String(status).trim().toUpperCase() : null;
+    const trimmedSearch = search?.trim();
+
+    const itemMatch = {
+        sellerId: sid,
+        ...(normalizedStatus && { status: normalizedStatus }),
+        ...(trimmedSearch && { name: { $regex: escapeRegex(trimmedSearch), $options: 'i' } }),
+    };
+    const prefixed = Object.fromEntries(Object.entries(itemMatch).map(([k, v]) => [`items.${k}`, v]));
+
+    const [result] = await OrderStatusView.aggregate([
+        // Uses the items.sellerId indexes before the array is unwound.
+        { $match: { items: { $elemMatch: itemMatch }, ...(orderId && { _id: String(orderId) }) } },
+        { $unwind: '$items' },
+        { $match: prefixed },
+        { $sort: { createdAt: -1, _id: -1, 'items.itemId': 1 } },
+        {
+            $facet: {
+                data: [
+                    { $skip: (safePage - 1) * safeLimit },
+                    { $limit: safeLimit },
+                    {
+                        $project: {
+                            _id: 0,
+                            item_id: '$items.itemId',
+                            orderId: '$_id',
+                            customer: 1,
+                            createdAt: 1,
+                            name: '$items.name',
+                            status: '$items.status',
+                            pickUpAdress: '$items.pickUpAdress',
+                            shipmentStatus: '$items.shipmentStatus',
+                            shipmentId: '$items.shipmentId',
+                            carrier: '$items.carrier',
+                            trackingNumber: '$items.trackingNumber',
+                            statusUpdatedAt: '$items.statusEventAt',
+                        },
+                    },
+                ],
+                total: [{ $count: 'count' }],
+            },
+        },
+    ]);
+
+    return buildPaginatedResponse({
+        data: result?.data ?? [],
+        total: result?.total[0]?.count ?? 0,
+        page: safePage,
+        limit: safeLimit,
+    });
 }

@@ -1,5 +1,5 @@
 import { requireRole } from "../../authorization/guards.js";
-import { summaryForSeller } from "../../models/read-models/orderStatusView.queries.js";
+import { summaryForSeller, listSellerItems } from "../../models/read-models/orderStatusView.queries.js";
 import { getSellerItems } from "../../services/seller.service.js";
 import { validateReqBody } from "../../validators/req-body.validator.js";
 import { checkLimit } from "../validators/graphql-limit-validatoin.js";
@@ -26,7 +26,11 @@ export const SellerResolver = {
 
             // sellerId comes from the authenticated user, never from args
             const sellerId = ctx.user.sellerId;
-            return await summaryForSeller(sellerId)
+            return await listSellerItems(sellerId, {
+                page, limit,
+                status: filters.status, orderId: filters.orderId, search: filters.search,
+            });
+
         },
     }
 }

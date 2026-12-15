@@ -8,6 +8,7 @@ import { validationError } from '../errors/app.errors.js';
 import { findAllOrders, findOrderById, insertOrder } from '../repositories/order.repository.js';
 import { ITEM_STATUS } from '../constants/item-status.js';
 import { buildPaginatedResponse } from '../utils/pagination.js';
+import { project } from '../models/read-models/orderStatusViewProjector.js'
 // import { projectItemStatus } from './item-status-projection.service.js';
 
 export { findOrderById } from '../repositories/order.repository.js';
@@ -33,24 +34,27 @@ export async function createOrder(input, idempotencyKey) {
     try {
         const order = await saveOrder(data);
 
-        void projectOrderCreated({
+        const projectionData = {
             type: 'OrderCreated',
             occurredAt: order.createdAt ?? new Date(),
             orderId: order.id,
+            priority: order.priority,
             items: order.items.map((i) => ({
                 itemId: i.item_id, 
                 sellerId: String(i.sellerId), 
                 name: i.name, 
                 status: i.status,
-                pickUpAdress: item.pickUpAdress ? { 
-                    id:  item.pickUpAdress.id,
-                    pickup_label:  item.pickUpAdress.pickup_label,
-                    city:   item.pickUpAdress.city,
-                    address: item.pickUpAdress.address,
-                    pincode:  item.pickUpAdress.pincode
+                pickUpAdress: i.pickUpAdress ? { 
+                    id:  i.pickUpAdress.id,
+                    pickup_label:  i.pickUpAdress.pickup_label,
+                    city:   i.pickUpAdress.city,
+                    address: i.pickUpAdress.address,
+                    pincode:  i.pickUpAdress.pincode
                 } : null,
             })),
-        });
+        }
+
+        project(projectionData)
 
         if (idempotencyKey) {
             await IdempotencyRecord.updateOne({ key: idempotencyKey }, { resourceId: order.id });
