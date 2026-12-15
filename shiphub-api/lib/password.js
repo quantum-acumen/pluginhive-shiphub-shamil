@@ -1,7 +1,6 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import crypto from 'node:crypto';
-import { config } from '../config/config.js'
 
 const scrypt = promisify(scryptCallback);
 const KEY_LENGTH = 64;
