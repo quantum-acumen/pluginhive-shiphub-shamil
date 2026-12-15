@@ -107,7 +107,7 @@ services:
       target: dev
     env_file:
       - ${API_ENV_FILE:-./env/development.env}
-    command: sh -c "npm run db:migrate-pg && npm run db:seed"
+    command: sh -c "npm run db:migrate-pg && npm run db:seed && npm run db:rebuild-view"
     environment:
       <<: *api-env
     secrets:
