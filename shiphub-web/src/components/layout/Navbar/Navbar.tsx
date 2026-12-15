@@ -62,7 +62,8 @@ export default function Navbar() {
     <header ref={navRef} className={styles.navbarHeader}>
         <nav className={styles.navbar}>
             <NavLink to="/" className={styles.logo}>
-            Shiphub
+                <img src="/shiphub.svg" alt="" className={styles.logoIcon} />
+                Shiphub
             </NavLink>
 
         {!loading && (

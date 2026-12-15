@@ -45,13 +45,31 @@ mehere@LAPTOP-GMBC4TRO:~/projects/shiphub-capstone$`
 
 2. **Create Docker secret files:**
 
-   Create a `secrets/` directory in the project root with your database passwords (minimum 8 characters, no trailing newline):
+   Run the setup script. It creates a `secrets/` directory in the project root with one file per secret (no trailing newline):
 
    ```bash
-   mkdir -p secrets
-   printf 'your_pg_password' > secrets/pg_root_pass
-   printf 'your_mongo_password' > secrets/mongo_root_pass
+   npm run setup
    ```
+
+   | File | Contents |
+   |---|---|
+   | `pg_root_pass` | Postgres root password (min. 8 characters) |
+   | `mongo_root_pass` | MongoDB root password (min. 8 characters) |
+   | `jwt_secret` | Secret used to sign JWTs |
+   | `mock_express_api_key` | API key for the MockExpress carrier |
+   | `swift_post_api_key` | API key for the SwiftPost carrier |
+   | `mock_express_webhook_secret` | Webhook signing secret for MockExpress |
+   | `swift_post_webhook_secret` | Webhook signing secret for SwiftPost |
+   | `aws_access_key` | AWS access key ID (LocalStack accepts any value) |
+   | `aws_secret_key` | AWS secret access key |
+   | `auth_private_key_b64` | RSA private key (PEM, **base64-encoded**) used to decrypt login passwords |
+
+   **About `auth_private_key_b64`:** the browser encrypts passwords with the matching public key (served at `GET /auth/public-key`), and the API decrypts them with this private key. Only the private key is stored; the public key is derived from it at runtime. To generate or rotate it manually:
+
+   ```bash
+   node -e "const {generateKeyPairSync}=require('crypto');const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});process.stdout.write(Buffer.from(privateKey).toString('base64'))" > secrets/auth_private_key_b64
+   ```
+
 
 3. **Start the application:**
 

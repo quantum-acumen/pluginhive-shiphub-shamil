@@ -2,6 +2,8 @@ import { graphqlRequest } from "@/http/graphql-client";
 import { fromPage, orNull, Paged, ServerPage } from "./shared";
 import { SELLER_ITEMS_QUERY, SELLER_ITEMS_SUMMARY_QUERY } from "@/graphql/sellerItems/queries";
 import { SellerItem, sellerItemSummary } from "@/types";
+import { authRequest } from "@/http/http-client";
+import { SellerEndPoints } from "./endpoints/sellerEndPonts"
 
 export const fetchSellerItems = async (
   args: { status: string; searchQuery: string; page: number; limit: number },
@@ -28,6 +30,13 @@ export const fetchSellerItemsSummary = async (
         {},
         accessToken,
     );
+};
+
+export const fetchSellerItemsSummaryByRest = async (
+    accessToken: string,
+): Promise<{data: sellerItemSummary}> => {
+    return  await authRequest(SellerEndPoints.dashboardItemSummary,accessToken)
+
 };
 
 

@@ -3,17 +3,17 @@ import { StatusSummary } from "@/components/ui/StatusSummary/StatusSummary ";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import styles from './SellerDashboard.module.css';
-import { fetchSellerItemsSummary } from "@/api/sellerOrderItems";
+import { fetchSellerItemsSummaryByRest } from "@/api/sellerOrderItems";
 
 export function SellerDashboard() {
 
     const { accessToken } = useAuth();
     
-    const summaryQuery = useAsync(fetchSellerItemsSummary, {
+    const summaryQuery = useAsync(fetchSellerItemsSummaryByRest, {
         auto: [ accessToken!],
     });
     
-    const summary = summaryQuery.data?.sellerItemSummary ?? null;
+    const summary = summaryQuery.data?.data ?? null;
     return (
         <div className={styles.page}>
             <AsyncState

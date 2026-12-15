@@ -41,3 +41,10 @@ export const logoutRequest = (): Promise<{
     method: "POST",
     credentials: "include",
   });
+
+export const getPublicKey = (): Promise<{publicKey: string}> =>
+  apiRequest("/auth/public-key", {
+    method: "POST",
+    headers: json,
+    credentials: "include",
+  })

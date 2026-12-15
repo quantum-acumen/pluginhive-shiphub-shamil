@@ -12,11 +12,20 @@ export const PAGE_ROUTES: { path: string; page: ManagePage }[] = [
 export const MANAGE_ITEMS: ManageItem[] = [
   // Dashboard
   {
+    id: "admin_dashboard",
+    type: "navlink",
+    title: "Dashboard",
+    description: "View your workspace overview.",
+    roles: ["ADMIN"],
+    pages: ["orders"],
+    href: "/",
+  },
+  {
     id: "dashboard",
     type: "navlink",
     title: "Dashboard",
     description: "View your workspace overview.",
-    roles: ["ADMIN", "SELLER"],
+    roles: ["SELLER"],
     pages: ["my-orders", "orders", ""],
     href: "/dashboard",
   },
