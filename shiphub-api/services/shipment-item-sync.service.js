@@ -1,6 +1,6 @@
 import { mapShipmentStatusToItemStatus } from '../constants/item-status.js';
 import { syncOrderItemShipmentStatus } from '../repositories/order.repository.js';
-import { projectItemStatus } from './item-status-projection.service.js';
+import { projectOrderStatus } from './order-status-projection.service.js';
 import { notifyItemUpdated } from './notify-api-socket.worker.service.js';
 
 /**
@@ -21,7 +21,7 @@ export async function syncItemFromShipment(shipment, { notify = true } = {}) {
         itemStatus,
     });
 
-     await projectItemStatus({
+     await projectOrderStatus({
         type: 'ShipmentStatusChanged',
         occurredAt: shipment.updatedAt ?? shipment.lastTrackedAt ?? new Date(),
         orderId: shipment.orderId,

@@ -1,19 +1,19 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { project } from '../models/read-models/itemStatusViewProjector.js';
+import { project } from '../models/read-models/orderStatusViewProjector.js';
 import { logger } from '../lib/logger.js';
 import { recordProjection } from '../lib/metrics.js';
 import { markActiveSpanFailed, runInSpan } from '../lib/tracing.js';
 
-// Collection, metric label and span name. One row per order line (item).
+// Collection, metric label and span name. One document per order, items embedded.
 const PROJECTION = 'order_status_view';
 
 /**
- * Applies one event to the item status read model inside a
+ * Applies one event to the order status read model inside a
  * "projection order_status_view" span. Never throws: the write side has
  * already committed, so a failed projection is logged and counted; the
  * backfill script can repair it. lag = now - writtenAt.
  */
-export async function projectItemStatus(event, writtenAt = event.occurredAt) {
+export async function projectOrderStatus(event, writtenAt = event.occurredAt) {
     const delayMs = Number(process.env.PROJECTION_DELAY_MS ?? 0);
 
     try {
@@ -35,7 +35,7 @@ export async function projectItemStatus(event, writtenAt = event.occurredAt) {
             span.setAttribute('shiphub.projection.lag_seconds', lagSeconds);
             recordProjection(PROJECTION, event.type, outcome, lagSeconds);
 
-            logger.info('Item status projected', {
+            logger.info('Order status projected', {
                 event: 'projection.event.applied', outcome, projection: PROJECTION,
                 eventType: event.type, orderId: event.orderId, itemId: event.itemId,
                 applied: result.applied, skipped: result.skipped,
@@ -45,7 +45,7 @@ export async function projectItemStatus(event, writtenAt = event.occurredAt) {
     } catch (error) {
         markActiveSpanFailed(error);
         recordProjection(PROJECTION, event?.type, 'failure');
-        logger.error('Item status projection failed', {
+        logger.error('Order status projection failed', {
             event: 'projection.event.failed', outcome: 'failure',
             projection: PROJECTION, orderId: event?.orderId, itemId: event?.itemId, error,
         });

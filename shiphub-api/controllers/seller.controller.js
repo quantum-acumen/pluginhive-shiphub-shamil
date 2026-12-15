@@ -1,7 +1,7 @@
 
 import { HttpError } from '../lib/http-error.js';
 import { logger } from '../lib/logger.js';
-import { summaryForSeller } from '../models/read-models/itemStatusView.queries.js';
+import { summaryForSeller } from '../models/read-models/orderStatusView.queries.js';
 
 // GET SELLER ITEM SUMMARY
 export async function getSellerItemSummary(req, res, next) {

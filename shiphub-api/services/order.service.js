@@ -8,7 +8,7 @@ import { validationError } from '../errors/app.errors.js';
 import { findAllOrders, findOrderById, insertOrder } from '../repositories/order.repository.js';
 import { ITEM_STATUS } from '../constants/item-status.js';
 import { buildPaginatedResponse } from '../utils/pagination.js';
-import { projectItemStatus } from './item-status-projection.service.js';
+// import { projectItemStatus } from './item-status-projection.service.js';
 
 export { findOrderById } from '../repositories/order.repository.js';
 
@@ -33,12 +33,22 @@ export async function createOrder(input, idempotencyKey) {
     try {
         const order = await saveOrder(data);
 
-        void projectItemStatus({
+        void projectOrderCreated({
             type: 'OrderCreated',
             occurredAt: order.createdAt ?? new Date(),
             orderId: order.id,
             items: order.items.map((i) => ({
-                itemId: i.item_id, sellerId: String(i.sellerId), name: i.name, status: i.status,
+                itemId: i.item_id, 
+                sellerId: String(i.sellerId), 
+                name: i.name, 
+                status: i.status,
+                pickUpAdress: item.pickUpAdress ? { 
+                    id:  item.pickUpAdress.id,
+                    pickup_label:  item.pickUpAdress.pickup_label,
+                    city:   item.pickUpAdress.city,
+                    address: item.pickUpAdress.address,
+                    pincode:  item.pickUpAdress.pincode
+                } : null,
             })),
         });
 
