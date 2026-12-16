@@ -64,7 +64,7 @@ export async function summaryForSeller(sellerId) {
     };
 }
 
-export async function listSellerItems(sellerId, { page = 1, limit = 20, status, orderId, search } = {}) {
+export async function listSellerItems(sellerId, { page = 1, limit = 20, status, search } = {}) {
     const sid = String(sellerId);
     const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
     const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
@@ -80,7 +80,7 @@ export async function listSellerItems(sellerId, { page = 1, limit = 20, status, 
 
     const [result] = await OrderStatusView.aggregate([
         // Uses the items.sellerId indexes before the array is unwound.
-        { $match: { items: { $elemMatch: itemMatch }, ...(orderId && { _id: String(orderId) }) } },
+        { $match: { items: { $elemMatch: itemMatch }} },
         { $unwind: '$items' },
         { $match: prefixed },
         { $sort: { createdAt: -1, _id: -1, 'items.itemId': 1 } },
