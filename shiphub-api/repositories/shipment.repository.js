@@ -8,6 +8,7 @@ import {
     canApplyShipmentStatus,
 } from '../constants/shipment-status.js';
 import { PermanentError } from '../lib/permanent-error.js';
+import { syncShipmentSearch } from '../services/shipment-search.service.js';
 
 export async function getShipmentById(shipmentId, db = pool) {
     const { rows } = await db.query(
@@ -111,6 +112,8 @@ export async function reserveShipmentBooking({
     quoteId,
     sellerId,
     idempotencyKey,
+    customer = null,
+    itemName = null,
 }) {
     const client = await pool.connect();
 
@@ -237,11 +240,14 @@ export async function reserveShipmentBooking({
                 price_paise,
                 currency,
                 idempotency_key,
+                customer,
+                item_name,
                 status
             )
             VALUES (
                 $1, $2, $3, $4, $5,
-                $6, $7, $8, $9, $10, 'BOOKING'
+                $6, $7, $8, $9, $10,
+                $11, $12, 'BOOKING'
             )
             RETURNING id
             `,
@@ -256,6 +262,8 @@ export async function reserveShipmentBooking({
                 quoteRow.price_paise,
                 quoteRow.currency,
                 idempotencyKey,
+                customer,
+                itemName,
             ]
         );
 
@@ -876,23 +884,58 @@ async function saveShipmentLabelImpl({
 
 // Every write that changes a shipment clears its cached tracking view,
 // after the write has committed, so a reader can never re-cache old data.
-const invalidatingWrite = (write) => async (args) => {
+// With `search`, it also copies the new status/tracking fields to the search
+// index (customer and item name were copied once, at creation).
+const invalidatingWrite = (write, { search = true } = {}) => async (args) => {
     const result = await write(args);
     await invalidateShipmentTracking(args.shipmentId);
+    if (search) {
+        // Writes return the shipment, { shipment }, or nothing (then re-read it).
+        const shipment = result?.shipment ?? (result?.status ? result : await getShipmentById(args.shipmentId));
+        await syncShipmentSearch(shipment);
+    }
     return result;
 };
+
+const contains = (value) => (value ? `%${value}%` : null);
 
 export const markShipmentBooked = invalidatingWrite(markShipmentBookedImpl);
 export const markShipmentBookingOutcome = invalidatingWrite(markShipmentBookingOutcomeImpl);
 export const updateShipmentTracking = invalidatingWrite(updateShipmentTrackingImpl);
 export const applyCarrierWebhookEvent = invalidatingWrite(applyCarrierWebhookEventImpl);
-export const saveShipmentLabel = invalidatingWrite(saveShipmentLabelImpl);
+// A label changes no searchable field.
+export const saveShipmentLabel = invalidatingWrite(saveShipmentLabelImpl, { search: false });
+
+/** A seller's shipments by ID, in the order of `ids` (missing ones are skipped). */
+export async function findShipmentsByIdsForSeller(ids, sellerId) {
+    if (!ids.length) return [];
+    const { rows } = await pool.query(
+        `
+        SELECT
+            s.*,
+            q.carrier_name,
+            q.service_name
+        FROM shipments s
+        JOIN shipping_quotes q
+            ON q.quote_id = s.quote_id
+        WHERE s.id = ANY($1::uuid[])
+          AND s.seller_id = $2
+        `,
+        [ids, String(sellerId)]
+    );
+    const byId = new Map(rows.map((row) => [String(row.id), row]));
+    return Promise.all(ids.filter((id) => byId.has(id)).map((id) => mapShipment(byId.get(id))));
+}
 
 /**
  * One page of a seller's shipments, newest first. `status` and `carrier`
- * filter exactly; `search` matches tracking number, item ID or order ID.
+ * filter exactly; `customer` and `product` match part of the stored names;
+ * `search` matches tracking number, item ID, order ID, customer or item name.
+ * Text values are ILIKE patterns: escape % and _ before passing them.
  */
-export async function findShipmentsForSeller({ sellerId, status, carrier, search, limit, offset }) {
+export async function findShipmentsForSeller({
+    sellerId, status, carrier, search, customer, product, limit, offset,
+}) {
     const { rows } = await pool.query(
         `
         SELECT
@@ -911,11 +954,18 @@ export async function findShipmentsForSeller({ sellerId, status, carrier, search
                 OR s.tracking_number ILIKE $4
                 OR s.item_id ILIKE $4
                 OR s.order_id ILIKE $4
+                OR s.customer ILIKE $4
+                OR s.item_name ILIKE $4
           )
+          AND ($7::varchar IS NULL OR s.customer ILIKE $7)
+          AND ($8::varchar IS NULL OR s.item_name ILIKE $8)
         ORDER BY s.created_at DESC, s.id DESC
         LIMIT $5 OFFSET $6
         `,
-        [String(sellerId), status ?? null, carrier ?? null, search ? `%${search}%` : null, limit, offset]
+        [
+            String(sellerId), status ?? null, carrier ?? null, contains(search), limit, offset,
+            contains(customer), contains(product),
+        ]
     );
 
     return {

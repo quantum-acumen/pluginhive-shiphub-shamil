@@ -8,7 +8,7 @@ import { validationError } from '../errors/app.errors.js';
 import { findAllOrders, findOrderById, insertOrder } from '../repositories/order.repository.js';
 import { ITEM_STATUS } from '../constants/item-status.js';
 import { buildPaginatedResponse } from '../utils/pagination.js';
-import { project } from '../models/read-models/orderStatusViewProjector.js'
+import { projectOrderStatus } from './order-status-projection.service.js';
 // import { projectItemStatus } from './item-status-projection.service.js';
 
 export { findOrderById } from '../repositories/order.repository.js';
@@ -38,7 +38,10 @@ export async function createOrder(input, idempotencyKey) {
             type: 'OrderCreated',
             occurredAt: order.createdAt ?? new Date(),
             orderId: order.id,
+            customer: order.customer,
             priority: order.priority,
+            channel: order.channel,
+            createdAt: order.createdAt,
             items: order.items.map((i) => ({
                 itemId: i.item_id, 
                 sellerId: String(i.sellerId), 
@@ -54,7 +57,8 @@ export async function createOrder(input, idempotencyKey) {
             })),
         }
 
-        project(projectionData)
+        // Read model + search index. Not awaited: the order is saved; this never throws.
+        void projectOrderStatus(projectionData);
 
         if (idempotencyKey) {
             await IdempotencyRecord.updateOne({ key: idempotencyKey }, { resourceId: order.id });

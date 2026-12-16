@@ -1,0 +1,417 @@
+Captured 2026-12-16T10:08:23.312Z
+
+===== Index mapping (text = searched by words, keyword = exact filters/IDs) =====
+{
+  "dynamic": "strict",
+  "properties": {
+    "orderId": {
+      "type": "keyword"
+    },
+    "customer": {
+      "type": "text",
+      "fields": {
+        "raw": {
+          "type": "keyword"
+        }
+      }
+    },
+    "priority": {
+      "type": "keyword"
+    },
+    "channel": {
+      "type": "keyword"
+    },
+    "sellerIds": {
+      "type": "keyword"
+    },
+    "createdAt": {
+      "type": "date"
+    },
+    "updatedAt": {
+      "type": "date"
+    },
+    "items": {
+      "type": "nested",
+      "properties": {
+        "itemId": {
+          "type": "keyword"
+        },
+        "sellerId": {
+          "type": "keyword"
+        },
+        "name": {
+          "type": "text",
+          "fields": {
+            "raw": {
+              "type": "keyword"
+            }
+          }
+        },
+        "status": {
+          "type": "keyword"
+        },
+        "shipmentStatus": {
+          "type": "keyword"
+        },
+        "shipmentId": {
+          "type": "keyword"
+        },
+        "carrier": {
+          "type": "keyword"
+        },
+        "trackingNumber": {
+          "type": "keyword"
+        },
+        "statusEventAt": {
+          "type": "date"
+        }
+      }
+    }
+  }
+}
+
+===== Document count =====
+{
+  "count": 5000,
+  "_shards": {
+    "total": 1,
+    "successful": 1,
+    "skipped": 0,
+    "failed": 0
+  }
+}
+
+===== Sample document, _id = ORD-000001 (the order ID) =====
+{
+  "createdAt": "2026-12-16T07:35:53.247Z",
+  "orderId": "ORD-000001",
+  "channel": "web",
+  "sellerIds": [
+    "2"
+  ],
+  "priority": "low",
+  "items": [
+    {
+      "itemId": "11}",
+      "sellerId": "2",
+      "name": "Product 1-1",
+      "status": "DELIVERED",
+      "statusEventAt": "2026-12-16T10:05:52.031Z",
+      "carrier": "SWIFT_POST",
+      "shipmentId": "4d2b1d0d-7b75-4d59-af2c-ca0895252e20",
+      "trackingNumber": "SP7DD8038CB1F4",
+      "shipmentStatus": "DELIVERED"
+    }
+  ],
+  "customer": "Customer 1",
+  "updatedAt": "2026-12-16T10:05:52.031Z"
+}
+
+===== 1. Filter search: params =====
+{
+  "sellerId": "2",
+  "status": "DELIVERED",
+  "carrier": "SWIFT_POST",
+  "page": 1,
+  "limit": 5
+}
+
+===== 1. Filter search: OpenSearch request =====
+{
+  "from": 0,
+  "size": 5,
+  "track_total_hits": true,
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "term": {
+            "sellerIds": "2"
+          }
+        },
+        {
+          "nested": {
+            "path": "items",
+            "query": {
+              "bool": {
+                "filter": [
+                  {
+                    "term": {
+                      "items.sellerId": "2"
+                    }
+                  },
+                  {
+                    "term": {
+                      "items.status": "DELIVERED"
+                    }
+                  },
+                  {
+                    "term": {
+                      "items.carrier": "SWIFT_POST"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "must": []
+    }
+  },
+  "sort": [
+    {
+      "_score": "desc"
+    },
+    {
+      "createdAt": "desc"
+    },
+    {
+      "orderId": "desc"
+    }
+  ],
+  "explain": true
+}
+
+===== 1. Filter search: result =====
+{
+  "took_ms": 13,
+  "total": 1,
+  "hits": [
+    {
+      "_id": "ORD-000001",
+      "customer": "Customer 1",
+      "sellerItems": [
+        {
+          "itemId": "11}",
+          "status": "DELIVERED",
+          "carrier": "SWIFT_POST"
+        }
+      ]
+    }
+  ]
+}
+
+===== 1. Filter search: explain() of the first hit =====
+{
+  "value": 0,
+  "description": "sum of:",
+  "details": [
+    {
+      "value": 0,
+      "description": "match on required clause, product of:",
+      "details": [
+        {
+          "value": 0,
+          "description": "# clause",
+          "details": []
+        },
+        {
+          "value": 1,
+          "description": "sellerIds:2",
+          "details": []
+        }
+      ]
+    },
+    {
+      "value": 0,
+      "description": "match on required clause, product of:",
+      "details": [
+        {
+          "value": 0,
+          "description": "# clause",
+          "details": []
+        },
+        {
+          "value": 1,
+          "description": "ToParentBlockJoinQuery (#items.sellerId:2 #items.status:DELIVERED #items.carrier:SWIFT_POST)",
+          "details": []
+        }
+      ]
+    }
+  ]
+}
+
+===== 2. Typo search: params =====
+{
+  "sellerId": "2",
+  "search": "Csutomer",
+  "page": 1,
+  "limit": 5,
+  "correctWord": "Customer"
+}
+
+===== 2. Typo search: OpenSearch request =====
+{
+  "from": 0,
+  "size": 5,
+  "track_total_hits": true,
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "term": {
+            "sellerIds": "2"
+          }
+        },
+        {
+          "nested": {
+            "path": "items",
+            "query": {
+              "bool": {
+                "filter": [
+                  {
+                    "term": {
+                      "items.sellerId": "2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "must": [
+        {
+          "bool": {
+            "minimum_should_match": 1,
+            "should": [
+              {
+                "match": {
+                  "customer": {
+                    "query": "Csutomer",
+                    "operator": "and",
+                    "fuzziness": "AUTO",
+                    "boost": 2
+                  }
+                }
+              },
+              {
+                "nested": {
+                  "path": "items",
+                  "score_mode": "max",
+                  "query": {
+                    "bool": {
+                      "filter": [
+                        {
+                          "term": {
+                            "items.sellerId": "2"
+                          }
+                        }
+                      ],
+                      "should": [
+                        {
+                          "match": {
+                            "items.name": {
+                              "query": "Csutomer",
+                              "operator": "and",
+                              "fuzziness": "AUTO"
+                            }
+                          }
+                        },
+                        {
+                          "wildcard": {
+                            "items.trackingNumber": {
+                              "value": "*Csutomer*",
+                              "case_insensitive": true
+                            }
+                          }
+                        }
+                      ],
+                      "minimum_should_match": 1
+                    }
+                  }
+                }
+              },
+              {
+                "wildcard": {
+                  "orderId": {
+                    "value": "*Csutomer*",
+                    "case_insensitive": true
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "sort": [
+    {
+      "_score": "desc"
+    },
+    {
+      "createdAt": "desc"
+    },
+    {
+      "orderId": "desc"
+    }
+  ]
+}
+
+===== 2. Typo search: result =====
+{
+  "took_ms": 75,
+  "total": 3750,
+  "hits": [
+    {
+      "_id": "ORD-000001",
+      "score": 0.00017493877,
+      "customer": "Customer 1"
+    },
+    {
+      "_id": "ORD-000003",
+      "score": 0.00017493877,
+      "customer": "Customer 3"
+    },
+    {
+      "_id": "ORD-000004",
+      "score": 0.00017493877,
+      "customer": "Customer 4"
+    },
+    {
+      "_id": "ORD-000005",
+      "score": 0.00017493877,
+      "customer": "Customer 5"
+    },
+    {
+      "_id": "ORD-000007",
+      "score": 0.00017493877,
+      "customer": "Customer 7"
+    }
+  ]
+}
+
+===== 2. Indexing latency p95 (Prometheus): histogram_quantile(0.95, sum by (le, index, operation) (rate(shiphub_search_index_latency_seconds_bucket[15m]))) =====
+[
+  {
+    "metric": {
+      "operation": "update"
+    },
+    "value": [
+      1797415703.811,
+      "0.4625"
+    ]
+  },
+  {
+    "metric": {
+      "index": "shipments",
+      "operation": "create"
+    },
+    "value": [
+      1797415703.811,
+      "NaN"
+    ]
+  },
+  {
+    "metric": {
+      "index": "shipments",
+      "operation": "update"
+    },
+    "value": [
+      1797415703.811,
+      "NaN"
+    ]
+  }
+]

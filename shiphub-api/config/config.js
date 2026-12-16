@@ -307,6 +307,8 @@ export function loadConfig({ source = process.env } = {}) {
     const apiInternalKey = secret('INTERNAL_API_KEY')
 
     const redisUrl = (source.REDIS_URL ?? '').trim();
+    // Optional seller shipment search. Unset = search falls back to Postgres.
+    const opensearchUrl = (source.OPENSEARCH_URL ?? '').trim().replace(/\/$/, '');
     const trackingCacheTtlSeconds = integer('TRACKING_CACHE_TTL_SECONDS', 60, { min: 5, max: 3600 });
     const rateCacheTtlSeconds = integer('RATE_CACHE_TTL_SECONDS', 300, { min: 5, max: 900 });
    
@@ -360,6 +362,7 @@ export function loadConfig({ source = process.env } = {}) {
             trackingQueueUrl,
         },
         redisUrl,
+        opensearchUrl,
         trackingCacheTtlSeconds,
         rateCacheTtlSeconds,
         apiInternalKey,

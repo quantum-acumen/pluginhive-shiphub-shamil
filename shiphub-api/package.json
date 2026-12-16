@@ -16,6 +16,9 @@
     "db:explain": "node --env-file=.env scripts/explain-query.js",
     "db:seed": "node seeders/index.js",
     "db:rebuild-view": "node scripts/backfill-order-status-view.js",
+    "search:rebuild-shipments": "node scripts/rebuild-shipment-search.js",
+    "search:rebuild-orders": "node scripts/rebuild-order-search.js",
+    "search:evidence": "node scripts/search-evidence.js",
     "db:migrate-pg": "node scripts/migrate.js",
     "up": "docker compose up -d --build"
   },

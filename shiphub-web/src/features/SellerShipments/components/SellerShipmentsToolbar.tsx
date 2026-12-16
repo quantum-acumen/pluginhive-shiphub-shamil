@@ -27,7 +27,11 @@ interface Props {
   search: string;
   status: ShipmentStatus | '';
   carrier: CarrierCode | '';
+  customer: string;
+  product: string;
   onSearchChange: (value: string) => void;
+  onCustomerChange: (value: string) => void;
+  onProductChange: (value: string) => void;
   onStatusChange: (value: ShipmentStatus | '') => void;
   onCarrierChange: (value: CarrierCode | '') => void;
 }
@@ -36,7 +40,11 @@ export function SellerShipmentsToolbar({
   search,
   status,
   carrier,
+  customer,
+  product,
   onSearchChange,
+  onCustomerChange,
+  onProductChange,
   onStatusChange,
   onCarrierChange,
 }: Readonly<Props>) {
@@ -50,6 +58,24 @@ export function SellerShipmentsToolbar({
         placeholder="Tracking no., item or order"
         value={search}
         onChange={onSearchChange}
+      />
+      <TextField
+        type="search"
+        label="Filter by customer name"
+        hideLabel
+        className={styles.filter}
+        placeholder="Customer"
+        value={customer}
+        onChange={onCustomerChange}
+      />
+      <TextField
+        type="search"
+        label="Filter by product name"
+        hideLabel
+        className={styles.filter}
+        placeholder="Product"
+        value={product}
+        onChange={onProductChange}
       />
       <SelectField
         label="Filter by status"

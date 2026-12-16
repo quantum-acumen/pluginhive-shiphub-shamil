@@ -2,7 +2,10 @@ import { HttpError } from '../lib/http-error.js';
 import { buildPaginatedResponse } from '../utils/pagination.js';
 import { findPaginatedItemsBySeller } from '../repositories/seller.repositories.js'
 import { escapeRegex } from '../lib/regex.js'
-import { findShipmentsForSeller } from '../repositories/shipment.repository.js';
+import { findShipmentsByIdsForSeller, findShipmentsForSeller } from '../repositories/shipment.repository.js';
+import { isSearchEnabled } from '../lib/opensearch.js';
+import { searchShipments } from './shipment-search.service.js';
+import { logger } from '../lib/logger.js';
 import {
   findSellersWithPickupCount,
   findSellersWithoutPickupAddresses,
@@ -136,22 +139,39 @@ export async function getSellerShipments({
 
     const status = filters.status ? String(filters.status).trim().toUpperCase() : null;
     const carrier = filters.carrier ? String(filters.carrier).trim().toUpperCase() : null;
-    // Escape LIKE wildcards so the search is matched as plain text.
-    const search = filters.search?.trim().replace(/[\\%_]/g, '\\$&') || null;
+    const search = filters.search?.trim() || null;
+    const customer = filters.customer?.trim() || null;
+    const product = filters.product?.trim() || null;
+    const toPage = (rows, total) => buildPaginatedResponse({ data: rows, total, page: safePage, limit: safeLimit });
 
+    if (isSearchEnabled()) {
+        try {
+            const { ids, total } = await searchShipments({
+                sellerId: safeSellerId, status, carrier, search, customer, product,
+                page: safePage, limit: safeLimit,
+            });
+            // Search picks the page; Postgres (source of truth) supplies the rows.
+            return toPage(await findShipmentsByIdsForSeller(ids, safeSellerId), total);
+        } catch (error) {
+            logger.warn('Shipment search unavailable, using Postgres', {
+                event: 'search.query.failed', outcome: 'fallback', error,
+            });
+        }
+    }
+
+    // Escape LIKE wildcards so text is matched as typed.
+    const likeText = (value) => value?.replace(/[\\%_]/g, '\\$&') || null;
     const { rows, total } = await findShipmentsForSeller({
         sellerId: safeSellerId,
         status,
         carrier,
-        search,
+        search: likeText(search),
+        customer: likeText(customer),
+        product: likeText(product),
         limit: safeLimit,
         offset: (safePage - 1) * safeLimit,
     });
 
-    return buildPaginatedResponse({
-        data: rows,
-        total,
-        page: safePage,
-        limit: safeLimit,
-    });
+    return toPage(rows, total);
 }
+

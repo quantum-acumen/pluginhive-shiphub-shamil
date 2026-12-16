@@ -11,6 +11,8 @@ type SellerShipmentsListProps = Readonly<{
 
 export function SellerShipmentsList({ rows, hasFilters, onViewHistory }: SellerShipmentsListProps) {
   const columns: Column<Shipment>[] = [
+    { key: 'customer', header: 'Customer', cell: (s) => s.customer ?? '—' },
+    { key: 'product', header: 'Product', cell: (s) => s.itemName ?? '—' },
     { key: 'item', header: 'Item ID', cell: (s) => s.itemId },
     { key: 'tracking', header: 'Tracking number', cell: (s) => s.trackingNumber ?? '—' },
     { key: 'carrier', header: 'Carrier', cell: (s) => s.carrier },
@@ -33,7 +35,7 @@ export function SellerShipmentsList({ rows, hasFilters, onViewHistory }: SellerS
       columns={columns}
       rows={rows}
       getRowKey={(s) => s.id}
-      minWidth={640}
+      minWidth={860}
       emptyMessage={hasFilters ? 'No shipments match your filters.' : 'No shipments yet.'}
     />
   );

@@ -48,7 +48,15 @@ export const fetchShipmentTracking = async (
 };
 
 export const fetchSellerShipments = async (
-    args: { status: ShipmentStatus | ''; carrier: CarrierCode | ''; searchQuery: string; page: number; limit: number },
+    args: {
+        status: ShipmentStatus | '';
+        carrier: CarrierCode | '';
+        searchQuery: string;
+        customer: string;
+        product: string;
+        page: number;
+        limit: number;
+    },
     accessToken: string,
 ): Promise<Paged<Shipment>> => {
     // GET /dashboard/shipments?page=1&limit=10&status=DELIVERED&carrier=SWIFT_POST&search=SP79
@@ -56,6 +64,8 @@ export const fetchSellerShipments = async (
     if (args.status) params.set('status', args.status);
     if (args.carrier) params.set('carrier', args.carrier);
     if (args.searchQuery.trim()) params.set('search', args.searchQuery.trim());
+    if (args.customer.trim()) params.set('customer', args.customer.trim());
+    if (args.product.trim()) params.set('product', args.product.trim());
 
     const res: { data: ServerPage<Shipment> } = await authRequest(
         `${SellerEndPoints.shipments}?${params}`,

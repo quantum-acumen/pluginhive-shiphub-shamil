@@ -5,7 +5,7 @@ const router = Router();
 
 router.get('/orders', getSellerItemSummary);
 
-// GET /dashboard/shipments?status=DELIVERED&carrier=SWIFT_POST&search=SP79&page=1&limit=20
+// GET /dashboard/shipments?status=DELIVERED&carrier=SWIFT_POST&search=SP79&customer=ravi&product=mug&page=1&limit=20
 router.get('/shipments', getSellerShipmentsList);
 
 export default router;

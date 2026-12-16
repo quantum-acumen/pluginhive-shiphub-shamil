@@ -10,6 +10,15 @@ export const findOrderById = (id) => {
     return Order.findOne({ id });
 }
 
+/** Customer and item name of one order item (nulls when not found), copied onto a new shipment. */
+export async function findOrderItemNames(orderId, itemId) {
+    const order = orderId
+        ? await Order.findOne({ id: orderId }, { customer: 1, items: 1 }).lean()
+        : null;
+    const item = order?.items?.find((i) => String(i.item_id) === String(itemId));
+    return { customer: order?.customer ?? null, itemName: item?.name ?? null };
+}
+
 export async function findAllOrders({
     filters = {}, 
     skip = 0, 

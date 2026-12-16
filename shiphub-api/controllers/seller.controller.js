@@ -36,7 +36,7 @@ export async function getSellerShipmentsList(req, res, next) {
             throw new HttpError(401, 'Unable to track authenitcated seller');
         }
 
-        const { status, carrier, search, page, limit } = req.query;
+        const { status, carrier, search, customer, product, page, limit } = req.query;
 
         const shipments = await getSellerShipments({
             sellerId,
@@ -44,6 +44,8 @@ export async function getSellerShipmentsList(req, res, next) {
                 status: typeof status === 'string' ? status : undefined,
                 carrier: typeof carrier === 'string' ? carrier : undefined,
                 search: typeof search === 'string' ? search : undefined,
+                customer: typeof customer === 'string' ? customer : undefined,
+                product: typeof product === 'string' ? product : undefined,
             },
             page,
             limit,
