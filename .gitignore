@@ -19,3 +19,6 @@ cookies.txt
 
 # untrack local pres folder
 pres/docs/architecture/alerting-evidence/
+
+# keep architecture docs local only
+docs/architecture/
