@@ -26,3 +26,23 @@ export const SHIPMENT_TRACKING_QUERY = /* GraphQL */ `
     }
   }
 `;
+
+export const SELLER_SHIPMENTS_QUERY = /* GraphQL */ `
+  query SellerShipments($filters: SellerShipmentFilter, $page: Int, $limit: Int) {
+    sellerShipments(filters: $filters, page: $page, limit: $limit) {
+      data {
+        id
+        shipmentReference
+        itemId
+        carrier
+        trackingNumber
+        status
+        carrierStatus
+        labelUrl
+        createdAt
+        updatedAt
+      }
+      pageInfo { page limit total totalPages }
+    }
+  }
+`;

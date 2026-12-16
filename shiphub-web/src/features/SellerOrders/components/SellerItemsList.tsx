@@ -20,7 +20,7 @@ export function SellerItemList({ rows, hasFilters, onViewRates,onViewShipment }:
             alert(" can't access shipment, right now, try again later !")
             return;
         }
-        console.log(item)
+        
         onViewShipment(item)
     }
 

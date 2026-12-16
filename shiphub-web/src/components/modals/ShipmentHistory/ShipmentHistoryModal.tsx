@@ -7,8 +7,11 @@ import type { SellerItem } from '@/types/seller.types';
 import { TrackingTimeline } from './TrackingTimeline';
 import styles from './ShipmentHistoryModal.module.css';
 
+// Only what the modal shows: an order item row or a shipment row both fit.
+export type ShipmentHistoryItem = Pick<SellerItem, 'item_id' | 'shipment'> & { name?: string };
+
 interface ShipmentHistoryModalProps {
-  item: SellerItem;
+  item: ShipmentHistoryItem;
   onClose: () => void;
   loading?: boolean;
 }
@@ -78,7 +81,7 @@ export function ShipmentHistoryModal({
               Shipment history
             </h2>
             <p>
-              {item.name} · {item.item_id}
+              {[item.name, item.item_id].filter(Boolean).join(' · ')}
             </p>
           </div>
 

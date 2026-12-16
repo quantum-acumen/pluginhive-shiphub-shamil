@@ -1,8 +1,8 @@
-import type { Shipment, ShipmentTracking } from '../types';
+import type { Shipment, ShipmentStatus, ShipmentTracking } from '../types';
 import { graphqlRequest } from '../http/graphql-client';
-import { SHIPMENTS_BY_ORDER_QUERY, SHIPMENT_TRACKING_QUERY } from '../graphql/shipments/queries';
+import { SELLER_SHIPMENTS_QUERY, SHIPMENTS_BY_ORDER_QUERY, SHIPMENT_TRACKING_QUERY } from '../graphql/shipments/queries';
 import { CREATE_SHIPMENT } from '../graphql/shipments/mutations';
-import { type Paged, idempotencyHeaders } from './shared';
+import { type Paged, type ServerPage, fromPage, idempotencyHeaders, orNull } from './shared';
 
 export const fetchShipmentsByOrder = async (args: {
   id: string;
@@ -43,4 +43,19 @@ export const fetchShipmentTracking = async (
     accessToken,
   );
   return res.shipmentTracking;
+};
+export const fetchSellerShipments = async (
+  args: { status: ShipmentStatus | ''; searchQuery: string; page: number; limit: number },
+  accessToken: string,
+): Promise<Paged<Shipment>> => {
+  const res = await graphqlRequest<{ sellerShipments: ServerPage<Shipment> }>(
+    SELLER_SHIPMENTS_QUERY,
+    {
+      filters: { status: orNull(args.status), search: orNull(args.searchQuery) },
+      page: args.page,
+      limit: args.limit,
+    },
+    accessToken,
+  );
+  return fromPage(res.sellerShipments);
 };

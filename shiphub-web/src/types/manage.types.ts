@@ -5,7 +5,8 @@ export type ManagePage =
   | ""
   | "dashboard"
   | "orders"
-  | "my-orders";
+  | "my-orders"
+  | "shipments";
 
 export interface ManageItem {
   id: string;
