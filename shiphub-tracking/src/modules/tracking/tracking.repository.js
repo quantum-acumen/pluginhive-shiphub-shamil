@@ -34,7 +34,7 @@ export async function saveTrackingEvent(event) {
                 event_id, shipment_id, status, description, location, occurred_at,
                 correlation_id
              ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-             ON CONFLICT (event_id) DO NOTHING
+             ON CONFLICT (shipment_id, event_id) DO NOTHING
              RETURNING event_id`,
             [
                 event.eventId,

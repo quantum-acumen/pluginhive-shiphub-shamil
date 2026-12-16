@@ -8,7 +8,7 @@
 | Synchronous read coupling | Every history view now makes one HTTP call to another service. | Read-only, internal network, bounded by the timeout, never on the purchase path. |
 | Refresh from carrier | `refresh: true` pulls events into the Order service only. | Status updates at once. The same scans reach the Tracking Service through the carrier's webhooks, so history catches up in seconds. |
 | Order service down | No new events. | Carrier webhooks are retried by the carrier outbox; Tracking keeps serving existing history. |
-| Duplicate messages | SQS is at-least-once. | `eventId` is the primary key of `tracking_events`; repeats are a no-op. |
+| Duplicate messages | SQS is at-least-once. | `(shipment_id, event_id)` is the primary key of `tracking_events`; a repeated event for the same shipment is a no-op. An event ID reused on another shipment is still stored. |
 | Out-of-order messages | An older scan arrives after a newer one. | The projection only updates when `occurredAt` is newer or equal. |
 | Dual publish | One queue publish succeeds and the other fails. | The API throws, so the carrier webhook is retried; consumers are idempotent so the retry is safe. |
 | Poison messages | An invalid message loops. | Invalid JSON or contract is a `PermanentError`: deleted and logged at once. Temporary failures retry with backoff and move to the queue's DLQ after `maxReceiveCount` (see `docs/architecture/events.md`). |

@@ -15,6 +15,7 @@ on:
       - iteration-5
       - iteration-7
       - iteration-8
+      - day-38
 
   workflow_dispatch:
 

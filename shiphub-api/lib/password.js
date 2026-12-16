@@ -1,5 +1,6 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import crypto from 'node:crypto';
 
 const scrypt = promisify(scryptCallback);
 const KEY_LENGTH = 64;
@@ -29,4 +30,23 @@ export async function verifyPassword(password, encoded) {
     } catch {
         return false;
     }
+}
+
+function getPrivateKey(rawPrivateKey) {
+    if (!rawPrivateKey) throw new Error('AUTH_PRIVATE_KEY_B64 is required');
+    return Buffer.from(rawPrivateKey, 'base64').toString('utf8');
+}
+
+export const getPublicKey = (privateKey) =>
+     crypto.createPublicKey(getPrivateKey(privateKey)).export({ type: 'spki', format: 'pem' });
+
+export function decryptPassword(encryptedB64, privateKey) {
+    const json = crypto.privateDecrypt(
+        { key: getPrivateKey(privateKey), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+        Buffer.from(encryptedB64, 'base64'),
+    ).toString('utf8');
+
+    const { password, ts } = JSON.parse(json);
+    if (Math.abs(Date.now() - ts) > 60_000) throw new Error('Encrypted password expired');
+    return password;
 }

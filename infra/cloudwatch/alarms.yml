@@ -13,10 +13,10 @@ Parameters:
     Description: Queue read by shiphub-tracking (SHIPMENT_TRACKING_QUEUE_URL)
   TrackingDlqName:
     Type: String
-    Default: tracking-result-queue-dlq
+    Default: tracking-result-dlqueue
   WebhookDlqName:
     Type: String
-    Default: shiphub-queue-dlq
+    Default: shiphub-dlqueue
     Description: DLQ of the queue read by shiphub-worker (SHIPMENT_WEBHOOK_QUEUE_URL)
   DepthThreshold:
     Type: Number

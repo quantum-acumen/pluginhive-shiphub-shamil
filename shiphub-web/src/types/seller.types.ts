@@ -21,3 +21,13 @@ export type SellerItem = OrderItem & {
   orderId: string;
   customer: string;
 };
+
+interface sellerItemSummaryByStatus {
+    status: string;
+    count: number;
+}
+
+export interface sellerItemSummary {
+    totalItems: number;
+    byStatus: sellerItemSummaryByStatus[];
+}

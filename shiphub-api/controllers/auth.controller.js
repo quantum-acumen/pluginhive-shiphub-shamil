@@ -13,6 +13,9 @@ import {
 } from '../lib/cookie.js';
 import { HttpError } from '../lib/http-error.js';
 import { logger } from '../lib/logger.js';
+import { decryptPassword } from '../lib/password.js';
+import { getPublicKey as publicKeyHelper } from '../lib/password.js';
+import { config } from '../config/config.js';
 
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
 
@@ -37,7 +40,9 @@ export async function loginController(req, res, next) {
             });
         }
 
-        const result = await login({ email, password });
+        let decryptedPassword = decryptPassword(req.body.password, config.authPrivateKey);
+
+        const result = await login({ email, password: decryptedPassword });
         
         setRefreshCookie(
             res,
@@ -141,6 +146,19 @@ export async function getCurrentUser(req, res, next) {
         });
 
     } catch (error) {
+        next(error);
+    }
+}
+
+export async function getPublicKey(req, res, next) {
+    try {
+       const publicKey = publicKeyHelper(config.authPrivateKey)
+        return res.status(200).json({ 
+            publicKey
+        });
+
+    } catch (error) {
+       logger.debug(error)
         next(error);
     }
 }

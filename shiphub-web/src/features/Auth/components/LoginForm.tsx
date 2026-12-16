@@ -6,6 +6,7 @@ import { TextField } from "@/components/ui/Field/TextField";
 import { Button } from "@/components/ui/Button/Button";
 
 import styles from "./LoginForm.module.css";
+import { encryptPassword } from "@/utils/encryptPassword";
 
 type AccountType = "ADMIN" | "SELLER";
 
@@ -53,7 +54,7 @@ export default function LoginForm() {
         setSubmitting(true);
 
         try {
-            const loggedInUser = await login(email.trim(), password);
+            const loggedInUser = await login(email.trim(), await encryptPassword(password));
             navigate(from ?? HOME[loggedInUser.role as AccountType], { replace: true });
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to sign in. Please try again.");

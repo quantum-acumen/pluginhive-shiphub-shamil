@@ -1,4 +1,5 @@
 import { requireRole } from "../../authorization/guards.js";
+import { summaryForSeller } from "../../models/read-models/orderStatusView.queries.js";
 import { getSellerItems } from "../../services/seller.service.js";
 import { validateReqBody } from "../../validators/req-body.validator.js";
 import { checkLimit } from "../validators/graphql-limit-validatoin.js";
@@ -18,6 +19,14 @@ export const SellerResolver = {
                 page,
                 limit
             })
+        },
+
+        sellerItemSummary: async (_, _args, ctx) => {
+            requireRole(ctx, ['SELLER']);
+
+            // sellerId comes from the authenticated user, never from args
+            const sellerId = ctx.user.sellerId;
+            return await summaryForSeller(sellerId)
         },
     }
 }

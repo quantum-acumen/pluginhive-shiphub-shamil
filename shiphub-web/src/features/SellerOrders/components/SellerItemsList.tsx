@@ -14,6 +14,16 @@ type SellerItemListProps = Readonly<{
 }>;
 
 export function SellerItemList({ rows, hasFilters, onViewRates,onViewShipment }: SellerItemListProps) {
+
+    const handleViewShipment = (item: SellerItem) => {
+        if(!item.shipment) {
+            alert(" can't access shipment, right now, try again later !")
+            return;
+        }
+        console.log(item)
+        onViewShipment(item)
+    }
+
     const columns: Column<SellerItem>[] = [
         { key: 'order', header: 'Order', cell: (i) => i.orderId },
         { key: 'customer', header: 'Customer', cell: (i) => i.customer },
@@ -30,7 +40,7 @@ export function SellerItemList({ rows, hasFilters, onViewRates,onViewShipment }:
             Shipping rates
           </Button>
         ):
-        (<Button variant="outline" size="sm" onClick={() => onViewShipment(i)}>
+        (<Button variant="outline" size="sm" onClick={() => handleViewShipment(i)}>
             View shipment history
         </Button> )
     },

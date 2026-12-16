@@ -1,10 +1,32 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 
 const BASE_URL = (
     process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000'
 ).replace(/\/$/, '');
 
 let accessToken;
+
+// /auth/login expects the password RSA-OAEP (SHA-256) encrypted with the
+// server's public key, as shiphub-web/src/utils/encryptPassword.ts does.
+async function encryptPassword(password) {
+    const keyResponse = await fetch(`${BASE_URL}/auth/public-key`, { method: 'POST' });
+    const keyBody = await keyResponse.json();
+    assert.equal(
+        keyResponse.status,
+        200,
+        `Fetching public key failed: ${JSON.stringify(keyBody)}`
+    );
+
+    return crypto.publicEncrypt(
+        {
+            key: keyBody.publicKey,
+            padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+            oaepHash: 'sha256',
+        },
+        Buffer.from(JSON.stringify({ password, ts: Date.now() })),
+    ).toString('base64');
+}
 
 export async function loginSeller() {
     const response = await fetch(`${BASE_URL}/auth/login`, {
@@ -14,7 +36,7 @@ export async function loginSeller() {
         },
         body: JSON.stringify({
             email: process.env.E2E_SELLER_EMAIL,
-            password: process.env.E2E_SELLER_PASSWORD,
+            password: await encryptPassword(process.env.E2E_SELLER_PASSWORD),
         }),
     });
     const body = await response.json();
