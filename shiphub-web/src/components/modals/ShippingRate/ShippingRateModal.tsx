@@ -51,19 +51,25 @@ export function ShippingRatesModal({ item, onClose, onPurchased }: Props) {
   const failedCarriers = (search?.results ?? []).filter((r) => r.status !== 'SUCCESS');
 
   const handleBuy = async (rate: CarrierRate) => {
-    if (buyingId) return;
-    let key = keys.current.get(rate.quoteId);
-    if (!key) {
-      key = crypto.randomUUID();
-      keys.current.set(rate.quoteId, key);
-    }
-    setBuyingId(rate.quoteId);
-    const result = await purchase.run({ quoteId: rate.quoteId, idempotencyKey: key }, accessToken!);
-    setBuyingId(null);
-    if (result) {
-      setLabel(result);
-      onPurchased(result.itemId, result.status);
-    }
+        if (buyingId) return;
+        
+        let key = keys.current.get(rate.quoteId);
+        
+        if (!key) {
+            key = crypto.randomUUID();
+            keys.current.set(rate.quoteId, key);
+        }
+        
+        setBuyingId(rate.quoteId);
+        
+        const result = await purchase.run({ quoteId: rate.quoteId, idempotencyKey: key }, accessToken!);
+        
+        setBuyingId(null);
+        
+        if (result) {
+            setLabel(result);
+            onPurchased(result.itemId, result.status);
+        }
   };
 
   // success view

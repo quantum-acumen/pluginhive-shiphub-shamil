@@ -217,6 +217,42 @@ export function recordCacheInvalidation(cache, reason, keys = 1) {
 
 // ---- Exposition ---------------------------------------------------------
 
+// ---- CQRS projections -----------------------------------------------------
+
+const PROJECTION_EVENT_TYPES = new Set(['OrderCreated', 'ShipmentStatusChanged']);
+const projectionEventLabel = (type) => (PROJECTION_EVENT_TYPES.has(type) ? type : 'unknown');
+
+export const projectionLagSeconds = new client.Gauge({
+    name: 'shiphub_projection_lag_seconds',
+    help: 'Lag of the last event applied to a read model, in seconds',
+    labelNames: ['projection'],
+    registers: [registry],
+});
+
+export const projectionLagDuration = new client.Histogram({
+    name: 'shiphub_projection_lag_duration_seconds',
+    help: 'Distribution of projection lag, in seconds',
+    labelNames: ['projection'],
+    buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120],
+    registers: [registry],
+});
+
+// outcome: applied | stale_skipped | ignored | failure
+export const projectionEventsTotal = new client.Counter({
+    name: 'shiphub_projection_events_total',
+    help: 'Events handled by a projection, by outcome',
+    labelNames: ['projection', 'event_type', 'outcome'],
+    registers: [registry],
+});
+
+export function recordProjection(projection, eventType, outcome, lagSeconds) {
+    projectionEventsTotal.inc({ projection, event_type: projectionEventLabel(eventType), outcome });
+    if (Number.isFinite(lagSeconds) && lagSeconds >= 0) {
+        projectionLagSeconds.set({ projection }, lagSeconds);
+        projectionLagDuration.observe({ projection }, lagSeconds);
+    }
+}
+
 export async function metricsHandler(_req, res) {
     try {
         res.setHeader('Content-Type', registry.contentType);

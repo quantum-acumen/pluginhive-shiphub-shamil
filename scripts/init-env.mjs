@@ -10,7 +10,7 @@ const SECRET_FILES = [
   'pg_root_pass', 'mongo_root_pass', 'jwt_secret',
   'mock_express_api_key', 'swift_post_api_key',
   'mock_express_webhook_secret', 'swift_post_webhook_secret',
-  'aws_access_key', 'aws_secret_key', 
+  'aws_access_key', 'aws_secret_key', 'auth_private_key_b64'
 ];
 
 const ENV_MAPPINGS = [
@@ -34,6 +34,17 @@ function generatePassword(bytes = 18) {
     return crypto.randomBytes(bytes).toString('base64url');
 }
 
+// lib/password.js base64-decodes this secret and uses it as a PEM RSA private
+// key, so it cannot be a random string like the other secrets.
+function generateRsaPrivateKeyB64() {
+    const { privateKey } = crypto.generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+    });
+    return Buffer.from(privateKey, 'utf8').toString('base64');
+}
+
 function initSecrets() {
     fs.mkdirSync(SECRETS_DIR, { recursive: true });
 
@@ -44,7 +55,8 @@ function initSecrets() {
             continue;
         }
 
-        fs.writeFileSync(filePath, generatePassword(), { mode: 0o600 });
+        const value = name === 'auth_private_key_b64' ? generateRsaPrivateKeyB64() : generatePassword();
+        fs.writeFileSync(filePath, value, { mode: 0o600 });
         console.log(`✅ Created secrets/${name}`);
     }
 }

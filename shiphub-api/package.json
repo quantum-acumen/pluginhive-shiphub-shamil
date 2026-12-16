@@ -15,7 +15,7 @@
     "shiphub-test": "node --test tests/unit-test.js",
     "db:explain": "node --env-file=.env scripts/explain-query.js",
     "db:seed": "node seeders/index.js",
-    "db:order-migrate": "node --env-file=.env  migrations/backfill-order-priority.js",
+    "db:rebuild-view": "node scripts/backfill-order-status-view.js",
     "db:migrate-pg": "node scripts/migrate.js",
     "up": "docker compose up -d --build"
   },

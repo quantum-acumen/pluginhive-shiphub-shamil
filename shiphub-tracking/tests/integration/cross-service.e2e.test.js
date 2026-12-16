@@ -9,7 +9,7 @@
 // Set E2E_REQUIRE_CROSS_SERVICE=1 to fail instead of skip when not configured.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, publicEncrypt, constants } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const API = (process.env.E2E_BASE_URL ?? '').replace(/\/$/, '');
@@ -38,11 +38,26 @@ function compose(...args) {
     return execFileSync('docker', ['compose', '-p', PROJECT, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+// /auth/login expects the password RSA-OAEP (SHA-256) encrypted with the
+// API's public key, as the web app does.
+async function encryptPassword(password) {
+    const res = await fetch(`${API}/auth/public-key`, { method: 'POST' });
+    assert.equal(res.status, 200, 'fetching public key failed');
+    const { publicKey } = await res.json();
+    return publicEncrypt(
+        { key: publicKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+        Buffer.from(JSON.stringify({ password, ts: Date.now() })),
+    ).toString('base64');
+}
+
 async function login() {
     const res = await fetch(`${API}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: process.env.E2E_SELLER_EMAIL, password: process.env.E2E_SELLER_PASSWORD }),
+        body: JSON.stringify({
+            email: process.env.E2E_SELLER_EMAIL,
+            password: await encryptPassword(process.env.E2E_SELLER_PASSWORD),
+        }),
     });
     assert.equal(res.status, 200, 'seller login failed');
     return (await res.json()).data.accessToken;

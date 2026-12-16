@@ -49,13 +49,13 @@ so a failure in one consumer never mixes with the other's:
 
 | Source queue (env var) | Consumer | DLQ | `maxReceiveCount` | Visibility timeout | Retention (source / DLQ) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `shiphub-queue` (`SHIPMENT_WEBHOOK_QUEUE_URL`) | `shiphub-worker` (API worker) | `shiphub-queue-dlq` | 5 | 30 s default; the worker sets 10–120 s per retry | 4 days / 14 days |
-| `tracking-result-queue` (`SHIPMENT_TRACKING_QUEUE_URL`) | `tracking-worker` | `tracking-result-queue-dlq` | 5 | 30 s default; the worker sets 10–120 s per retry | 4 days / 14 days |
+| `shiphub-queue` (`SHIPMENT_WEBHOOK_QUEUE_URL`) | `shiphub-worker` (API worker) | `shiphub-dlqueue` | 3 | 30 s default; the worker sets 10–120 s per retry | 4 days / 4 days |
+| `tracking-result-queue` (`SHIPMENT_TRACKING_QUEUE_URL`) | `tracking-worker` | `tracking-result-dlqueue` | 10 | 30 s default; the worker sets 10–120 s per retry | 4 days / 4 days |
 
 Redrive policy on each source queue:
 
 ```json
-{ "deadLetterTargetArn": "arn:aws:sqs:<region>:<account>:<queue>-dlq", "maxReceiveCount": "5" }
+{ "deadLetterTargetArn": "arn:aws:sqs:<region>:<account>:tracking-result-dlqueue", "maxReceiveCount": 10 }
 ```
 
 - Only temporary failures reach a DLQ. Permanent ones (bad JSON, wrong contract, unknown shipment)

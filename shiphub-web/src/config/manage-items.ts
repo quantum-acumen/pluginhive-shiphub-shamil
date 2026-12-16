@@ -1,15 +1,33 @@
-import type { ManageItem } from "../types/manage.types";
+import type { ManageItem, ManagePage } from "../types/manage.types";
+
+
+
+export const PAGE_ROUTES: { path: string; page: ManagePage }[] = [
+    { path: "/orders",    page: "orders" },
+    { path: "/my-orders", page: "my-orders" },
+    { path: "/dashboard", page: "dashboard" },
+];
+
 
 export const MANAGE_ITEMS: ManageItem[] = [
   // Dashboard
+  {
+    id: "admin_dashboard",
+    type: "navlink",
+    title: "Dashboard",
+    description: "View your workspace overview.",
+    roles: ["ADMIN"],
+    pages: ["orders"],
+    href: "/",
+  },
   {
     id: "dashboard",
     type: "navlink",
     title: "Dashboard",
     description: "View your workspace overview.",
-    roles: ["ADMIN", "SELLER"],
-    pages: ["dashboard", "my-orders", "orders"],
-    href: "/",
+    roles: ["SELLER"],
+    pages: ["my-orders", "orders", ""],
+    href: "/dashboard",
   },
 
   // Orders
@@ -19,7 +37,7 @@ export const MANAGE_ITEMS: ManageItem[] = [
     title: "Orders",
     description: "View and manage orders.",
     roles: ["ADMIN" ],
-    pages: ["orders", "dashboard"],
+    pages: ["dashboard", ""],
     href: "/orders",
   },
 
@@ -30,7 +48,7 @@ export const MANAGE_ITEMS: ManageItem[] = [
     title: "My Orders",
     description: "Manage My Orders.",
     roles: ["SELLER"],
-    pages: ["my-orders", "dashboard",],
+    pages: ["dashboard",""],
     href: "/my-orders",
   },
 
@@ -41,7 +59,7 @@ export const MANAGE_ITEMS: ManageItem[] = [
     title: "Logout",
     description: "Sign out of your ShipHub account.",
     roles: ["ADMIN", "SELLER"],
-    pages: ["dashboard", "orders", "my-orders"],
+    pages: ["dashboard", "orders", "my-orders", ""],
     variant: "danger",
   },
 ];

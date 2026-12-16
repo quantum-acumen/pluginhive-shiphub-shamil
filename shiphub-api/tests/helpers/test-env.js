@@ -13,6 +13,7 @@ const defaults = {
     AWS_ACCESS_KEY_ID: 'test-dummy-value-not-a-real-secret-0000',
     AWS_SECRET_ACCESS_KEY: 'test-dummy-value-not-a-real-secret-0000',
     INTERNAL_API_KEY: 'test-dummy-value-not-a-real-secret-0000',
+    AUTH_PRIVATE_KEY: 'test-dummy-value-not-a-real-secret-0000',
     // Never reach a real carrier from a unit test.
     MOCK_EXPRESS_URL: 'http://127.0.0.1:9',
     SWIFT_POST_URL: 'http://127.0.0.1:9',
