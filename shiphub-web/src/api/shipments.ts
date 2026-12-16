@@ -1,8 +1,10 @@
-import type { Shipment, ShipmentStatus, ShipmentTracking } from '../types';
+import type { CarrierCode, Shipment, ShipmentStatus, ShipmentTracking } from '../types';
 import { graphqlRequest } from '../http/graphql-client';
-import { SELLER_SHIPMENTS_QUERY, SHIPMENTS_BY_ORDER_QUERY, SHIPMENT_TRACKING_QUERY } from '../graphql/shipments/queries';
+import { SHIPMENTS_BY_ORDER_QUERY, SHIPMENT_TRACKING_QUERY } from '../graphql/shipments/queries';
 import { CREATE_SHIPMENT } from '../graphql/shipments/mutations';
-import { type Paged, type ServerPage, fromPage, idempotencyHeaders, orNull } from './shared';
+import { type Paged, type ServerPage, fromPage, idempotencyHeaders } from './shared';
+import { SellerEndPoints } from './endpoints/sellerEndPonts';
+import { authRequest } from '@/http/http-client';
 
 export const fetchShipmentsByOrder = async (args: {
   id: string;
@@ -34,28 +36,30 @@ accessToken: string) => {
 };
 
 export const fetchShipmentTracking = async (
-  args: { shipmentId: string; refresh?: boolean },
-  accessToken: string,
+    args: { shipmentId: string; refresh?: boolean },
+    accessToken: string,
 ): Promise<ShipmentTracking> => {
-  const res = await graphqlRequest<{ shipmentTracking: ShipmentTracking }>(
-    SHIPMENT_TRACKING_QUERY,
-    { shipmentId: args.shipmentId, refresh: args.refresh ?? false },
-    accessToken,
-  );
-  return res.shipmentTracking;
+    const res = await graphqlRequest<{ shipmentTracking: ShipmentTracking }>(
+        SHIPMENT_TRACKING_QUERY,
+        { shipmentId: args.shipmentId, refresh: args.refresh ?? false },
+        accessToken,
+    );
+    return res.shipmentTracking;
 };
+
 export const fetchSellerShipments = async (
-  args: { status: ShipmentStatus | ''; searchQuery: string; page: number; limit: number },
-  accessToken: string,
+    args: { status: ShipmentStatus | ''; carrier: CarrierCode | ''; searchQuery: string; page: number; limit: number },
+    accessToken: string,
 ): Promise<Paged<Shipment>> => {
-  const res = await graphqlRequest<{ sellerShipments: ServerPage<Shipment> }>(
-    SELLER_SHIPMENTS_QUERY,
-    {
-      filters: { status: orNull(args.status), search: orNull(args.searchQuery) },
-      page: args.page,
-      limit: args.limit,
-    },
-    accessToken,
-  );
-  return fromPage(res.sellerShipments);
+    // GET /dashboard/shipments?page=1&limit=10&status=DELIVERED&carrier=SWIFT_POST&search=SP79
+    const params = new URLSearchParams({ page: String(args.page), limit: String(args.limit) });
+    if (args.status) params.set('status', args.status);
+    if (args.carrier) params.set('carrier', args.carrier);
+    if (args.searchQuery.trim()) params.set('search', args.searchQuery.trim());
+
+    const res: { data: ServerPage<Shipment> } = await authRequest(
+        `${SellerEndPoints.shipments}?${params}`,
+        accessToken,
+    );
+    return fromPage(res.data);
 };

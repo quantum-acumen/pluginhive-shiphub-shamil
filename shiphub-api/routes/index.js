@@ -19,6 +19,13 @@ app.use('/dashboard',
     sellerDashboardRouter
 );
 
+// for project submission, search endpoint required, point to same set of handlers as /dashboard
+app.use('/search', 
+    authenticate, 
+    authorize('SELLER'), 
+    sellerDashboardRouter
+);
+
 
 
 export default app;

@@ -887,3 +887,39 @@ export const markShipmentBookingOutcome = invalidatingWrite(markShipmentBookingO
 export const updateShipmentTracking = invalidatingWrite(updateShipmentTrackingImpl);
 export const applyCarrierWebhookEvent = invalidatingWrite(applyCarrierWebhookEventImpl);
 export const saveShipmentLabel = invalidatingWrite(saveShipmentLabelImpl);
+
+/**
+ * One page of a seller's shipments, newest first. `status` and `carrier`
+ * filter exactly; `search` matches tracking number, item ID or order ID.
+ */
+export async function findShipmentsForSeller({ sellerId, status, carrier, search, limit, offset }) {
+    const { rows } = await pool.query(
+        `
+        SELECT
+            s.*,
+            q.carrier_name,
+            q.service_name,
+            COUNT(*) OVER () AS total_count
+        FROM shipments s
+        JOIN shipping_quotes q
+            ON q.quote_id = s.quote_id
+        WHERE s.seller_id = $1
+          AND ($2::varchar IS NULL OR s.status = $2)
+          AND ($3::varchar IS NULL OR s.carrier_code = $3)
+          AND (
+                $4::varchar IS NULL
+                OR s.tracking_number ILIKE $4
+                OR s.item_id ILIKE $4
+                OR s.order_id ILIKE $4
+          )
+        ORDER BY s.created_at DESC, s.id DESC
+        LIMIT $5 OFFSET $6
+        `,
+        [String(sellerId), status ?? null, carrier ?? null, search ? `%${search}%` : null, limit, offset]
+    );
+
+    return {
+        rows: await Promise.all(rows.map(mapShipment)),
+        total: rows.length ? Number(rows[0].total_count) : 0,
+    };
+}

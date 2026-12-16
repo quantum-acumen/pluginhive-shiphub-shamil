@@ -1,4 +1,4 @@
-import type { ShipmentStatus } from '@/types/shipment.types';
+import type { CarrierCode, ShipmentStatus } from '@/types/shipment.types';
 import { TextField } from '@/components/ui/Field/TextField';
 import { SelectField, type Option } from '@/components/ui/Field/SelectField';
 import styles from './SellerShipmentsToolbar.module.css';
@@ -18,18 +18,27 @@ const STATUS_OPTIONS: Option<ShipmentStatus>[] = (
   ] as const
 ).map((s) => ({ value: s, label: s }));
 
+const CARRIER_OPTIONS: Option<CarrierCode>[] = [
+  { value: 'MOCK_EXPRESS', label: 'Mock Express' },
+  { value: 'SWIFT_POST', label: 'Swift Post' },
+];
+
 interface Props {
   search: string;
   status: ShipmentStatus | '';
+  carrier: CarrierCode | '';
   onSearchChange: (value: string) => void;
   onStatusChange: (value: ShipmentStatus | '') => void;
+  onCarrierChange: (value: CarrierCode | '') => void;
 }
 
 export function SellerShipmentsToolbar({
   search,
   status,
+  carrier,
   onSearchChange,
   onStatusChange,
+  onCarrierChange,
 }: Readonly<Props>) {
   return (
     <div className={styles.toolbar} role="search">
@@ -50,6 +59,15 @@ export function SellerShipmentsToolbar({
         value={status}
         options={STATUS_OPTIONS}
         onChange={onStatusChange}
+      />
+      <SelectField
+        label="Filter by carrier"
+        hideLabel
+        className={styles.filter}
+        emptyLabel="All carriers"
+        value={carrier}
+        options={CARRIER_OPTIONS}
+        onChange={onCarrierChange}
       />
     </div>
   );

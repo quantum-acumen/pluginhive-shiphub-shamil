@@ -2,6 +2,7 @@ import { HttpError } from '../lib/http-error.js';
 import { buildPaginatedResponse } from '../utils/pagination.js';
 import { findPaginatedItemsBySeller } from '../repositories/seller.repositories.js'
 import { escapeRegex } from '../lib/regex.js'
+import { findShipmentsForSeller } from '../repositories/shipment.repository.js';
 import {
   findSellersWithPickupCount,
   findSellersWithoutPickupAddresses,
@@ -115,3 +116,42 @@ export async function getSellersByIds(ids = []) {
     return numericIds.map((id) => sellerById.get(id) ?? null);
 }
 
+
+export async function getSellerShipments({
+  sellerId,
+  filters = {},
+  page = 1,
+  limit = 20,
+}) {
+    const safeSellerId = Number(sellerId);
+    if (!Number.isInteger(safeSellerId) || safeSellerId <= 0) {
+        throw HttpError.badRequest('sellerId must be a positive integer', {
+        code: 'BAD_USER_INPUT',
+        details: { sellerId: 'must be a positive integer' },
+        });
+    }
+
+    const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
+
+    const status = filters.status ? String(filters.status).trim().toUpperCase() : null;
+    const carrier = filters.carrier ? String(filters.carrier).trim().toUpperCase() : null;
+    // Escape LIKE wildcards so the search is matched as plain text.
+    const search = filters.search?.trim().replace(/[\\%_]/g, '\\$&') || null;
+
+    const { rows, total } = await findShipmentsForSeller({
+        sellerId: safeSellerId,
+        status,
+        carrier,
+        search,
+        limit: safeLimit,
+        offset: (safePage - 1) * safeLimit,
+    });
+
+    return buildPaginatedResponse({
+        data: rows,
+        total,
+        page: safePage,
+        limit: safeLimit,
+    });
+}

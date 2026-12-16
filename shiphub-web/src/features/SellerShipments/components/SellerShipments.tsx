@@ -6,7 +6,7 @@ import { AsyncState } from '@/components/ui/AsyncState/AsyncState';
 import { Pagination } from '@/components/ui/Button/Pagination';
 import { ShipmentHistoryModal } from '@/components/modals/ShipmentHistory/ShipmentHistoryModal';
 import { fetchSellerShipments } from '@/api/shipments';
-import type { Shipment, ShipmentStatus } from '@/types/shipment.types';
+import type { CarrierCode, Shipment, ShipmentStatus } from '@/types/shipment.types';
 import { SellerShipmentsList } from './SellerShipmentsList';
 import { SellerShipmentsToolbar } from './SellerShipmentsToolbar';
 import styles from './SellerShipments.module.css';
@@ -15,6 +15,7 @@ export function SellerShipments() {
   const { accessToken } = useAuth();
 
   const [status, setStatus] = useState<ShipmentStatus | ''>('');
+  const [carrier, setCarrier] = useState<CarrierCode | ''>('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -23,7 +24,7 @@ export function SellerShipments() {
   const debouncedSearch = useDebouncedValue(search, 400);
 
   // back to page 1 when filters change (same pattern as SellerOrders, no extra request)
-  const filterKey = `${status}|${debouncedSearch}`;
+  const filterKey = `${status}|${carrier}|${debouncedSearch}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
@@ -31,12 +32,12 @@ export function SellerShipments() {
   }
 
   const shipmentsQuery = useAsync(fetchSellerShipments, {
-    auto: [{ status, searchQuery: debouncedSearch, page, limit }, accessToken!],
+    auto: [{ status, carrier, searchQuery: debouncedSearch, page, limit }, accessToken!],
   });
 
   const result = shipmentsQuery.data;
   const rows = result?.data ?? [];
-  const hasFilters = Boolean(search || status);
+  const hasFilters = Boolean(search || status || carrier);
 
   const handleLimitChange = (next: number) => {
     setLimit(next);
@@ -51,8 +52,10 @@ export function SellerShipments() {
         <SellerShipmentsToolbar
           search={search}
           status={status}
+          carrier={carrier}
           onSearchChange={setSearch}
           onStatusChange={setStatus}
+          onCarrierChange={setCarrier}
         />
       </header>
 
