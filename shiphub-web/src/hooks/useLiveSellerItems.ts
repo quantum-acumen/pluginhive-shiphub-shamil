@@ -64,12 +64,11 @@ export function useLiveSellerItems(
             ...row,
             ...patches[row.item_id],
             }))
-            // .filter(
-            // (row) =>
-            //     !activeStatusFilter ||
-            //     row.status === activeStatusFilter
-            // ),
-            ,
+            .filter(
+            (row) =>
+                !activeStatusFilter ||
+                row.status === activeStatusFilter
+            ),
         [serverRows, patches, activeStatusFilter]
     );
 }

@@ -5,6 +5,7 @@ node modules/
 .env.*
 shiphub/node_modules/
 **/node_modules/
+pres/
 
 /secrets/
 
