@@ -1,6 +1,6 @@
-Captured 2026-12-16T10:08:23.312Z
+Captured 2026-12-17T04:20:42.111Z  (seller 2)
 
-===== Index mapping (text = searched by words, keyword = exact filters/IDs) =====
+===== 0. Index mapping (text = searched by words/typos, keyword = exact filters and IDs) =====
 {
   "dynamic": "strict",
   "properties": {
@@ -70,57 +70,224 @@ Captured 2026-12-16T10:08:23.312Z
   }
 }
 
-===== Document count =====
+===== 0. Document count (one document per order) =====
+20000
+
+===== 0. GET /orders/_doc/ORD-000001: the document ID is the order ID =====
 {
-  "count": 5000,
-  "_shards": {
-    "total": 1,
-    "successful": 1,
-    "skipped": 0,
-    "failed": 0
+  "_id": "ORD-000001",
+  "idEqualsOrderId": true,
+  "_source": {
+    "orderId": "ORD-000001",
+    "sellerIds": [
+      "2"
+    ],
+    "items": [
+      {
+        "itemId": "11}",
+        "carrier": "SWIFT_POST",
+        "sellerId": "2",
+        "shipmentId": "SHIP-77e63c35-d956-4f63-8c58-4237b2a5fec5",
+        "trackingNumber": "SPEA22DACE2FBE",
+        "status": "DELIVERED",
+        "shipmentStatus": "DELIVERED",
+        "statusEventAt": "2026-12-17T03:57:02.356Z",
+        "name": "Product 1-1"
+      }
+    ],
+    "updatedAt": "2026-12-17T03:57:02.356Z",
+    "createdAt": "2026-12-17T03:25:04.839Z",
+    "channel": "web",
+    "priority": "low",
+    "customer": "Customer 1"
   }
 }
 
-===== Sample document, _id = ORD-000001 (the order ID) =====
+===== 1a. Filter search through the API (filters only -> MongoDB) =====
 {
-  "createdAt": "2026-12-16T07:35:53.247Z",
-  "orderId": "ORD-000001",
-  "channel": "web",
-  "sellerIds": [
-    "2"
-  ],
-  "priority": "low",
-  "items": [
+  "request": "GET /search/orders?limit=5&status=IN_TRANSIT&carrier=SWIFT_POST&from=2026-10-18&to=2026-12-17",
+  "httpStatus": 200,
+  "ms": 42,
+  "source": "database",
+  "pageInfo": {
+    "page": 1,
+    "total": 380,
+    "totalPages": 76,
+    "limit": 5
+  },
+  "rows": [
     {
-      "itemId": "11}",
-      "sellerId": "2",
-      "name": "Product 1-1",
-      "status": "DELIVERED",
-      "statusEventAt": "2026-12-16T10:05:52.031Z",
+      "orderId": "DEMO-000003",
+      "itemId": "DEMO-000003-1",
+      "date": "2026-12-17",
+      "customer": "Kavya Pillai",
+      "product": "Leather T-Shirt",
+      "status": "IN_TRANSIT",
       "carrier": "SWIFT_POST",
-      "shipmentId": "4d2b1d0d-7b75-4d59-af2c-ca0895252e20",
-      "trackingNumber": "SP7DD8038CB1F4",
-      "shipmentStatus": "DELIVERED"
+      "trackingNumber": "SP3638403AE159"
+    },
+    {
+      "orderId": "DEMO-000006",
+      "itemId": "DEMO-000006-2",
+      "date": "2026-12-17",
+      "customer": "Alice Thomas",
+      "product": "Organic Scarf",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP60BA557648A3"
+    },
+    {
+      "orderId": "DEMO-000014",
+      "itemId": "DEMO-000014-2",
+      "date": "2026-12-17",
+      "customer": "Yusuf Williams",
+      "product": "Leather Backpack",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP03BACDCACF00"
+    },
+    {
+      "orderId": "DEMO-000018",
+      "itemId": "DEMO-000018-2",
+      "date": "2026-12-16",
+      "customer": "Omar Garcia",
+      "product": "Organic Backpack",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SPF3AFEB274200"
+    },
+    {
+      "orderId": "DEMO-000047",
+      "itemId": "DEMO-000047-1",
+      "date": "2026-12-16",
+      "customer": "Gabriel Mathew",
+      "product": "Leather Coffee Mug",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP039BCB7D7E33"
     }
-  ],
-  "customer": "Customer 1",
-  "updatedAt": "2026-12-16T10:05:52.031Z"
+  ]
 }
 
-===== 1. Filter search: params =====
+===== 1b. MongoDB explain("executionStats") of that query =====
 {
-  "sellerId": "2",
-  "status": "DELIVERED",
-  "carrier": "SWIFT_POST",
-  "page": 1,
-  "limit": 5
+  "filter": {
+    "$and": [
+      {
+        "items": {
+          "$elemMatch": {
+            "sellerId": "2",
+            "status": "IN_TRANSIT",
+            "carrier": "SWIFT_POST"
+          }
+        }
+      },
+      {
+        "createdAt": {
+          "$gte": "2026-10-18T00:00:00.000Z",
+          "$lt": "2026-12-18T00:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "winningPlan": {
+    "isCached": false,
+    "stage": "LIMIT",
+    "limitAmount": 5,
+    "inputStage": {
+      "stage": "PROJECTION_SIMPLE",
+      "transformBy": {
+        "_id": 1,
+        "createdAt": 1,
+        "customer": 1,
+        "items": 1
+      },
+      "inputStage": {
+        "stage": "FETCH",
+        "filter": {
+          "items": {
+            "$elemMatch": {
+              "$and": [
+                {
+                  "sellerId": {
+                    "$eq": "2"
+                  }
+                },
+                {
+                  "status": {
+                    "$eq": "IN_TRANSIT"
+                  }
+                },
+                {
+                  "carrier": {
+                    "$eq": "SWIFT_POST"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "nss": "shiphub.order_status_view",
+        "inputStage": {
+          "stage": "IXSCAN",
+          "nss": "shiphub.order_status_view",
+          "keyPattern": {
+            "items.sellerId": 1,
+            "items.status": 1,
+            "createdAt": -1,
+            "_id": -1
+          },
+          "indexName": "seller_status_created",
+          "isMultiKey": true,
+          "multiKeyPaths": {
+            "items.sellerId": [
+              "items"
+            ],
+            "items.status": [
+              "items"
+            ],
+            "createdAt": [],
+            "_id": []
+          },
+          "isUnique": false,
+          "isSparse": false,
+          "isPartial": false,
+          "indexVersion": 2,
+          "direction": "forward",
+          "indexBounds": {
+            "items.sellerId": [
+              "[\"2\", \"2\"]"
+            ],
+            "items.status": [
+              "[\"IN_TRANSIT\", \"IN_TRANSIT\"]"
+            ],
+            "createdAt": [
+              "(new Date(1797552000000), new Date(1792281600000)]"
+            ],
+            "_id": [
+              "[MaxKey, MinKey]"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "rejectedPlans": 4,
+  "executionStats": {
+    "nReturned": 5,
+    "totalKeysExamined": 7,
+    "totalDocsExamined": 7,
+    "executionTimeMillis": 8
+  },
+  "note": "before/after index comparison for every filter: evidence/seller-items-explain.txt"
 }
 
-===== 1. Filter search: OpenSearch request =====
+===== 1c. OpenSearch: filters + free text "mug": request =====
 {
   "from": 0,
-  "size": 5,
+  "size": 3,
   "track_total_hits": true,
+  "_source": false,
   "query": {
     "bool": {
       "filter": [
@@ -142,7 +309,7 @@ Captured 2026-12-16T10:08:23.312Z
                   },
                   {
                     "term": {
-                      "items.status": "DELIVERED"
+                      "items.status": "IN_TRANSIT"
                     }
                   },
                   {
@@ -152,51 +319,288 @@ Captured 2026-12-16T10:08:23.312Z
                   }
                 ]
               }
+            },
+            "inner_hits": {
+              "name": "items",
+              "size": 100,
+              "_source": false,
+              "docvalue_fields": [
+                "items.itemId"
+              ]
+            }
+          }
+        },
+        {
+          "range": {
+            "createdAt": {
+              "gte": "2026-10-18||/d",
+              "lte": "2026-12-17||/d",
+              "format": "yyyy-MM-dd",
+              "time_zone": "UTC"
             }
           }
         }
       ],
-      "must": []
+      "must": [
+        {
+          "bool": {
+            "minimum_should_match": 1,
+            "should": [
+              {
+                "match": {
+                  "customer": {
+                    "query": "mug",
+                    "operator": "and",
+                    "fuzziness": "AUTO",
+                    "boost": 2,
+                    "_name": "customer_text"
+                  }
+                }
+              },
+              {
+                "wildcard": {
+                  "orderId": {
+                    "value": "*mug*",
+                    "case_insensitive": true,
+                    "_name": "order_id_text"
+                  }
+                }
+              },
+              {
+                "nested": {
+                  "path": "items",
+                  "score_mode": "max",
+                  "query": {
+                    "bool": {
+                      "filter": [
+                        {
+                          "term": {
+                            "items.sellerId": "2"
+                          }
+                        },
+                        {
+                          "term": {
+                            "items.status": "IN_TRANSIT"
+                          }
+                        },
+                        {
+                          "term": {
+                            "items.carrier": "SWIFT_POST"
+                          }
+                        }
+                      ],
+                      "minimum_should_match": 1,
+                      "should": [
+                        {
+                          "match": {
+                            "items.name": {
+                              "query": "mug",
+                              "operator": "and",
+                              "fuzziness": "AUTO"
+                            }
+                          }
+                        },
+                        {
+                          "wildcard": {
+                            "items.trackingNumber": {
+                              "value": "*mug*",
+                              "case_insensitive": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "inner_hits": {
+                    "name": "text_items",
+                    "size": 100,
+                    "_source": false,
+                    "docvalue_fields": [
+                      "items.itemId"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   },
   "sort": [
-    {
-      "_score": "desc"
-    },
     {
       "createdAt": "desc"
     },
     {
       "orderId": "desc"
     }
-  ],
-  "explain": true
+  ]
 }
 
-===== 1. Filter search: result =====
+===== 1c. OpenSearch: result =====
 {
-  "took_ms": 13,
-  "total": 1,
+  "took_ms": 552,
+  "total": 39,
   "hits": [
     {
-      "_id": "ORD-000001",
-      "customer": "Customer 1",
-      "sellerItems": [
-        {
-          "itemId": "11}",
-          "status": "DELIVERED",
-          "carrier": "SWIFT_POST"
-        }
+      "_id": "DEMO-000047",
+      "matched_queries": [],
+      "text_items": [
+        "DEMO-000047-1"
+      ]
+    },
+    {
+      "_id": "DEMO-000051",
+      "matched_queries": [],
+      "text_items": [
+        "DEMO-000051-1"
+      ]
+    },
+    {
+      "_id": "DEMO-000187",
+      "matched_queries": [],
+      "text_items": [
+        "DEMO-000187-1"
       ]
     }
   ]
 }
 
-===== 1. Filter search: explain() of the first hit =====
+===== 1c. OpenSearch explain() of the first hit (filters are non-scoring; the score comes from the text) =====
 {
-  "value": 0,
+  "value": 2.9056878,
   "description": "sum of:",
   "details": [
+    {
+      "value": 2.9056878,
+      "description": "sum of:",
+      "details": [
+        {
+          "value": 2.9056878,
+          "description": "Score based on 1 child docs in range from 6311 to 6311, using score mode Max",
+          "details": [
+            {
+              "value": 2.9056878,
+              "description": "sum of:",
+              "details": [
+                {
+                  "value": 2.9056878,
+                  "description": "weight(items.name:mug in 6311) [PerFieldSimilarity], result of:",
+                  "details": [
+                    {
+                      "value": 2.9056878,
+                      "description": "score(freq=1.0), computed as boost * idf * tf from:",
+                      "details": [
+                        {
+                          "value": 2.2,
+                          "description": "boost",
+                          "details": []
+                        },
+                        {
+                          "value": 3.0881982,
+                          "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                          "details": [
+                            {
+                              "value": 1936,
+                              "description": "n, number of documents containing term",
+                              "details": []
+                            },
+                            {
+                              "value": 42481,
+                              "description": "N, total number of documents with field",
+                              "details": []
+                            }
+                          ]
+                        },
+                        {
+                          "value": 0.4276821,
+                          "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+                          "details": [
+                            {
+                              "value": 1,
+                              "description": "freq, occurrences of term within document",
+                              "details": []
+                            },
+                            {
+                              "value": 1.2,
+                              "description": "k1, term saturation parameter",
+                              "details": []
+                            },
+                            {
+                              "value": 0.75,
+                              "description": "b, length normalization parameter",
+                              "details": []
+                            },
+                            {
+                              "value": 3,
+                              "description": "dl, length of field",
+                              "details": []
+                            },
+                            {
+                              "value": 2.600692,
+                              "description": "avgdl, average length of field",
+                              "details": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "value": 0,
+                  "description": "match on required clause, product of:",
+                  "details": [
+                    {
+                      "value": 0,
+                      "description": "# clause",
+                      "details": []
+                    },
+                    {
+                      "value": 1,
+                      "description": "items.sellerId:2",
+                      "details": []
+                    }
+                  ]
+                },
+                {
+                  "value": 0,
+                  "description": "match on required clause, product of:",
+                  "details": [
+                    {
+                      "value": 0,
+                      "description": "# clause",
+                      "details": []
+                    },
+                    {
+                      "value": 1,
+                      "description": "items.status:IN_TRANSIT",
+                      "details": []
+                    }
+                  ]
+                },
+                {
+                  "value": 0,
+                  "description": "match on required clause, product of:",
+                  "details": [
+                    {
+                      "value": 0,
+                      "description": "# clause",
+                      "details": []
+                    },
+                    {
+                      "value": 1,
+                      "description": "items.carrier:SWIFT_POST",
+                      "details": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     {
       "value": 0,
       "description": "match on required clause, product of:",
@@ -224,7 +628,23 @@ Captured 2026-12-16T10:08:23.312Z
         },
         {
           "value": 1,
-          "description": "ToParentBlockJoinQuery (#items.sellerId:2 #items.status:DELIVERED #items.carrier:SWIFT_POST)",
+          "description": "ToParentBlockJoinQuery (#items.sellerId:2 #items.status:IN_TRANSIT #items.carrier:SWIFT_POST)",
+          "details": []
+        }
+      ]
+    },
+    {
+      "value": 0,
+      "description": "match on required clause, product of:",
+      "details": [
+        {
+          "value": 0,
+          "description": "# clause",
+          "details": []
+        },
+        {
+          "value": 1,
+          "description": "IndexOrDocValuesQuery(indexQuery=createdAt:[1792281600000 TO 1797551999999], dvQuery=createdAt:[1792281600000 TO 1797551999999])",
           "details": []
         }
       ]
@@ -232,186 +652,306 @@ Captured 2026-12-16T10:08:23.312Z
   ]
 }
 
-===== 2. Typo search: params =====
+===== 2a. Typo in the customer name (search box): "Kvaya Plilai" (correct: Kavya Pillai) =====
 {
-  "sellerId": "2",
-  "search": "Csutomer",
-  "page": 1,
-  "limit": 5,
-  "correctWord": "Customer"
-}
-
-===== 2. Typo search: OpenSearch request =====
-{
-  "from": 0,
-  "size": 5,
-  "track_total_hits": true,
-  "query": {
-    "bool": {
-      "filter": [
-        {
-          "term": {
-            "sellerIds": "2"
-          }
-        },
-        {
-          "nested": {
-            "path": "items",
-            "query": {
-              "bool": {
-                "filter": [
-                  {
-                    "term": {
-                      "items.sellerId": "2"
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        }
-      ],
-      "must": [
-        {
-          "bool": {
-            "minimum_should_match": 1,
-            "should": [
-              {
-                "match": {
-                  "customer": {
-                    "query": "Csutomer",
-                    "operator": "and",
-                    "fuzziness": "AUTO",
-                    "boost": 2
-                  }
-                }
-              },
-              {
-                "nested": {
-                  "path": "items",
-                  "score_mode": "max",
-                  "query": {
-                    "bool": {
-                      "filter": [
-                        {
-                          "term": {
-                            "items.sellerId": "2"
-                          }
-                        }
-                      ],
-                      "should": [
-                        {
-                          "match": {
-                            "items.name": {
-                              "query": "Csutomer",
-                              "operator": "and",
-                              "fuzziness": "AUTO"
-                            }
-                          }
-                        },
-                        {
-                          "wildcard": {
-                            "items.trackingNumber": {
-                              "value": "*Csutomer*",
-                              "case_insensitive": true
-                            }
-                          }
-                        }
-                      ],
-                      "minimum_should_match": 1
-                    }
-                  }
-                }
-              },
-              {
-                "wildcard": {
-                  "orderId": {
-                    "value": "*Csutomer*",
-                    "case_insensitive": true
-                  }
-                }
-              }
-            ]
-          }
-        }
-      ]
-    }
+  "request": "GET /search/orders?limit=5&search=Kvaya+Plilai",
+  "httpStatus": 200,
+  "ms": 297,
+  "source": "opensearch",
+  "pageInfo": {
+    "page": 1,
+    "total": 12,
+    "totalPages": 3,
+    "limit": 5
   },
-  "sort": [
+  "rows": [
     {
-      "_score": "desc"
+      "orderId": "DEMO-000003",
+      "itemId": "DEMO-000003-1",
+      "date": "2026-12-17",
+      "customer": "Kavya Pillai",
+      "product": "Leather T-Shirt",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP3638403AE159"
     },
     {
-      "createdAt": "desc"
+      "orderId": "DEMO-000254",
+      "itemId": "DEMO-000254-2",
+      "date": "2026-12-15",
+      "customer": "Kavya Pillai",
+      "product": "Linen Notebook",
+      "status": "PENDING",
+      "carrier": null,
+      "trackingNumber": null
     },
     {
-      "orderId": "desc"
+      "orderId": "DEMO-000895",
+      "itemId": "DEMO-000895-1",
+      "date": "2026-12-09",
+      "customer": "Kavya Pillai",
+      "product": "Ceramic Speaker",
+      "status": "PENDING",
+      "carrier": null,
+      "trackingNumber": null
+    },
+    {
+      "orderId": "DEMO-001009",
+      "itemId": "DEMO-001009-3",
+      "date": "2026-12-09",
+      "customer": "Kavya Pillai",
+      "product": "Linen T-Shirt",
+      "status": "DELIVERED",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP545B166754C2"
+    },
+    {
+      "orderId": "DEMO-003351",
+      "itemId": "DEMO-003351-1",
+      "date": "2026-11-20",
+      "customer": "Kavya Pillai",
+      "product": "Leather Backpack",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SPB995914F597B"
     }
   ]
 }
 
-===== 2. Typo search: result =====
+===== 2a. Typo in the customer name (search box): terms the fuzzy query matched (explain() of search="Kvaya Plilai") =====
+[
+  "customer:kavya",
+  "customer:pillai"
+]
+
+===== 2b. Typo in the product name (product filter): "Lether T-hirt" (correct: Leather T-Shirt) =====
 {
-  "took_ms": 75,
-  "total": 3750,
-  "hits": [
+  "request": "GET /search/orders?limit=5&product=Lether+T-hirt",
+  "httpStatus": 200,
+  "ms": 228,
+  "source": "opensearch",
+  "pageInfo": {
+    "page": 1,
+    "total": 30,
+    "totalPages": 6,
+    "limit": 5
+  },
+  "rows": [
     {
-      "_id": "ORD-000001",
-      "score": 0.00017493877,
-      "customer": "Customer 1"
+      "orderId": "DEMO-000003",
+      "itemId": "DEMO-000003-1",
+      "date": "2026-12-17",
+      "customer": "Kavya Pillai",
+      "product": "Leather T-Shirt",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP3638403AE159"
     },
     {
-      "_id": "ORD-000003",
-      "score": 0.00017493877,
-      "customer": "Customer 3"
+      "orderId": "DEMO-000386",
+      "itemId": "DEMO-000386-2",
+      "date": "2026-12-14",
+      "customer": "Kavya Bose",
+      "product": "Leather T-Shirt",
+      "status": "DELIVERED",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP31DFA7B17BA8"
     },
     {
-      "_id": "ORD-000004",
-      "score": 0.00017493877,
-      "customer": "Customer 4"
+      "orderId": "DEMO-000439",
+      "itemId": "DEMO-000439-1",
+      "date": "2026-12-13",
+      "customer": "Michael Kapoor",
+      "product": "Leather T-Shirt",
+      "status": "BOOKED",
+      "carrier": "MOCK_EXPRESS",
+      "trackingNumber": "ME3E411F66FA07"
     },
     {
-      "_id": "ORD-000005",
-      "score": 0.00017493877,
-      "customer": "Customer 5"
+      "orderId": "DEMO-000779",
+      "itemId": "DEMO-000779-1",
+      "date": "2026-12-10",
+      "customer": "Lucas Williams",
+      "product": "Leather T-Shirt",
+      "status": "DELIVERED",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP235FFB5BED51"
     },
     {
-      "_id": "ORD-000007",
-      "score": 0.00017493877,
-      "customer": "Customer 7"
+      "orderId": "DEMO-001082",
+      "itemId": "DEMO-001082-2",
+      "date": "2026-12-08",
+      "customer": "Omar Joseph",
+      "product": "Leather T-Shirt",
+      "status": "OUT_FOR_DELIVERY",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP537AAEC410EB"
     }
   ]
 }
 
-===== 2. Indexing latency p95 (Prometheus): histogram_quantile(0.95, sum by (le, index, operation) (rate(shiphub_search_index_latency_seconds_bucket[15m]))) =====
+===== 2b. Typo in the product name (product filter): terms the fuzzy query matched (explain() of search="Lether T-hirt") =====
+[
+  "items.name:leather",
+  "items.name:t",
+  "items.name:shirt"
+]
+
+===== 2c. Typo in customer + product together, with a status filter: "Kvaya Plilai", "Lether T-hirt", "IN_TRANSIT" (correct: Kavya Pillai / Leather T-Shirt) =====
+{
+  "request": "GET /search/orders?limit=5&customer=Kvaya+Plilai&product=Lether+T-hirt&status=IN_TRANSIT",
+  "httpStatus": 200,
+  "ms": 221,
+  "source": "opensearch",
+  "pageInfo": {
+    "page": 1,
+    "total": 1,
+    "totalPages": 1,
+    "limit": 5
+  },
+  "rows": [
+    {
+      "orderId": "DEMO-000003",
+      "itemId": "DEMO-000003-1",
+      "date": "2026-12-17",
+      "customer": "Kavya Pillai",
+      "product": "Leather T-Shirt",
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "trackingNumber": "SP3638403AE159"
+    }
+  ]
+}
+
+===== 2c. Typo in customer + product together, with a status filter: terms the fuzzy query matched (explain() of search="Kvaya Plilai", "Lether T-hirt") =====
+[
+  "customer:kavya",
+  "customer:pillai",
+  "items.name:leather",
+  "items.name:t",
+  "items.name:shirt"
+]
+
+===== 3. OpenSearch unreachable: same service call falls back to MongoDB =====
+[
+  {
+    "filters": {
+      "search": "Kavya Pillai"
+    },
+    "ms": 2548,
+    "source": "database",
+    "pageInfo": {
+      "page": 1,
+      "total": 12,
+      "totalPages": 3,
+      "limit": 5
+    },
+    "rows": [
+      "DEMO-000003 Kavya Pillai / Leather T-Shirt / IN_TRANSIT",
+      "DEMO-000254 Kavya Pillai / Linen Notebook / PENDING",
+      "DEMO-000895 Kavya Pillai / Ceramic Speaker / PENDING",
+      "DEMO-001009 Kavya Pillai / Linen T-Shirt / DELIVERED",
+      "DEMO-003351 Kavya Pillai / Leather Backpack / IN_TRANSIT"
+    ]
+  },
+  {
+    "filters": {
+      "search": "Kvaya Plilai"
+    },
+    "ms": 353,
+    "source": "database",
+    "pageInfo": {
+      "page": 1,
+      "total": 0,
+      "totalPages": 1,
+      "limit": 5
+    },
+    "rows": []
+  },
+  {
+    "filters": {
+      "status": "IN_TRANSIT",
+      "carrier": "SWIFT_POST",
+      "from": "2026-10-18",
+      "to": "2026-12-17"
+    },
+    "ms": 10,
+    "source": "database",
+    "pageInfo": {
+      "page": 1,
+      "total": 380,
+      "totalPages": 76,
+      "limit": 5
+    },
+    "rows": [
+      "DEMO-000003 Kavya Pillai / Leather T-Shirt / IN_TRANSIT",
+      "DEMO-000006 Alice Thomas / Organic Scarf / IN_TRANSIT",
+      "DEMO-000014 Yusuf Williams / Leather Backpack / IN_TRANSIT",
+      "DEMO-000018 Omar Garcia / Organic Backpack / IN_TRANSIT",
+      "DEMO-000047 Gabriel Mathew / Leather Coffee Mug / IN_TRANSIT"
+    ]
+  }
+]
+
+===== 4a. Orders placed through the API -> found by typo search (index refresh interval: 1 s) =====
+[
+  {
+    "orderId": "ORD-005001",
+    "customer": "Evidence Shopper mxr1xdni1",
+    "visibleInSearchAfterMs": 3674
+  },
+  {
+    "orderId": "ORD-005002",
+    "customer": "Evidence Shopper mxr1xgp12",
+    "visibleInSearchAfterMs": 1117
+  },
+  {
+    "orderId": "ORD-005003",
+    "customer": "Evidence Shopper mxr1xhmu3",
+    "visibleInSearchAfterMs": 1801
+  },
+  {
+    "orderId": "ORD-005004",
+    "customer": "Evidence Shopper mxr1xj1m4",
+    "visibleInSearchAfterMs": 2152
+  },
+  {
+    "orderId": "ORD-005005",
+    "customer": "Evidence Shopper mxr1xkq35",
+    "visibleInSearchAfterMs": 766
+  }
+]
+
+===== 4b. api /metrics: orders index writes and latency (OrderCreated = create) =====
+shiphub_search_index_latency_seconds_bucket{le="0.01",service="shiphub-api",index="orders",operation="create"} 0
+shiphub_search_index_latency_seconds_bucket{le="0.025",service="shiphub-api",index="orders",operation="create"} 0
+shiphub_search_index_latency_seconds_bucket{le="0.05",service="shiphub-api",index="orders",operation="create"} 0
+shiphub_search_index_latency_seconds_bucket{le="0.1",service="shiphub-api",index="orders",operation="create"} 3
+shiphub_search_index_latency_seconds_bucket{le="0.25",service="shiphub-api",index="orders",operation="create"} 4
+shiphub_search_index_latency_seconds_bucket{le="0.5",service="shiphub-api",index="orders",operation="create"} 4
+shiphub_search_index_latency_seconds_bucket{le="1",service="shiphub-api",index="orders",operation="create"} 4
+shiphub_search_index_latency_seconds_bucket{le="2.5",service="shiphub-api",index="orders",operation="create"} 5
+shiphub_search_index_latency_seconds_bucket{le="5",service="shiphub-api",index="orders",operation="create"} 5
+shiphub_search_index_latency_seconds_bucket{le="10",service="shiphub-api",index="orders",operation="create"} 5
+shiphub_search_index_latency_seconds_bucket{le="30",service="shiphub-api",index="orders",operation="create"} 5
+shiphub_search_index_latency_seconds_bucket{le="+Inf",service="shiphub-api",index="orders",operation="create"} 5
+shiphub_search_index_latency_seconds_sum{service="shiphub-api",index="orders",operation="create"} 2.461
+shiphub_search_index_latency_seconds_count{service="shiphub-api",index="orders",operation="create"} 5
+shiphub_search_index_writes_total{index="orders",operation="create",outcome="success",service="shiphub-api"} 5
+
+===== 4c. shiphub-worker /metrics (shipment status events = update) =====
+(no samples yet)
+
+===== 4d. Indexing latency p95 (Prometheus): histogram_quantile(0.95, sum by (le, index, operation) (rate(shiphub_search_index_latency_seconds_bucket{index="orders"}[5m]))) =====
 [
   {
     "metric": {
-      "operation": "update"
-    },
-    "value": [
-      1797415703.811,
-      "0.4625"
-    ]
-  },
-  {
-    "metric": {
-      "index": "shipments",
+      "index": "orders",
       "operation": "create"
     },
     "value": [
-      1797415703.811,
-      "NaN"
-    ]
-  },
-  {
-    "metric": {
-      "index": "shipments",
-      "operation": "update"
-    },
-    "value": [
-      1797415703.811,
-      "NaN"
+      1797481273.213,
+      "0.18962199999999996"
     ]
   }
 ]
