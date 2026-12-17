@@ -2,7 +2,7 @@
 import { HttpError } from '../lib/http-error.js';
 import { logger } from '../lib/logger.js';
 import { summaryForSeller } from '../models/read-models/orderStatusView.queries.js';
-import { getSellerShipments } from '../services/seller.service.js';
+import { getSellerShipments, searchSellerOrderItems } from '../services/seller.service.js';
 
 // GET SELLER ITEM SUMMARY
 export async function getSellerItemSummary(req, res, next) {
@@ -55,6 +55,38 @@ export async function getSellerShipmentsList(req, res, next) {
             success: true,
             message: 'Seller shipments fetched successfully',
             data: shipments,
+        });
+    } catch (error) {
+        logger.debug(error)
+        next(error);
+    }
+}
+
+const queryString = (value) => (typeof value === 'string' ? value : undefined);
+
+// SEARCH SELLER ORDER ITEMS (paginated, newest order first)
+// GET /search/orders?search=alce&customer=&product=&status=DELIVERED&carrier=SWIFT_POST
+//     &trackingNumber=SP7&from=2026-12-01&to=2026-12-17&orderId=&page=1&limit=20
+export async function searchSellerOrders(req, res, next) {
+    try {
+        const sellerId = req.user?.sellerId;
+
+        if (!sellerId) {
+            throw new HttpError(401, 'Unable to track authenitcated seller');
+        }
+
+        const { page, limit, ...query } = req.query;
+        const filters = Object.fromEntries(
+            ['search', 'customer', 'product', 'status', 'carrier', 'trackingNumber', 'from', 'to', 'orderId']
+                .map((key) => [key, queryString(query[key])]),
+        );
+
+        const items = await searchSellerOrderItems({ sellerId, filters, page, limit });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Seller order items fetched successfully',
+            data: items,
         });
     } catch (error) {
         logger.debug(error)
