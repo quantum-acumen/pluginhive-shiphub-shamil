@@ -17,53 +17,14 @@ fuzzy matching. Review feedback says they do, and asks for:
   backed by the indexes they need;
 - the real database as the fallback when search is unavailable.
 
-The data involved:
-
-- `order_status_view` (MongoDB) is the read model: one document per order,
-  `_id` = order ID, with each item's seller, status, carrier and tracking
-  number. Order events keep it up to date.
-- `orders` (OpenSearch) holds the same orders, with the items as `nested`
-  documents. The same events feed it.
-
 ## Decision
 
-One service (`getSellerItems`) serves `GET /search/orders` and the GraphQL
+One service (`getSellerItems`) serves `GET /search/orders` and the GraphQL from opensearch and fallback to mongodb+pg data
 `sellerItems` query.
 
-1. **Filters only** (status, carrier, tracking-number prefix, from/to, order ID):
-   the query runs on MongoDB `order_status_view`. The seller and the filter sit
-   in one `$elemMatch`, so both are equality bounds on the same array element
-   of a compound index, with `createdAt` next in the index. Sort, skip and
-   limit are then read straight from the index.
+## Reason
 
-2. **Free text** (`search`, `customer`, `product`): OpenSearch answers the
-   query, with the same filters as keyword/date clauses. `match` with
-   `fuzziness: AUTO` covers the names; partial wildcards cover order IDs and
-   tracking numbers. The response is one page of order IDs, plus the seller's
-   matching item IDs from `inner_hits`. MongoDB then loads exactly those
-   orders and items and checks the filters again, so the source of truth
-   always decides what is shown.
-
-3. **Fallback:** if OpenSearch is not configured or fails (any error,
-   5 s timeout), the request runs as case 1, plus a case-insensitive
-   `contains` regex on customer, product, order ID and tracking number. The
-   result reports `source: "opensearch" | "database"`, and the failure is
-   logged as `search.query.failed` with `outcome: fallback`.
-
-4. **Paging by order.** A page holds `limit` orders, newest first. Each order
-   lists only this seller's matching items, and `pageInfo.total` counts
-   orders. Paging by item would mean `$unwind`-ing every item to count them,
-   with no index help. In OpenSearch it would mean computing `inner_hits` for
-   every candidate, which measured about 6 s at 1000 hits against about 0.1 s
-   for one page of 20.
-
-5. **Indexing:** `projectOrderStatus` writes the read model and then the
-   index, with the same scripted upsert as before (a newer `statusEventAt`
-   wins, so late events never overwrite fresher data).
-   `shiphub_search_index_latency_seconds{index="orders"}` measures the time
-   from the source write until OpenSearch acknowledges it. Measured p95 is
-   0.4 s, and a new order is searchable 0.8–1.7 s after it is placed
-   (index refresh is 1 s).
+Now user need more filter for easly identify the resources, to speed up the filteration and unload it from our api we need opensearch, now user get fast filteration, server can server more req with out overload.
 
 ## Consequences
 
