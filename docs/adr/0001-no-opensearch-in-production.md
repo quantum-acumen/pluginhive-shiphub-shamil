@@ -1,5 +1,7 @@
 ## Remove Opensearch integration on production
 
+**Status:** Superseded by [ADR 0002](0002-seller-order-search.md) (2026-12-17).
+
 
 ### Context
 Seller shipments list need complicated filtering.
