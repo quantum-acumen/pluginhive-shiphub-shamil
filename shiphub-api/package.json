@@ -14,6 +14,8 @@
     "check": "npm run lint && npm shiphub-test && npm run docker:check",
     "shiphub-test": "node --test tests/unit-test.js",
     "db:explain": "node --env-file=.env scripts/explain-query.js",
+    "db:explain-seller-items": "node scripts/explain-seller-items.js",
+    "db:seed-search-demo": "node scripts/seed-search-demo.js",
     "db:seed": "node seeders/index.js",
     "db:rebuild-view": "node scripts/backfill-order-status-view.js",
     "search:rebuild-shipments": "node scripts/rebuild-shipment-search.js",

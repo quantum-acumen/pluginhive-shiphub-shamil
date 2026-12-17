@@ -1,6 +1,7 @@
 export const SellerEndPoints = {
 
   dashboardItemSummary: '/dashboard/orders',
-  shipments: '/search/shipments'
+  shipments: '/search/shipments',
+  orders: '/search/orders'
 
 } as const satisfies Record<string, string>;

@@ -46,6 +46,7 @@ export async function createOrder(input, idempotencyKey) {
                 itemId: i.item_id, 
                 sellerId: String(i.sellerId), 
                 name: i.name, 
+                type: i.type,
                 status: i.status,
                 pickUpAdress: i.pickUpAdress ? { 
                     id:  i.pickUpAdress.id,

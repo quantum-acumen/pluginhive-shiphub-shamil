@@ -6,6 +6,10 @@ import type { SellerItem } from '@/types/seller.types';
 
 const sellerItemKey = (i: SellerItem) => `${i.orderId}-${i.item_id}`;
 
+const CARRIER_NAMES: Record<string, string> = { MOCK_EXPRESS: 'Mock Express', SWIFT_POST: 'Swift Post' };
+const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
 type SellerItemListProps = Readonly<{
     rows: SellerItem[];
     hasFilters: boolean;
@@ -26,9 +30,12 @@ export function SellerItemList({ rows, hasFilters, onViewRates,onViewShipment }:
 
     const columns: Column<SellerItem>[] = [
         { key: 'order', header: 'Order', cell: (i) => i.orderId },
+        { key: 'date', header: 'Date', cell: (i) => (i.createdAt ? formatDate(i.createdAt) : '—') },
         { key: 'customer', header: 'Customer', cell: (i) => i.customer },
         { key: 'item', header: 'Item', cell: (i) => i.name },
         { key: 'status', header: 'Status', cell: (i) => <StatusBadge status={i.status} /> },
+        { key: 'carrier', header: 'Carrier', cell: (i) => (i.carrier ? CARRIER_NAMES[i.carrier] ?? i.carrier : '—') },
+        { key: 'tracking', header: 'Tracking no.', cell: (i) => i.trackingNumber ?? i.shipment?.trackingNumber ?? '—' },
         { key: 'hub', header: 'Pickup hub', cell: (i) => <PickupHub hub={i.pickUpAdress} /> },
         {
         key: 'actions',
@@ -52,7 +59,7 @@ export function SellerItemList({ rows, hasFilters, onViewRates,onViewShipment }:
             columns={columns}
             rows={rows}
             getRowKey={sellerItemKey}
-            minWidth={760}
+            minWidth={1040}
             emptyMessage={hasFilters ? 'No items match your filters.' : 'No orders yet.'}
         />
   );

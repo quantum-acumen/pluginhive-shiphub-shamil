@@ -40,8 +40,11 @@ export function ShipmentHistoryModal({
             carrierStatus: tracking.carrierStatus,
             trackingNumber: tracking.trackingNumber,
             shipmentReference: tracking.shipmentReference,
+            carrierName: tracking.carrierName
         }),
     };
+
+    console.log(shipment)
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -141,7 +144,7 @@ export function ShipmentHistoryModal({
                 <div className={styles.details}>
                   <div>
                     <span>Carrier</span>
-                    <strong>{shipment.carrier}</strong>
+                    <strong>{shipment.carrierName}</strong>
                   </div>
 
                   <div>

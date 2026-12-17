@@ -17,15 +17,19 @@ async function ensureOrderDoc(orderId, fields = {}) {
     }
 }
 
-async function ensureItem(orderId, { itemId, sellerId, name }) {
+async function ensureItem(orderId, { itemId, sellerId, name, type, pickUpAdress }) {
+    // Fields that never change after the order is placed.
+    const details = Object.fromEntries(
+        Object.entries({ name, type, pickUpAdress }).filter(([, v]) => v !== undefined && v !== null),
+    );
     await OrderStatusView.updateOne(
         { _id: orderId, 'items.itemId': { $ne: itemId } },
-        { $push: { items: { itemId, sellerId: String(sellerId), ...(name && { name }) } } },
+        { $push: { items: { itemId, sellerId: String(sellerId), ...details } } },
     );
-    if (name) {
+    if (Object.keys(details).length) {
         await OrderStatusView.updateOne(
             { _id: orderId, 'items.itemId': itemId },
-            { $set: { 'items.$.name': name } },
+            { $set: Object.fromEntries(Object.entries(details).map(([k, v]) => [`items.$.${k}`, v])) },
         );
     }
 }
@@ -71,6 +75,7 @@ async function projectOrderCreated(e, eventAt) {
             itemId: item.itemId, 
             sellerId: item.sellerId, 
             name: item.name,
+            type: item.type,
             pickUpAdress: item.pickUpAdress ? { 
                 id:  item.pickUpAdress.id,
                 pickup_label:  item.pickUpAdress.pickup_label,

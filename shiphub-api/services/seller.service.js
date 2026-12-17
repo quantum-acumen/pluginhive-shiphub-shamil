@@ -1,8 +1,9 @@
 import { HttpError } from '../lib/http-error.js';
 import { buildPaginatedResponse } from '../utils/pagination.js';
-import { findPaginatedItemsBySeller } from '../repositories/seller.repositories.js'
-import { escapeRegex } from '../lib/regex.js'
-import { findShipmentsByIdsForSeller, findShipmentsForSeller } from '../repositories/shipment.repository.js';
+import { findShipmentsByIdsForSeller, findShipmentsByItemIds, findShipmentsForSeller } from '../repositories/shipment.repository.js';
+import { findSellerItemsPage } from '../models/read-models/orderStatusView.queries.js';
+import { findSellerItemMatches } from './order-search.service.js';
+import { mapShipmentStatusToItemStatus } from '../constants/item-status.js';
 import { isSearchEnabled } from '../lib/opensearch.js';
 import { searchShipments } from './shipment-search.service.js';
 import { logger } from '../lib/logger.js';
@@ -13,6 +14,75 @@ import {
   findSellersByIds,
 } from '../repositories/seller.repositories.js';
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_TEXT = 100;   // the order model's maxlength for customer and item name
+
+const isRealDate = (value) => {
+    const d = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
+};
+
+/**
+ * Query/GraphQL filters -> clean values. Throws 400 on a bad date or text
+ * that is too long. Empty strings mean "no filter".
+ */
+export function normalizeSellerItemFilters(filters = {}) {
+    const text = (value, field) => {
+        if (value === undefined || value === null) return null;
+        const trimmed = String(value).trim();
+        if (trimmed.length > MAX_TEXT) {
+            throw HttpError.badRequest(`${field} must be at most ${MAX_TEXT} characters`, {
+                code: 'BAD_USER_INPUT', details: { [field]: `at most ${MAX_TEXT} characters` },
+            });
+        }
+        return trimmed || null;
+    };
+    const upper = (value, field) => text(value, field)?.toUpperCase() ?? null;
+    const date = (value, field) => {
+        const v = text(value, field);
+        if (v && !(DATE_RE.test(v) && isRealDate(v))) {
+            throw HttpError.badRequest(`${field} must be a date (YYYY-MM-DD)`, {
+                code: 'BAD_USER_INPUT', details: { [field]: 'YYYY-MM-DD' },
+            });
+        }
+        return v;
+    };
+
+    const result = {
+        status: upper(filters.status, 'status'),
+        carrier: upper(filters.carrier, 'carrier'),
+        trackingNumber: upper(filters.trackingNumber, 'trackingNumber'),
+        orderId: text(filters.orderId, 'orderId'),
+        from: date(filters.from, 'from'),
+        to: date(filters.to, 'to'),
+        // searchQuery: older clients
+        search: text(filters.search ?? filters.searchQuery, 'search'),
+        customer: text(filters.customer, 'customer'),
+        product: text(filters.product, 'product'),
+    };
+    if (result.from && result.to && result.from > result.to) {
+        throw HttpError.badRequest('from must be on or before to', {
+            code: 'BAD_USER_INPUT', details: { from: 'on or before to' },
+        });
+    }
+    return result;
+}
+
+/**
+ * Seller items list, newest order first, paged by order: a page is `limit`
+ * orders and lists this seller's matching items in them (pageInfo.total
+ * counts orders). Used by GET /search/orders and the GraphQL sellerItems query.
+ *
+ *   Filters only (status, carrier, trackingNumber, from/to, orderId):
+ *     MongoDB order_status_view, on the SELLER_ITEM_INDEXES.
+ *   Free text (search, customer, product):
+ *     OpenSearch "orders" picks the page of matching orders and items (fuzzy
+ *     names); MongoDB loads them with the same filters.
+ *     If OpenSearch is off or fails, the MongoDB query matches the text
+ *     itself (case-insensitive "contains", no typo tolerance).
+ *
+ * The result says which path answered: source = "opensearch" | "database".
+ */
 export async function getSellerItems({
   sellerId,
   filters = {},
@@ -31,24 +101,54 @@ export async function getSellerItems({
     const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
     const skip = (safePage - 1) * safeLimit;
 
-    const trimmedSearch = filters.searchQuery?.trim();
-    const searchRegex = trimmedSearch ? escapeRegex(trimmedSearch) : null;
-    const normalizedStatus = filters.status ? String(filters.status).trim().toUpperCase() : null;
-
-    const { rows, total } = await findPaginatedItemsBySeller({
-        sellerId: String(safeSellerId),
-        statuses: normalizedStatus,
-        searchRegex,
-        skip,
-        limit: safeLimit,
+    const { search, customer, product, ...exact } = normalizeSellerItemFilters(filters);
+    const base = { sellerId: String(safeSellerId), ...exact, skip, limit: safeLimit };
+    const toPage = ({ rows, total }, source) => ({
+        ...buildPaginatedResponse({ data: rows, total, page: safePage, limit: safeLimit }),
+        source,
     });
 
-    return buildPaginatedResponse({
-        data: rows,
-        total,
-        page: safePage,
-        limit: safeLimit,
-    });
+    if ((search || customer || product) && isSearchEnabled()) {
+        try {
+            // OpenSearch picks the page of orders; MongoDB loads them (and
+            // checks the filters again), in the same newest-first order.
+            const { orderIds, itemIds, total } = await findSellerItemMatches({
+                sellerId: safeSellerId, search, customer, product, ...exact, page: safePage, limit: safeLimit,
+            });
+            if (!orderIds.length) return toPage({ rows: [], total }, 'opensearch');
+            const { rows } = await findSellerItemsPage(
+                { ...base, orderIds, itemIds, skip: 0 },
+                { countTotal: false },
+            );
+            return toPage({ rows, total }, 'opensearch');
+        } catch (error) {
+            logger.warn('Order search unavailable, using MongoDB', {
+                event: 'search.query.failed', outcome: 'fallback', index: 'orders', error,
+            });
+        }
+    }
+
+    return toPage(await findSellerItemsPage({ ...base, text: { search, customer, product } }), 'database');
+}
+
+/**
+ * getSellerItems plus each item's shipment (Postgres, the source of truth),
+ * the same values the GraphQL SellerItem.shipment/status resolvers give.
+ */
+export async function searchSellerOrderItems({ sellerId, filters, page, limit }) {
+    const result = await getSellerItems({ sellerId, filters, page, limit });
+    const shipments = await findShipmentsByItemIds(result.data.map((r) => r.item_id), sellerId);
+    return {
+        ...result,
+        data: result.data.map((row) => {
+            const shipment = shipments.get(String(row.item_id)) ?? null;
+            return {
+                ...row,
+                status: mapShipmentStatusToItemStatus(shipment?.status) ?? row.status,
+                shipment,
+            };
+        }),
+    };
 }
 
 export async function getSellersWithPickupCount({

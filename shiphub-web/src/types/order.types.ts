@@ -10,7 +10,10 @@ export const ITEM_STATUSES = [
     'OUT_FOR_DELIVERY',
     'DELIVERED',
     'CANCELLED',
-    'PENDING'
+    'PENDING',
+    'DELIVERY_ATTEMPT_FAILED',
+    'RETURN_INITIATED',
+    'RETURNED',
 ] as const;
 
 export const ORDER_STATUSES = [

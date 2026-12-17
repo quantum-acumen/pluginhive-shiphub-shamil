@@ -168,28 +168,75 @@ export async function indexOrderEvent(event, writtenAt = event?.occurredAt, { re
 
 const escapeWildcard = (value) => value.replace(/[\\*?]/g, '\\$&');
 
+// Inner hits per order: well above the items one seller has in one order.
+// Inner hits run a sub-query per hit, so only ever ask for one page of orders.
+const MAX_ITEMS_PER_ORDER = 100;
+
+/** Name filter: whole words with small typos (fuzzy), or the start of the name as typed. */
+const nameQuery = (field, value) => ({
+    bool: {
+        minimum_should_match: 1,
+        should: [
+            { match: { [field]: { query: value, operator: 'and', fuzziness: 'AUTO' } } },
+            { match_phrase_prefix: { [field]: { query: value } } },
+        ],
+    },
+});
+
+const itemIdsOnly = (name) => ({ name, size: MAX_ITEMS_PER_ORDER, _source: false, docvalue_fields: ['items.itemId'] });
+
 /**
- * OpenSearch query: a seller's orders. Pure, so it can be tested.
- * Filters (status, carrier) apply to the seller's own items inside one
- * nested item. Free text matches the customer or the seller's item names
- * (small typos allowed), or part of the order ID / tracking number.
+ * OpenSearch query for the free-text part of the seller items list: one page
+ * of this seller's orders (newest first) that match the text and filters.
+ * Pure, so it can be tested. The database then loads those orders and applies
+ * the filters again (see getSellerItems), so the index never decides on its
+ * own what the seller sees.
+ *
+ *   customer  fuzzy on the order's customer name          (order level)
+ *   product   fuzzy on the seller's item name             (item level)
+ *   search    fuzzy customer or item name, or part of the order ID or
+ *             tracking number
+ *   status, carrier, trackingNumber (prefix), from/to: the same filters as
+ *   the database, on keyword/date fields.
+ *
+ * Item IDs come back as inner hits: "items" = every seller item that passes
+ * the filters, "text_items" = the ones whose own name/tracking number matched
+ * the search. When the search matched the order itself (named queries
+ * "customer_text" / "order_id_text"), all the seller's items in it count.
+ * (Each clause needs its own name: OpenSearch 2.19 reports nothing when two
+ * clauses share one.)
  */
-export function buildOrderSearch({ sellerId, search, status, carrier, from, to, timeZone, page = 1, limit = 20 }) {
+export function buildOrderSearch({
+    sellerId, search, customer, product, status, carrier, trackingNumber, orderId, from, to, timeZone,
+    page = 1, limit = 20,
+}) {
     const seller = String(sellerId);
     const itemFilter = [{ term: { 'items.sellerId': seller } }];
     if (status) itemFilter.push({ term: { 'items.status': status } });
     if (carrier) itemFilter.push({ term: { 'items.carrier': carrier } });
+    if (trackingNumber) {
+        itemFilter.push({ prefix: { 'items.trackingNumber': { value: trackingNumber, case_insensitive: true } } });
+    }
+    if (product) itemFilter.push(nameQuery('items.name', product));
 
     const filter = [
         { term: { sellerIds: seller } },
-        { nested: { path: 'items', query: { bool: { filter: itemFilter } } } },
+        {
+            nested: {
+                path: 'items',
+                query: { bool: { filter: itemFilter } },
+                inner_hits: itemIdsOnly('items'),
+            },
+        },
     ];
+    if (customer) filter.push(nameQuery('customer', customer));
+    if (orderId) filter.push({ term: { orderId: String(orderId) } });
     if (from || to) {
         filter.push({
             range: {
                 createdAt: {
-                    ...(from && { gte: `${from}||/d` }),
-                    ...(to && { lte: `${to}||/d` }),
+                    ...(from && { gte: `${from}||/d` }),   // start of the "from" day
+                    ...(to && { lte: `${to}||/d` }),       // end of the "to" day (lte rounds up)
                     format: 'yyyy-MM-dd',
                     time_zone: timeZone || 'UTC',
                 },
@@ -204,24 +251,25 @@ export function buildOrderSearch({ sellerId, search, status, carrier, from, to, 
             bool: {
                 minimum_should_match: 1,
                 should: [
-                    { match: { customer: { query: search, operator: 'and', fuzziness: 'AUTO', boost: 2 } } },
+                    { match: { customer: { query: search, operator: 'and', fuzziness: 'AUTO', boost: 2, _name: 'customer_text' } } },
+                    { wildcard: { orderId: { value: wildcard, case_insensitive: true, _name: 'order_id_text' } } },
                     {
                         nested: {
                             path: 'items',
                             score_mode: 'max',
                             query: {
                                 bool: {
-                                    filter: [{ term: { 'items.sellerId': seller } }],
+                                    filter: itemFilter,
+                                    minimum_should_match: 1,
                                     should: [
                                         { match: { 'items.name': { query: search, operator: 'and', fuzziness: 'AUTO' } } },
                                         { wildcard: { 'items.trackingNumber': { value: wildcard, case_insensitive: true } } },
                                     ],
-                                    minimum_should_match: 1,
                                 },
                             },
+                            inner_hits: itemIdsOnly('text_items'),
                         },
                     },
-                    { wildcard: { orderId: { value: wildcard, case_insensitive: true } } },
                 ],
             },
         });
@@ -231,12 +279,40 @@ export function buildOrderSearch({ sellerId, search, status, carrier, from, to, 
         from: (page - 1) * limit,
         size: limit,
         track_total_hits: true,
+        _source: false,
         query: { bool: { filter, must } },
-        sort: [{ _score: 'desc' }, { createdAt: 'desc' }, { orderId: 'desc' }],
+        sort: [{ createdAt: 'desc' }, { orderId: 'desc' }],
     };
 }
 
 export async function searchOrders(params, extra = {}) {
     const { body } = await osRequest('POST', `/${ORDERS_INDEX}/_search`, { ...buildOrderSearch(params), ...extra });
     return body;
+}
+
+const ORDER_LEVEL_QUERIES = ['customer_text', 'order_id_text'];
+
+/** Search response -> the page's order IDs and matched seller item IDs (see buildOrderSearch). Pure. */
+export function toItemMatches(body, { search } = {}) {
+    const itemIds = [];
+    const orderIds = [];
+    for (const hit of body?.hits?.hits ?? []) {
+        const wholeOrder = !search || (hit.matched_queries ?? []).some((q) => ORDER_LEVEL_QUERIES.includes(q));
+        const inner = hit.inner_hits?.[wholeOrder ? 'items' : 'text_items']?.hits?.hits ?? [];
+        const ids = inner.flatMap((h) => h.fields?.['items.itemId'] ?? []);
+        if (!ids.length) continue;
+        orderIds.push(hit._id);
+        itemIds.push(...ids);
+    }
+    return { orderIds, itemIds, total: body?.hits?.total?.value ?? 0, tookMs: body?.took ?? null };
+}
+
+/** One page of matching orders + seller item IDs, from OpenSearch. Throws if search is down. */
+export async function findSellerItemMatches(params) {
+    const matches = toItemMatches(await searchOrders(params), params);
+    logger.debug('Order search page', {
+        event: 'search.query', index: 'orders', total: matches.total,
+        orders: matches.orderIds.length, items: matches.itemIds.length, tookMs: matches.tookMs,
+    });
+    return matches;
 }
