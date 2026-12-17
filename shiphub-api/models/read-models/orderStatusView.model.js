@@ -23,6 +23,7 @@ const OrderItemViewSchema = new Schema({
     sellerId:       { type: String, required: true },
     pickUpAdress:   { type: pickupAddressSnapshot },
     name:           String,
+    type:           String,
     status:         String,
     shipmentStatus: String,
     shipmentId:     String,
@@ -30,9 +31,6 @@ const OrderItemViewSchema = new Schema({
     trackingNumber: String,
     statusEventAt:  Date,   // the "newer?" key
 }, { _id: false });
-
-OrderItemViewSchema.index({ sellerId: 1, status: 1 });
-OrderItemViewSchema.index({ sellerId: 1, _id: -1 });   // for pagination
 
 
 const OrderStatusViewSchema = new Schema({
@@ -46,7 +44,21 @@ const OrderStatusViewSchema = new Schema({
     projectedAt: { type: Date, default: Date.now },
 }, { _id: false, versionKey: false, collection: "order_status_view" });
 
-OrderStatusViewSchema.index({ "items.sellerId": 1, createdAt: -1 });
-OrderStatusViewSchema.index({ "items.sellerId": 1, "_id": -1 }); 
+// Seller items list (GET /search/orders, GraphQL sellerItems). The query
+// matches one item with $elemMatch { sellerId, <filter> }, so the seller and
+// the filter are equality bounds on the same array element, and createdAt
+// comes next so the newest-first sort is read from the index (no SORT stage).
+//   no filter / date range only  -> seller_created
+//   status (+ date)              -> seller_status_created
+//   carrier (+ date)             -> seller_carrier_created
+//   tracking number (prefix)     -> seller_tracking
+export const SELLER_ITEM_INDEXES = [
+    [{ 'items.sellerId': 1, createdAt: -1, _id: -1 }, { name: 'seller_created' }],
+    [{ 'items.sellerId': 1, 'items.status': 1, createdAt: -1, _id: -1 }, { name: 'seller_status_created' }],
+    [{ 'items.sellerId': 1, 'items.carrier': 1, createdAt: -1, _id: -1 }, { name: 'seller_carrier_created' }],
+    [{ 'items.sellerId': 1, 'items.trackingNumber': 1 }, { name: 'seller_tracking' }],
+];
+for (const [keys, options] of SELLER_ITEM_INDEXES) OrderStatusViewSchema.index(keys, options);
+OrderStatusViewSchema.index({ 'items.sellerId': 1, _id: -1 });   // listForSeller cursor pagination
 
 export const OrderStatusView = model('OrderStatusView', OrderStatusViewSchema);

@@ -1,7 +1,7 @@
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
 }
 
@@ -22,6 +22,8 @@
 }
 
 .search { width: 220px; max-width: 100%; }
+.filter { width: 150px; max-width: 100%; }
+.date { width: 150px; max-width: 100%; }
 
 @media (max-width: 520px) {
   .search { width: 100%; }

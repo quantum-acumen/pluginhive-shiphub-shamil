@@ -253,6 +253,42 @@ export function recordProjection(projection, eventType, outcome, lagSeconds) {
     }
 }
 
+// ---- Shipment search (OpenSearch) ------------------------------------------
+
+// index: shipments | orders. operation: create (full document) | update (changed fields only)
+const SEARCH_INDEXES = new Set(['shipments', 'orders']);
+const searchIndexLabel = (index) => (SEARCH_INDEXES.has(index) ? index : 'unknown');
+const SEARCH_OPERATIONS = new Set(['create', 'update']);
+const searchOperationLabel = (op) => (SEARCH_OPERATIONS.has(op) ? op : 'unknown');
+
+// Time from the source write (shipment updated_at in Postgres, or the order
+// event's occurredAt) until OpenSearch acknowledged the document: how far search can lag behind the source of
+// truth. The document becomes searchable at the next index refresh (≤1 s).
+export const searchIndexLatency = new client.Histogram({
+    name: 'shiphub_search_index_latency_seconds',
+    help: 'Time from the source write to OpenSearch acknowledging the document, in seconds',
+    labelNames: ['index', 'operation'],
+    buckets: [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30],
+    registers: [registry],
+});
+
+// outcome: success | failure (repaired by npm run search:rebuild-shipments / search:rebuild-orders)
+export const searchIndexWritesTotal = new client.Counter({
+    name: 'shiphub_search_index_writes_total',
+    help: 'Search index writes, by index, operation and outcome',
+    labelNames: ['index', 'operation', 'outcome'],
+    registers: [registry],
+});
+
+/** writtenAt: when the source data was written (Date or ISO string). */
+export function recordSearchIndexWrite(index, operation, outcome, writtenAt) {
+    const labels = { index: searchIndexLabel(index), operation: searchOperationLabel(operation) };
+    searchIndexWritesTotal.inc({ ...labels, outcome: outcome === 'success' ? 'success' : 'failure' });
+    if (outcome !== 'success' || !writtenAt) return;
+    const lagSeconds = (Date.now() - new Date(writtenAt).getTime()) / 1000;
+    if (Number.isFinite(lagSeconds) && lagSeconds >= 0) searchIndexLatency.observe(labels, lagSeconds);
+}
+
 export async function metricsHandler(_req, res) {
     try {
         res.setHeader('Content-Type', registry.contentType);

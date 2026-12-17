@@ -1,245 +1,177 @@
 # ShipHub architecture
 
-ShipHub lets an admin create orders and lets sellers ship their items: compare
-carrier rates, buy a label, and follow the shipment live. It is split into an
-**Order service** (`shiphub-api`), a **Tracking service** (`shiphub-tracking`)
-and a **mock carrier** (`shiphub-carrier`) that stands in for real carriers.
+## What ShipHub does, in one sentence
 
-## System overview
+An admin creates orders. Each **seller** ships their items: compare carrier
+prices, buy a label, and watch the shipment move until it is delivered.
+
+## The parts
+
+ShipHub is three small services plus the stores they use.
+
+| Part | What it does | Folder |
+| :--- | :--- | :--- |
+| **Order service** | The main API the web app talks to. Owns orders, shipments and labels. | `shiphub-api` |
+| **Tracking service** | Stores the history of every tracking event ("picked up", "delivered"). | `shiphub-tracking` |
+| **Mock carrier** | A fake carrier, standing in for real ones like DHL. | `shiphub-carrier` |
+| **Web app** | The React site that sellers and admins use. | `shiphub-web` |
 
 ```mermaid
 flowchart LR
-    subgraph Browser
-        WEB["Web app<br/>React · shiphub-web"]
-    end
+    WEB["Web app"] --> API["Order service<br/>(api + worker)"]
+    API --> CAR["Mock carrier"]
+    CAR -- "webhooks" --> API
+    API -- "events" --> SQS[["SQS queues"]]
+    SQS --> API
+    SQS --> TRK["Tracking service"]
+    API -- "read history" --> TRK
 
-    subgraph Order["Order service · shiphub-api"]
-        API["api<br/>GraphQL · REST · Socket.IO<br/>:3000"]
-        OW["shiphub-worker<br/>shipment updates"]
-    end
-
-    subgraph Tracking["Tracking service · shiphub-tracking"]
-        TAPI["tracking-api<br/>internal read API<br/>:3001, not published"]
-        TW["tracking-worker<br/>event history"]
-    end
-
-    subgraph Carrier["Mock carrier · shiphub-carrier"]
-        CAPI["carrier API<br/>Mock Express · Swift Post<br/>:4000"]
-        CW["carrier-worker<br/>webhook outbox"]
-    end
-
-    subgraph AWS
-        Q1[["SQS shiphub-queue<br/>+ DLQ"]]
-        Q2[["SQS tracking-result-queue<br/>+ DLQ"]]
-        S3[("S3 labels bucket<br/>private")]
-    end
-
-    PG[("PostgreSQL shiphub<br/>quotes · shipments")]
-    MG[("MongoDB<br/>orders · items")]
-    TPG[("PostgreSQL shiphub_tracking<br/>tracking events")]
-    RD[("Redis<br/>rate + tracking cache")]
-
-    WEB -- "GraphQL / Socket.IO" --> API
-    API -- "rates, booking<br/>(timeout + circuit breaker)" --> CAPI
-    CW -- "signed webhooks<br/>(retried)" --> API
-    API -- "publish each event<br/>to both queues" --> Q1
-    API --> Q2
-    API -- "labels, manifests" --> S3
-    API --- PG
-    API --- MG
-    Q1 --> OW
-    OW --- PG
-    OW --- MG
-    OW -- "item updated<br/>(x-internal-key)" --> API
-    Q2 --> TW
-    TW --- TPG
-    API -- "history read<br/>(x-internal-key, 1.5 s timeout)" --> TAPI
-    TAPI --- TPG
-    API -. "cache, optional" .- RD
-    OW -. "invalidate" .- RD
+    API --- PG[("PostgreSQL<br/>shipments")]
+    API --- MG[("MongoDB<br/>orders")]
+    API --- S3[("S3<br/>labels")]
+    API -.- RD[("Redis<br/>cache")]
+    API -.- OS[("OpenSearch<br/>search, dev only")]
+    TRK --- TPG[("PostgreSQL<br/>tracking events")]
 ```
 
-Dotted lines are optional: Redis only speeds things up, and every read falls
-back to the database. Monitoring is drawn separately below.
+Solid lines are required. Dotted lines are optional extras: if Redis or
+OpenSearch is down, ShipHub still works, only slower or with simpler search.
 
-Each service owns its data. Neither reads the other's database: the Order
-service talks to the Tracking service only through SQS (writes) and one
-internal HTTP read.
+## The rules the design follows
 
-## Services
+1. **Each service owns its own data.** The Tracking service never reads the
+   Order service's database, and the other way round.
+2. **Services talk through queues, not directly**, so one service going down
+   does not take the others with it.
+3. **Postgres and MongoDB are the source of truth.** Redis, OpenSearch and the
+   read model are copies that can be rebuilt.
+4. **Every message can arrive twice.** Each event has an `eventId`, and
+   anything already seen is skipped.
 
-| Service | Owns | Talks to |
+## Step by step: the life of a shipment
+
+### Step 1: The admin creates an order
+
+The web app sends a GraphQL mutation to the Order service. The order and its
+items are saved in **MongoDB**. Each item belongs to one seller.
+
+### Step 2: The seller asks for shipping prices
+
+The Order service asks every carrier for a price, all at the same time.
+
+- Prices are cached in **Redis** for 5 minutes, so asking twice is fast.
+- Each carrier call has a timeout and a **circuit breaker**: if one carrier
+  is broken, the seller still sees the other carriers' prices.
+- The quotes are saved in **PostgreSQL** and expire after 15 minutes.
+
+### Step 3: The seller buys a label
+
+1. The Order service creates a shipment in PostgreSQL with status `BOOKING`.
+2. It books with the carrier and gets back a **tracking number**.
+3. The shipment becomes `BOOKED`.
+4. The button sends an **idempotency key**, so a double click never buys two
+   labels.
+
+### Step 4: The carrier sends updates (webhooks)
+
+As the parcel moves, the carrier calls `POST /webhooks/carriers`.
+
+1. The Order service checks the **HMAC signature**, to be sure it really is the carrier.
+2. If the update contains a label, the file is saved in **S3** (private).
+3. The event is put on **two SQS queues**, one for each consumer.
+4. It answers `202 Accepted` right away. If the carrier doesn't get that
+   answer, it retries later.
+
+> Why two queues? On one SQS queue, two consumers would *share* the
+> messages, with each getting half. With two queues, each gets every event.
+
+### Step 5: The workers process the event
+
+Both queues are processed in parallel:
+
+- **Order worker** (`shiphub-worker`): updates the shipment and the order
+  item. A status never goes backwards, so "delivered" can't turn back into
+  "in transit". It then tells the API, which pushes the change to the
+  seller's browser live over **Socket.IO**.
+- **Tracking worker** (`tracking-worker`): saves the event in the tracking
+  history database.
+
+If a message keeps failing, it moves to a **dead-letter queue (DLQ)** and
+an alarm fires.
+
+### Step 6: The seller looks at tracking history
+
+The Order service asks the Tracking service for the history, with a **1.5 s
+timeout**. If the Tracking service is slow or down, the Order service answers
+from its own copy instead (`historySource: ORDER_FALLBACK`). The seller
+always gets an answer.
+
+### Step 7: The seller searches their shipments
+
+The seller shipments page filters by status, carrier, date, customer or
+product, and has one free-text search box.
+
+- **In production**, the search runs on PostgreSQL (`ILIKE`).
+- **In local dev**, it can use **OpenSearch**, which also handles typos
+  ("Ailce" finds "Alice"). OpenSearch returns only the matching IDs, and
+  the rows are still read from PostgreSQL.
+- The `orders` index holds one document per order, and the **document ID is
+  the order ID**. Customer and item names are `text` (searched by words, with
+  typos allowed); status, IDs, carrier and tracking number are `keyword`
+  (exact filters). It is kept up to date from the same order events as step
+  8 (`OrderCreated`, `ShipmentStatusChanged`), and a late event never
+  overwrites a newer status.
+- Why not OpenSearch in production: [ADR 0001](docs/adr/0001-no-opensearch-in-production.md).
+
+### Step 8: The seller dashboard (read model)
+
+The dashboard shows each seller a count of items by status. Counting across
+all orders on every page load would be slow, so a ready-made summary
+(`order_status_view` in MongoDB) is updated after every change. This is
+called a **read model** (CQRS): one place to write, another shaped for
+reading.
+
+## Where each piece of data lives
+
+| Data | Store | Owner |
 | :--- | :--- | :--- |
-| `api` | Orders and items (MongoDB), quotes and shipments (PostgreSQL `shiphub`), labels (S3) | Carriers over HTTP, both SQS queues, `tracking-api`, browsers over Socket.IO |
-| `shiphub-worker` | Applying carrier events to shipments and items | `shiphub-queue`, PostgreSQL, MongoDB, `api` (to push live updates) |
-| `tracking-api` | Read API for tracking history | Its own PostgreSQL database `shiphub_tracking` |
-| `tracking-worker` | Tracking event history | `tracking-result-queue`, `shiphub_tracking` |
-| `shiphub-carrier` + `carrier-worker` | Mock carrier rates, bookings, tracking scans, webhook delivery with retries | `api` (`POST /webhooks/carriers`) |
+| Orders and items | MongoDB | Order service |
+| Quotes and shipments | PostgreSQL `shiphub` | Order service |
+| Label files | S3 (private, 15-minute links) | Order service |
+| Dashboard summary | MongoDB `order_status_view` | Order service (rebuildable) |
+| Search indexes (`orders`, `shipments`) | OpenSearch (dev only) | Order service (rebuildable) |
+| Tracking history | PostgreSQL `shiphub_tracking` | Tracking service |
 
-Ports and how to run everything: [README.md](README.md).
+## Keeping it safe and visible
 
-### Monitoring
+| Concern | How |
+| :--- | :--- |
+| **Login** | JWT access token plus a refresh token in an `HttpOnly` cookie. Roles: admin and seller. |
+| **Webhooks** | HMAC-signed by the carrier. |
+| **Internal calls** | Need an `x-internal-key`. The Tracking API is not exposed outside Docker. |
+| **Logs** | JSON, with a **correlation ID** on every line, so one request can be followed across all services. |
+| **Metrics** | Prometheus scrapes every service and Grafana shows the dashboard: requests, errors, queue depth, cache hits, search index latency. |
+| **Traces** | OpenTelemetry sends traces to Jaeger, showing one request's path through HTTP and SQS. |
+| **Health and alarms** | `/health/live` and `/health/ready`. CloudWatch alarms on queue depth and the DLQs. |
 
-```mermaid
-flowchart LR
-    subgraph Apps["Every ShipHub process"]
-        direction TB
-        A1["api · shiphub-worker"]
-        A2["tracking-api · tracking-worker"]
-    end
+## How to explain it (talking order)
 
-    PROM["Prometheus :9090<br/>metrics, SLO rules"]
-    GRAF["Grafana :3002<br/>dashboard"]
-    JAEG["Jaeger :16686<br/>traces"]
-    CW["CloudWatch<br/>queue + DLQ alarms"]
-    Q[["SQS queues"]]
+1. What ShipHub does (one sentence).
+2. The three services and why tracking is separate (each owns its data).
+3. Walk through steps 1 to 6 with the diagram: order, price, label, webhook, queues, history.
+4. Point out the failure handling on the way: circuit breaker, idempotency key, two queues, DLQ, tracking fallback.
+5. Steps 7 and 8: search and the dashboard read model, as copies of the real data.
+6. End with how you see it running: logs, metrics, traces, alarms.
 
-    PROM -- "scrape /metrics every 5 s" --> Apps
-    Apps -- "OTLP spans" --> JAEG
-    GRAF -- "queries" --> PROM
-    CW -- "watches" --> Q
-```
-
-All three UIs listen on `127.0.0.1` only. Logs are JSON with the correlation
-ID and trace ID on every line, so a log line leads to its trace.
-
-## Main flows
-
-### 1. Rates and label purchase
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Seller
-    participant API as api
-    participant C as Mock carrier
-    participant PG as PostgreSQL
-    participant Q as SQS (both queues)
-
-    Seller->>API: getShippingRates(itemId)
-    API->>API: Redis rates:v1:<carrier>:<lane>:<grams>
-    alt cache miss
-        API->>C: rates, per carrier in parallel<br/>(timeout, circuit breaker)
-        C-->>API: rates (cached 5 min)
-    end
-    API->>PG: save quotes (expire in 15 min)
-    API-->>Seller: rates per carrier (a failing carrier does not hide the others)
-
-    Seller->>API: purchaseShippingLabel(quoteId, idempotencyKey)
-    API->>PG: create shipment BOOKING (one active per item)
-    API->>C: book
-    C-->>API: tracking number
-    API->>PG: shipment BOOKED
-    API->>Q: SHIPMENT.TRACKING_UPDATED (BOOKED)
-    API-->>Seller: label
-```
-
-The same `idempotencyKey` returns the same shipment, so a retried click never
-buys two labels.
-
-### 2. Carrier events (label, scans, delivery)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant CW as carrier-worker
-    participant API as api
-    participant S3
-    participant Q1 as shiphub-queue
-    participant Q2 as tracking-result-queue
-    participant OW as shiphub-worker
-    participant TW as tracking-worker
-    actor Seller
-
-    CW->>API: POST /webhooks/carriers (HMAC signed)
-    alt label event
-        API->>S3: store labels/<shipmentId>.svg
-    end
-    API->>Q1: event
-    API->>Q2: same event
-    API-->>CW: 202 (else the outbox retries with backoff)
-
-    Q1->>OW: event
-    OW->>OW: update shipment + order item<br/>(skip repeated eventId, never move backwards)
-    OW->>API: item updated (x-internal-key)
-    API-->>Seller: Socket.IO seller:item:updated
-
-    Q2->>TW: event
-    TW->>TW: store in tracking_events<br/>(eventId is the primary key)
-```
-
-Two queues, not one: two consumers on one SQS queue would *split* the
-messages instead of both receiving every event. Failure handling, DLQs and IAM:
-[docs/architecture/events.md](docs/architecture/events.md).
-
-### 3. Reading tracking history
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Seller
-    participant API as api
-    participant TAPI as tracking-api
-    participant PG as PostgreSQL shiphub
-
-    Seller->>API: shipmentTracking(shipmentId)
-    API->>PG: shipment status, source of truth (Redis cache first)
-    API->>TAPI: GET /internal/v1/shipments/:id/tracking<br/>x-internal-key, 1.5 s timeout
-    alt Tracking service answers
-        TAPI-->>API: events
-        API-->>Seller: historySource TRACKING_SERVICE
-    else timeout, error or 404
-        API-->>Seller: order copy, historySource ORDER_FALLBACK
-    end
-```
-
-## Data ownership
-
-| Data | Owner | Store |
-| :--- | :--- | :--- |
-| Orders, order items, item status | Order service | MongoDB |
-| Quotes, shipments, shipment status | Order service | PostgreSQL `shiphub` |
-| Label and manifest files | Order service | S3, private; sellers get 15-minute signed links |
-| Tracking event history | Tracking service | PostgreSQL `shiphub_tracking` |
-| Carrier bookings and webhook outbox | Mock carrier | PostgreSQL `mock_carrier` |
-
-## Cross-cutting
-
-- **Correlation IDs:** every request and SQS message carries `x-correlation-id`;
-  search one ID across all services' logs.
-- **Idempotency:** consumers skip a repeated `eventId`; label purchase uses an
-  idempotency key.
-- **Failure isolation:** a carrier outage opens its circuit breaker; a Tracking
-  service outage only switches history to the fallback; events wait in their
-  queue until a worker is back.
-- **Security:** carrier webhooks are HMAC-signed, internal calls need
-  `x-internal-key`, `tracking-api` is not published on the host, the S3 bucket
-  is private. Details: [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
-
-- **Caching:** Redis caches carrier rates (5 min, cleared when a carrier's
-  rates change or it is disabled) and the shipment row for tracking (60 s,
-  cleared on every shipment write). Redis down means slower, never broken.
-- **Observability:** JSON logs with correlation and trace IDs, Prometheus
-  metrics (HTTP, GraphQL, webhooks, queue depth, cache hit/miss), OpenTelemetry
-  traces across HTTP and SQS in Jaeger.
-- **Health and alerting:** `/health/live` and `/health/ready` (503 when
-  Postgres, Mongo or SQS is down); CloudWatch alarms on tracking queue depth,
-  oldest message age and both DLQs; SLOs of 99.5% API availability and 99%
-  tracking events stored over 28 days.
-
-## Further reading
+## More detail
 
 | Topic | Document |
 | :--- | :--- |
-| Event flow, failure modes, DLQs, S3 and IAM | [docs/architecture/events.md](docs/architecture/events.md) |
-| Why tracking is its own service | [shiphub-tracking/docs/architecture/service-boundaries.md](shiphub-tracking/docs/architecture/service-boundaries.md) |
-| Trade-offs of the split | [shiphub-tracking/docs/architecture/trade-offs.md](shiphub-tracking/docs/architecture/trade-offs.md) |
-| Event contract v1 | [shiphub-tracking/docs/contracts/tracking-events-v1.md](shiphub-tracking/docs/contracts/tracking-events-v1.md) |
-| Debugging finding (live session) | [shiphub-tracking/docs/findings/iteration-7-debugging.md](shiphub-tracking/docs/findings/iteration-7-debugging.md) |
-| Caching (Redis) | [docs/architecture/caching.md](docs/architecture/caching.md) |
-| Logs | [docs/architecture/logging.md](docs/architecture/logging.md) |
-| Metrics and dashboard | [docs/architecture/metrics.md](docs/architecture/metrics.md) |
-| Tracing | [docs/architecture/tracing.md](docs/architecture/tracing.md) |
-| Health checks | [docs/architecture/health.md](docs/architecture/health.md) |
-| Alarms and SLOs | [docs/architecture/alerting.md](docs/architecture/alerting.md) |
+| Events, queues, DLQs | [docs/architecture/events.md](docs/architecture/events.md) |
+| Caching | [docs/architecture/caching.md](docs/architecture/caching.md) |
+| Logs / metrics / traces | [logging.md](docs/architecture/logging.md), [metrics.md](docs/architecture/metrics.md), [tracing.md](docs/architecture/tracing.md) |
+| Health and alarms | [health.md](docs/architecture/health.md), [alerting.md](docs/architecture/alerting.md) |
+| Why no OpenSearch in production | [docs/adr/0001-no-opensearch-in-production.md](docs/adr/0001-no-opensearch-in-production.md) |
 | API reference | [docs/api.md](docs/api.md) |
+| Security review | [SECURITY_REVIEW.md](SECURITY_REVIEW.md) |
+| How to run it | [README.md](README.md) |

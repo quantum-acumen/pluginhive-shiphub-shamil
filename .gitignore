@@ -5,6 +5,7 @@ node modules/
 .env.*
 shiphub/node_modules/
 **/node_modules/
+pres/
 
 /secrets/
 
@@ -19,3 +20,6 @@ cookies.txt
 
 # untrack local pres folder
 pres/docs/architecture/alerting-evidence/
+
+# keep architecture docs local only
+docs/architecture/

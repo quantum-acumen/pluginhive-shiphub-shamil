@@ -217,10 +217,20 @@ input CreateOrderInput {
   note: String
 }
 
+# Exact filters (status, carrier, trackingNumber prefix, from/to, orderId) run
+# on MongoDB indexes. search/customer/product are free text: OpenSearch with
+# typo tolerance, MongoDB "contains" when search is unavailable.
 input SellerItemFilter {
     status: String
     orderId: ID
     search: String
+    customer: String
+    product: String
+    carrier: String
+    trackingNumber: String
+    # Order date, whole UTC days: YYYY-MM-DD
+    from: String
+    to: String
 }
 
 type SellerItem {
@@ -232,6 +242,10 @@ type SellerItem {
     status: String!
     pickUpAdress: PickupAdress
     shipment: Shipment
+    # Order date (ISO 8601)
+    createdAt: String
+    carrier: String
+    trackingNumber: String
 }
 
 type SellerItemPage {

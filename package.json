@@ -11,7 +11,7 @@
     "dev": "cross-env API_ENV_FILE=./env/development.env CARRIER_ENV_FILE=./shiphub-carrier/env/development.env docker compose up -d --build",
     "dev:logs": "docker compose logs -f api web shiphub-carrier shiphub-carrier-worker",
     "test:stack": "cross-env API_ENV_FILE=./env/test.env CARRIER_ENV_FILE=./shiphub-carrier/env/test.env docker compose -p shiphub_e2e up -d --build",
-    "test:down": "docker compose -p shiphub_e2e down",
+    "test:down": "docker compose -p shiphub_e2e down -v",
     "test:e2e": "node --env-file=./env/.env.e2e --test \"shiphub-api/tests/e2e/*.e2e.test.mjs\"",
     "test:api": "npm test --prefix shiphub-api",
     "test:carrier": "npm test --prefix shiphub-carrier",

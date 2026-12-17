@@ -3,6 +3,7 @@ import { project } from '../models/read-models/orderStatusViewProjector.js';
 import { logger } from '../lib/logger.js';
 import { recordProjection } from '../lib/metrics.js';
 import { markActiveSpanFailed, runInSpan } from '../lib/tracing.js';
+import { indexOrderEvent } from './order-search.service.js';
 
 // Collection, metric label and span name. One document per order, items embedded.
 const PROJECTION = 'order_status_view';
@@ -12,6 +13,7 @@ const PROJECTION = 'order_status_view';
  * "projection order_status_view" span. Never throws: the write side has
  * already committed, so a failed projection is logged and counted; the
  * backfill script can repair it. lag = now - writtenAt.
+ * Then applies the same event to the OpenSearch orders index.
  */
 export async function projectOrderStatus(event, writtenAt = event.occurredAt) {
     const delayMs = Number(process.env.PROJECTION_DELAY_MS ?? 0);
@@ -50,4 +52,8 @@ export async function projectOrderStatus(event, writtenAt = event.occurredAt) {
             projection: PROJECTION, orderId: event?.orderId, itemId: event?.itemId, error,
         });
     }
+
+    // Same event, second consumer: the OpenSearch orders index. Independent of
+    // the read model above, and never throws.
+    await indexOrderEvent(event, writtenAt);
 }

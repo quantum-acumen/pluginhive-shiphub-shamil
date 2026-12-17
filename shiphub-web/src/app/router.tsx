@@ -6,6 +6,7 @@ import { MainLayout } from '@/components/layout/MainLayout'
 import LoginPage from "@/pages/LoginPage";
 import RequireAuth from "@/features/Auth/guards/RequireAuth";
 import { SellerOrdersPage } from "@/pages/SellerOrderPage";
+import { SellerShipmentsPage } from "@/pages/SellerShipmentsPage";
 import { SellerDashboard } from "@/features/SellerDashboard/components/SellerDashboard";
 
 export const router = createBrowserRouter([
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
                 { path: "/", element: <Navigate to="/dashboard" replace /> },
                 { path: "/dashboard", element: <SellerDashboard /> },
                 { path: "/my-orders", element: <SellerOrdersPage /> },
+                { path: "/shipments", element: <SellerShipmentsPage /> },
             ],
         },
     ],

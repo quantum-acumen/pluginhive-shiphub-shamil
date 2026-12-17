@@ -15,6 +15,9 @@ export async function mapShipment(row) {
         itemId: row.item_id,
         sellerId: row.seller_id,
 
+        customer: row.customer ?? null,
+        itemName: row.item_name ?? null,
+
         carrierCode: row.carrier_code,
         carrier: row.carrier_code,
         carrierName: row.carrier_name,
