@@ -2,6 +2,7 @@ import express from 'express';
 import authRouter from './auth.route.js';
 import carrierHookRouter from './carrier-webhook.route.js'
 import sellerDashboardRouter from './seller-dashboard.route.js'
+import sellerSearchRouter from './seller-search.route.js'
 import { authorize } from '../middleware/authorization.js';
 import { authenticate } from '../middleware/authenticate.js';
 
@@ -17,6 +18,13 @@ app.use('/dashboard',
     authenticate, 
     authorize('SELLER'), 
     sellerDashboardRouter
+);
+
+// for project submission, search endpoint required, point to same set of handlers as /dashboard
+app.use('/search', 
+    authenticate, 
+    authorize('SELLER'), 
+    sellerSearchRouter
 );
 
 

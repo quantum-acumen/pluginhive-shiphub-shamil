@@ -40,6 +40,10 @@ export interface Shipment {
 
   labelUrl: string | null;
 
+  // From the order, on the seller shipments list only (needs search).
+  customer?: string | null;
+  itemName?: string | null;
+
   trackingEvents?: TrackingEvent[];
 
   createdAt: string | null;

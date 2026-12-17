@@ -8,6 +8,8 @@ import {
     markShipmentBookingOutcome,
 } from '../repositories/shipment.repository.js';
 import { validateSellerQuote } from '../validators/sellerQuote.validator.js';
+import { indexNewShipment } from './shipment-search.service.js';
+import { findOrderItemNames } from '../repositories/order.repository.js';
 
 export async function purchaseShippingLabel({
     quoteId,
@@ -15,12 +17,17 @@ export async function purchaseShippingLabel({
     sellerId,
 }) {
 
-   await validateSellerQuote({sellerId, quoteId})
-   
+   const sellerQuote = await validateSellerQuote({sellerId, quoteId})
+
+   // Copied onto the shipment once, so lists and search never need the order again.
+   const { customer, itemName } = await findOrderItemNames(sellerQuote.order_id, sellerQuote.item_id);
+
    const reservation = await reserveShipmentBooking({
         quoteId,
         sellerId,
         idempotencyKey,
+        customer,
+        itemName,
     });
 
     if (reservation.kind !== 'RESERVED') {
@@ -44,6 +51,10 @@ export async function purchaseShippingLabel({
     }
 
     const { quote, shipment } = reservation;
+
+    // First write of this shipment to search, with the customer and item name
+    // stored on it. Later writes only update status/tracking. Never throws.
+    await indexNewShipment(shipment);
 
     // 4. Select the carrier using the saved quote.
     const adapter = ADAPTERS[quote.carrierCode];

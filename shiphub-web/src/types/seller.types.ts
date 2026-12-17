@@ -1,4 +1,5 @@
-import { OrderItem } from "./order.types";
+import { ItemStatus, OrderItem } from "./order.types";
+import { CarrierCode } from "./shipment.types";
 
 export interface Seller {
   id: string;
@@ -20,6 +21,22 @@ export interface PickupAddress {
 export type SellerItem = OrderItem & {
   orderId: string;
   customer: string;
+  /** Order date (ISO 8601) */
+  createdAt?: string;
+  carrier?: CarrierCode | null;
+  trackingNumber?: string | null;
+};
+
+/** GET /search/orders filters; '' = no filter. Dates are YYYY-MM-DD. */
+export type SellerItemFilters = {
+  search: string;
+  customer: string;
+  product: string;
+  status: ItemStatus | '';
+  carrier: CarrierCode | '';
+  trackingNumber: string;
+  from: string;
+  to: string;
 };
 
 interface sellerItemSummaryByStatus {

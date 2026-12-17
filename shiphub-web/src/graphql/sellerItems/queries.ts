@@ -8,6 +8,9 @@ export const SELLER_ITEMS_QUERY = /* GraphQL */ `
         name
         type
         status
+        createdAt
+        carrier
+        trackingNumber
         pickUpAdress { id label city address pincode }
         shipment {
             id
