@@ -36,6 +36,20 @@ function readSecretFile(name, filePath, errors) {
     }
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
+
+function isLocalHost(hostname) {
+    return LOCAL_HOSTS.has(String(hostname || '').toLowerCase());
+}
+
+function hostOf(url) {
+    try {
+        return new URL(url).hostname;
+    } catch {
+        return '';
+    }
+}
+
 export function loadConfig({ source = process.env } = {}) {
     const errors = [];
     const sources = {};
@@ -138,9 +152,21 @@ export function loadConfig({ source = process.env } = {}) {
         ['development', 'test', 'production']
     );
 
-    const rawWebOrigin = string(sources.WEB_ORIGIN, 'http://localhost:5173');
+    const rawWebOrigin = string('WEB_ORIGIN', 'http://localhost:5173');
 
     const isProd = nodeEnv === 'production';
+
+    // Production refuses to start on a compose default or a localhost address
+    // (deploy/README.md, "Fail fast"). In AWS a missing PGHOST would otherwise
+    // fall back to "postgres" and fail later with a confusing DNS error.
+    function requireProductionAddress(name, hostname, explicit) {
+        if (!isProd) return;
+        if (!explicit) {
+            errors.push(`${name}: required in production; the local default is not used`);
+        } else if (isLocalHost(hostname)) {
+            errors.push(`${name}: points at ${hostname}; production cannot use a local address`);
+        }
+    }
 
     let webOrigin = '';
 
@@ -169,6 +195,8 @@ export function loadConfig({ source = process.env } = {}) {
                     'WEB_ORIGIN: must be an origin only, without credentials, path, query, or fragment'
                 );
             }
+
+            requireProductionAddress('WEB_ORIGIN', parsedOrigin.hostname, sources.WEB_ORIGIN === 'env');
 
             webOrigin = parsedOrigin.origin;
         } catch {
@@ -223,10 +251,20 @@ export function loadConfig({ source = process.env } = {}) {
         errors.push('POSTGRES_URI: invalid PostgreSQL connection URI');
     }
 
+    if (sources.POSTGRES_URI === 'env') {
+        requireProductionAddress('POSTGRES_URI', pgHost, true);
+    } else {
+        requireProductionAddress('PGHOST', pgHost, sources.PGHOST === 'env');
+    }
+
     // MongoDB: supports either explicit MONGODB_URI or separate MONGO* + MONGO_ROOT_PASS_FILE
     let mongodbUri = source.MONGODB_URI?.trim() || '';
-    if (!mongodbUri) {
+    if (mongodbUri) {
+        sources.MONGODB_URI = 'env';
+        requireProductionAddress('MONGODB_URI', hostOf(mongodbUri), true);
+    } else {
         const mongoHost = string('MONGO_HOST', 'mongo');
+        requireProductionAddress('MONGO_HOST', mongoHost, sources.MONGO_HOST === 'env');
         const mongoPort = integer('MONGO_PORT', 27017);
         const mongoDb = string('MONGO_DB', 'shiphub');
         const mongoUser = string('MONGO_ROOT_USER', 'admin');
@@ -236,8 +274,6 @@ export function loadConfig({ source = process.env } = {}) {
             mongodbUri = `mongodb://${encodeURIComponent(mongoUser)}:${encodeURIComponent(mongoPass)}@${mongoHost}:${mongoPort}/${mongoDb}?authSource=admin`;
             sources.MONGODB_URI = 'composed';
         }
-    } else {
-        sources.MONGODB_URI = 'env';
     }
 
     if (mongodbUri) {
@@ -296,8 +332,13 @@ export function loadConfig({ source = process.env } = {}) {
         }),
     };
 
-    const awsAccessKey = secret('AWS_ACCESS_KEY_ID');
-    const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY');
+    // Optional: on a laptop they come from Docker secrets; in AWS the SDK uses
+    // the ECS task role, so production refuses static keys altogether.
+    const awsAccessKey = secret('AWS_ACCESS_KEY_ID', 1, { required: false });
+    const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY', 1, { required: false });
+    if (isProd && (awsAccessKey || awsSecretKey)) {
+        errors.push('AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY: must not be set in production; the ECS task role provides credentials');
+    }
     const awsRegion = secret('AWS_REGION');
     const shipmentWebhookQueueUrl = secret('SHIPMENT_WEBHOOK_QUEUE_URL');
     const shipmentLabelBucketUrl = secret('S3_SHIPMENT_LABELS_BUCKET');
@@ -319,6 +360,17 @@ export function loadConfig({ source = process.env } = {}) {
     });
 
     const authPrivateKey =secret('AUTH_PRIVATE_KEY')
+
+    // Optional or defaulted addresses: allowed to be set, never to localhost in production.
+    for (const [name, url] of [
+        ['MOCK_EXPRESS_URL', mockExpressUrl],
+        ['SWIFT_POST_URL', swiftPostUrl],
+        ['TRACKING_SERVICE_URL', trackingServiceUrl],
+        ['REDIS_URL', redisUrl],
+        ['OPENSEARCH_URL', opensearchUrl],
+    ]) {
+        if (url) requireProductionAddress(name, hostOf(url), true);
+    }
 
     if (errors.length > 0) {
         throw new ConfigValidationError(errors);

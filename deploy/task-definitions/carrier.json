@@ -1,0 +1,137 @@
+{
+  "family": "shiphub-carrier",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "networkMode": "awsvpc",
+  "runtimePlatform": {
+    "operatingSystemFamily": "LINUX",
+    "cpuArchitecture": "X86_64"
+  },
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-carrier-task",
+  "containerDefinitions": [
+    {
+      "name": "carrier",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/shiphub-carrier:${GIT_SHA}",
+      "essential": true,
+      "command": [
+        "node",
+        "src/server.js"
+      ],
+      "portMappings": [
+        {
+          "name": "carrier-http",
+          "containerPort": 4000,
+          "protocol": "tcp",
+          "appProtocol": "http"
+        }
+      ],
+      "environment": [
+        {
+          "name": "API_URL",
+          "value": "http://carrier.shiphub.local:4000"
+        },
+        {
+          "name": "CARRIER_PGDATABASE",
+          "value": "mock_carrier"
+        },
+        {
+          "name": "HOST",
+          "value": "0.0.0.0"
+        },
+        {
+          "name": "LOG_LEVEL",
+          "value": "info"
+        },
+        {
+          "name": "NODE_ENV",
+          "value": "production"
+        },
+        {
+          "name": "PG_ROOT_USER",
+          "value": "shiphub"
+        },
+        {
+          "name": "PGPORT",
+          "value": "5432"
+        },
+        {
+          "name": "PORT",
+          "value": "4000"
+        },
+        {
+          "name": "SHIPHUB_WEBHOOK_URL",
+          "value": "http://api.shiphub.local:3000/webhooks/carriers"
+        },
+        {
+          "name": "WEBHOOK_ENABLED",
+          "value": "true"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "PGHOST",
+          "valueFrom": "/shiphub/prod/postgres/host"
+        },
+        {
+          "name": "PG_ROOT_PASS",
+          "valueFrom": "/shiphub/prod/postgres/root-password"
+        },
+        {
+          "name": "MOCK_EXPRESS_API_KEY",
+          "valueFrom": "/shiphub/prod/carrier/mock-express-api-key"
+        },
+        {
+          "name": "SWIFT_POST_API_KEY",
+          "valueFrom": "/shiphub/prod/carrier/swift-post-api-key"
+        },
+        {
+          "name": "MOCK_EXPRESS_WEBHOOK_SECRET",
+          "valueFrom": "/shiphub/prod/carrier/mock-express-webhook-secret"
+        },
+        {
+          "name": "SWIFT_POST_WEBHOOK_SECRET",
+          "valueFrom": "/shiphub/prod/carrier/swift-post-webhook-secret"
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "interval": 15,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 30
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/shiphub/carrier",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "carrier",
+          "awslogs-create-group": "false",
+          "mode": "non-blocking",
+          "max-buffer-size": "4m"
+        }
+      },
+      "readonlyRootFilesystem": false,
+      "stopTimeout": 30
+    }
+  ],
+  "tags": [
+    {
+      "key": "project",
+      "value": "shiphub"
+    },
+    {
+      "key": "kind",
+      "value": "service"
+    }
+  ]
+}

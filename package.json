@@ -26,6 +26,8 @@
     "start:web": "npm run dev --prefix shiphub-web",
     "install:all": "npm install --prefix shiphub-api && npm install --prefix shiphub-web && npm install --prefix shiphub-carrier && npm install --prefix shiphub-tracking",
     "compose:check": "docker compose config --quiet",
+    "deploy:check": "node deploy/scripts/check-deploy-plan.mjs",
+    "deploy:check:test": "node --test deploy/scripts/check-deploy-plan.test.mjs",
     "down": "docker compose down"
   },
   "homepage": "https://github.com/iknoul/Plugin-hive-training-Day-2#readme",
