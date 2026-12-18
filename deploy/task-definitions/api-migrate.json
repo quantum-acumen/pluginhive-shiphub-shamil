@@ -1,0 +1,194 @@
+{
+  "family": "shiphub-api-migrate",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "networkMode": "awsvpc",
+  "runtimePlatform": {
+    "operatingSystemFamily": "LINUX",
+    "cpuArchitecture": "X86_64"
+  },
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-migrate-task",
+  "containerDefinitions": [
+    {
+      "name": "api-migrate",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/shiphub-api:${GIT_SHA}",
+      "essential": true,
+      "command": [
+        "sh",
+        "-c",
+        "npm run db:migrate-pg && npm run db:rebuild-view"
+      ],
+      "environment": [
+        {
+          "name": "AWS_REGION",
+          "value": "${AWS_REGION}"
+        },
+        {
+          "name": "CARRIER_BREAKER_COOLDOWN_MS",
+          "value": "30000"
+        },
+        {
+          "name": "CARRIER_BREAKER_THRESHOLD",
+          "value": "3"
+        },
+        {
+          "name": "CARRIER_TIMEOUT_MS",
+          "value": "5000"
+        },
+        {
+          "name": "HOST",
+          "value": "0.0.0.0"
+        },
+        {
+          "name": "LOG_LEVEL",
+          "value": "info"
+        },
+        {
+          "name": "MOCK_EXPRESS_URL",
+          "value": "http://carrier.shiphub.local:4000/mock-express"
+        },
+        {
+          "name": "NODE_ENV",
+          "value": "production"
+        },
+        {
+          "name": "OTEL_SDK_DISABLED",
+          "value": "true"
+        },
+        {
+          "name": "PG_ROOT_USER",
+          "value": "shiphub"
+        },
+        {
+          "name": "PGDATABASE",
+          "value": "shiphub"
+        },
+        {
+          "name": "PGPORT",
+          "value": "5432"
+        },
+        {
+          "name": "PORT",
+          "value": "3000"
+        },
+        {
+          "name": "PROJECTION_DELAY_MS",
+          "value": "3000"
+        },
+        {
+          "name": "RATE_CACHE_TTL_SECONDS",
+          "value": "300"
+        },
+        {
+          "name": "SHIPMENT_WEBHOOK_CONCURRENCY",
+          "value": "3"
+        },
+        {
+          "name": "SWIFT_POST_URL",
+          "value": "http://carrier.shiphub.local:4000/swift-post"
+        },
+        {
+          "name": "TRACKING_CACHE_TTL_SECONDS",
+          "value": "60"
+        },
+        {
+          "name": "TRACKING_SERVICE_TIMEOUT_MS",
+          "value": "1500"
+        },
+        {
+          "name": "TRACKING_SERVICE_URL",
+          "value": "http://tracking-api.shiphub.local:3001"
+        },
+        {
+          "name": "WEBHOOK_ENABLED",
+          "value": "true"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "PGHOST",
+          "valueFrom": "/shiphub/prod/postgres/host"
+        },
+        {
+          "name": "PG_ROOT_PASS",
+          "valueFrom": "/shiphub/prod/postgres/root-password"
+        },
+        {
+          "name": "MONGODB_URI",
+          "valueFrom": "/shiphub/prod/mongodb/uri"
+        },
+        {
+          "name": "JWT_SECRET",
+          "valueFrom": "/shiphub/prod/api/jwt-secret"
+        },
+        {
+          "name": "AUTH_PRIVATE_KEY",
+          "valueFrom": "/shiphub/prod/api/auth-private-key"
+        },
+        {
+          "name": "INTERNAL_API_KEY",
+          "valueFrom": "/shiphub/prod/shared/internal-api-key"
+        },
+        {
+          "name": "MOCK_EXPRESS_API_KEY",
+          "valueFrom": "/shiphub/prod/carrier/mock-express-api-key"
+        },
+        {
+          "name": "SWIFT_POST_API_KEY",
+          "valueFrom": "/shiphub/prod/carrier/swift-post-api-key"
+        },
+        {
+          "name": "MOCK_EXPRESS_WEBHOOK_SECRET",
+          "valueFrom": "/shiphub/prod/carrier/mock-express-webhook-secret"
+        },
+        {
+          "name": "SWIFT_POST_WEBHOOK_SECRET",
+          "valueFrom": "/shiphub/prod/carrier/swift-post-webhook-secret"
+        },
+        {
+          "name": "WEB_ORIGIN",
+          "valueFrom": "/shiphub/prod/api/web-origin"
+        },
+        {
+          "name": "SHIPMENT_WEBHOOK_QUEUE_URL",
+          "valueFrom": "/shiphub/prod/sqs/webhook-queue-url"
+        },
+        {
+          "name": "SHIPMENT_TRACKING_QUEUE_URL",
+          "valueFrom": "/shiphub/prod/sqs/tracking-queue-url"
+        },
+        {
+          "name": "S3_SHIPMENT_LABELS_BUCKET",
+          "valueFrom": "/shiphub/prod/s3/labels-bucket"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/shiphub/api-migrate",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "api-migrate",
+          "awslogs-create-group": "false",
+          "mode": "non-blocking",
+          "max-buffer-size": "4m"
+        }
+      },
+      "readonlyRootFilesystem": false,
+      "stopTimeout": 10
+    }
+  ],
+  "tags": [
+    {
+      "key": "project",
+      "value": "shiphub"
+    },
+    {
+      "key": "kind",
+      "value": "migrate"
+    }
+  ]
+}

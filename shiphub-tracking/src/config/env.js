@@ -36,6 +36,12 @@ function readSecretFile(name, filePath, errors) {
     }
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
+
+function isLocalHost(hostname) {
+    return LOCAL_HOSTS.has(String(hostname || '').toLowerCase());
+}
+
 export function loadConfig({ source = process.env } = {}) {
     const errors = [];
     const sources = {};
@@ -111,8 +117,20 @@ export function loadConfig({ source = process.env } = {}) {
 
     const isProd = nodeEnv === 'production';
 
+    // Production refuses to start on a compose default or a localhost address
+    // (deploy/README.md, "Fail fast").
+    function requireProductionAddress(name, hostname, explicit) {
+        if (!isProd) return;
+        if (!explicit) {
+            errors.push(`${name}: required in production; the local default is not used`);
+        } else if (isLocalHost(hostname)) {
+            errors.push(`${name}: points at ${hostname}; production cannot use a local address`);
+        }
+    }
+
     const host = string('HOST', '0.0.0.0');
-    const port = integer('PORT', 3000);
+    // 3001 = the Dockerfile EXPOSE, the compose port and the ECS containerPort.
+    const port = integer('PORT', 3001);
     const logLevel = enumValue('LOG_LEVEL', 'info', ['debug', 'info', 'warn', 'error']);
     const apiUrl = string('API_URL', `http://api:${port}`).replace(/\/$/, '');
     const shutdownGraceMs = integer('SHUTDOWN_GRACE_MS', 8000, { min: 1000, max: 30000 });
@@ -156,8 +174,18 @@ export function loadConfig({ source = process.env } = {}) {
         errors.push('POSTGRES_URI: invalid PostgreSQL connection URI');
     }
 
-    const awsAccessKey = secret('AWS_ACCESS_KEY_ID');
-    const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY');
+    if (sources.POSTGRES_URI === 'env') {
+        requireProductionAddress('POSTGRES_URI', pgHost, true);
+    } else {
+        requireProductionAddress('PGHOST', pgHost, sources.PGHOST === 'env');
+    }
+
+    // Optional: in AWS the SDK uses the ECS task role, so production refuses static keys.
+    const awsAccessKey = secret('AWS_ACCESS_KEY_ID', 1, { required: false });
+    const awsSecretKey = secret('AWS_SECRET_ACCESS_KEY', 1, { required: false });
+    if (isProd && (awsAccessKey || awsSecretKey)) {
+        errors.push('AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY: must not be set in production; the ECS task role provides credentials');
+    }
     const awsRegion = secret('AWS_REGION');
 
     // This service's own queue; shiphub-api publishes every event to it.
