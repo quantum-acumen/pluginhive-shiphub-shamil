@@ -10,11 +10,20 @@ import {
 } from "./delivery.repository.js";
 
 
-function createWebhookSignature(timestamp, body) {
-    return createHmac(
-        "sha256",
-        config.webhook.secret
-    )
+// Mock Express payloads name the carrier in `carrier`, Swift Post in `carrier_code`.
+export function webhookSecretFor(payload, secrets = config.webhook.secrets) {
+    const carrierCode = String(payload?.carrier ?? payload?.carrier_code ?? "").toUpperCase();
+    const secret = secrets[carrierCode];
+
+    if (!secret) {
+        throw new Error(`No webhook secret for carrier "${carrierCode}"`);
+    }
+
+    return secret;
+}
+
+export function createWebhookSignature(timestamp, body, secret) {
+    return createHmac("sha256", secret)
         .update(`${timestamp}.${body}`)
         .digest("hex");
 }
@@ -31,7 +40,8 @@ async function sendWebhook(event) {
 
     const signature = createWebhookSignature(
         timestamp,
-        body
+        body,
+        webhookSecretFor(event.payload)
     );
     
     const response = await fetch(config.webhook.url, {

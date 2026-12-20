@@ -1,0 +1,131 @@
+# Day 40 offline deployment plan check (no AWS credentials, no network)
+# 2026-12-17T10:24:18Z  commit base 2c18c71
+
+$ npm run deploy:check
+  ✔ deploy/task-definitions/api-migrate.json: migrate, two roles, SHA image, awslogs, 14 secrets by name
+  ✔ deploy/task-definitions/api-worker.json: worker, two roles, SHA image, awslogs, 14 secrets by name
+  ✔ deploy/task-definitions/api.json: service, two roles, SHA image, awslogs, 14 secrets by name
+  ✔ deploy/task-definitions/carrier-migrate.json: migrate, two roles, SHA image, awslogs, 5 secrets by name
+  ✔ deploy/task-definitions/carrier-worker.json: worker, two roles, SHA image, awslogs, 5 secrets by name
+  ✔ deploy/task-definitions/carrier.json: service, two roles, SHA image, awslogs, 5 secrets by name
+  ✔ deploy/task-definitions/tracking-api.json: service, two roles, SHA image, awslogs, 4 secrets by name
+  ✔ deploy/task-definitions/tracking-migrate.json: migrate, two roles, SHA image, awslogs, 4 secrets by name
+  ✔ deploy/task-definitions/tracking-worker.json: worker, two roles, SHA image, awslogs, 4 secrets by name
+  ✔ 9 task definitions cover every service, worker and migration
+  ✔ 14 SSM parameter names, all listed in deploy/settings.md
+  ✔ deploy/services/api-worker.json: circuit breaker with rollback
+  ✔ deploy/services/api.json: circuit breaker with rollback
+  ✔ deploy/services/carrier-worker.json: circuit breaker with rollback
+  ✔ deploy/services/carrier.json: circuit breaker with rollback
+  ✔ deploy/services/tracking-api.json: circuit breaker with rollback
+  ✔ deploy/services/tracking-worker.json: circuit breaker with rollback
+  ✔ IAM policies parse and grant no Action "*"
+  ✔ .github/workflows/deploy.yml: after green CI on main, OIDC, SHA tags, migrate then rollout, waits for healthy
+  ✔ no access keys, private keys or secret-looking values in deploy/ or the workflow
+Deployment plan check passed (offline, no AWS calls).
+exit code: 0
+
+$ npm run deploy:check:test
+ok 1 - the committed plan passes
+ok 2 - the committed api task definition passes on its own
+ok 3 - :latest is refused
+ok 4 - one role for both jobs is refused
+ok 5 - a secret in plain environment is refused
+ok 6 - static AWS keys are refused even as secrets
+ok 7 - a port that does not match the code, the health check or the Dockerfile is refused
+ok 8 - a localhost address is refused
+ok 9 - a missing database address is refused
+ok 10 - a service without rollback is refused
+ok 11 - a pipeline with stored keys or no CI gate is refused
+ok 12 - a literal access key is found
+# tests 12
+# pass 12
+# fail 0
+
+$ node --test shiphub-api/tests/config-production.test.js  (fail-fast in production)
+ok 1 - a complete production configuration loads
+ok 2 - production without a database address stops with a clear message
+ok 3 - production with a localhost database stops
+ok 4 - production without a MongoDB address stops
+ok 5 - production without WEB_ORIGIN stops instead of using localhost:5173
+ok 6 - production refuses a localhost carrier or Redis address
+ok 7 - production refuses static AWS access keys (the task role is used)
+ok 8 - development still starts on the compose defaults
+# tests 8
+# pass 8
+# fail 0
+
+$ node --test shiphub-tracking/tests/unit/config-production.test.js
+ok 1 - listens on 3001 by default: same as the Dockerfile, compose and the ECS containerPort
+ok 2 - production without a database address stops with a clear message
+ok 3 - production with a localhost database stops
+ok 4 - production refuses static AWS access keys
+ok 5 - development still starts on the compose defaults
+# tests 5
+# pass 5
+# fail 0
+
+$ node --test shiphub-carrier/tests/config-production.test.js
+ok 1 - a complete production configuration loads
+ok 2 - production without a database address stops with a clear message
+ok 3 - production refuses localhost for the database, API_URL and the webhook
+ok 4 - development still starts on the compose defaults
+# tests 4
+# pass 4
+# fail 0
+
+$ NODE_ENV=production PGHOST=localhost node shiphub-api/server.js   (secrets deliberately missing)
+ConfigValidationError: Invalid configuration:
+- JWT_SECRET: required; provide JWT_SECRET or JWT_SECRET_FILE
+- PGHOST: points at localhost; production cannot use a local address
+- MONGO_HOST: required in production; the local default is not used
+- MONGO_ROOT_PASS: required; provide MONGO_ROOT_PASS or MONGO_ROOT_PASS_FILE
+- MOCK_EXPRESS_API_KEY: required; provide MOCK_EXPRESS_API_KEY or MOCK_EXPRESS_API_KEY_FILE
+- SWIFT_POST_API_KEY: required; provide SWIFT_POST_API_KEY or SWIFT_POST_API_KEY_FILE
+- MOCK_EXPRESS_WEBHOOK_SECRET: required; provide MOCK_EXPRESS_WEBHOOK_SECRET or MOCK_EXPRESS_WEBHOOK_SECRET_FILE
+- SWIFT_POST_WEBHOOK_SECRET: required; provide SWIFT_POST_WEBHOOK_SECRET or SWIFT_POST_WEBHOOK_SECRET_FILE
+- SHIPMENT_WEBHOOK_QUEUE_URL: required; provide SHIPMENT_WEBHOOK_QUEUE_URL or SHIPMENT_WEBHOOK_QUEUE_URL_FILE
+- INTERNAL_API_KEY: required; provide INTERNAL_API_KEY or INTERNAL_API_KEY_FILE
+(process exits before listening: nothing is served)
+
+# Local stack still runs after the Day 40 changes (npm run dev)
+api	Up 2 minutes (healthy)
+grafana	Up 7 minutes
+jaeger	Up 7 minutes
+migrate	Exited (0) 2 minutes ago
+mockcarrier-migrate	Exited (0) 6 minutes ago
+mongo	Up 7 minutes (healthy)
+opensearch	Up 7 minutes (healthy)
+postgres	Up 7 minutes (healthy)
+prometheus	Up 7 minutes
+redis	Up 7 minutes (healthy)
+shiphub-carrier	Up 6 minutes
+shiphub-carrier-worker	Up 6 minutes
+shiphub-worker	Up 6 minutes
+tracking-api	Up 6 minutes (healthy)
+tracking-migrate	Exited (0) 6 minutes ago
+tracking-worker	Up 6 minutes
+web	Up About a minute
+
+$ curl -s localhost:3000/health
+{"status":"ok","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":68,"required":true},"mongo":{"status":"up","latencyMs":27,"required":true},"sqs":{"status":"up","latencyMs":296,"required":true},"redis":{"status":"up","latencyMs":26,"required":false}},"uptimeSeconds":121}
+$ docker compose exec tracking-api wget -qO- http://127.0.0.1:3001/health/live
+{"status":"ok","service":"shiphub-tracking","uptimeSeconds":393}
+$ curl -s localhost:4000/health
+{"success":true,"status":"healthy"}
+
+# Unit tests
+$ npm test --prefix shiphub-api
+# tests 203
+# pass 202
+# fail 0
+$ npm test --prefix shiphub-tracking
+# tests 50
+# pass 46
+# fail 0
+$ npm test --prefix shiphub-carrier
+# tests 24
+# pass 24
+# fail 0
+$ npm run lint
+lint: 0 problems (exit 0)

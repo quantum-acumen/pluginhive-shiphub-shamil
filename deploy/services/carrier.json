@@ -1,0 +1,35 @@
+{
+  "cluster": "shiphub",
+  "serviceName": "carrier",
+  "taskDefinition": "shiphub-carrier",
+  "desiredCount": 1,
+  "launchType": "FARGATE",
+  "platformVersion": "LATEST",
+  "networkConfiguration": {
+    "awsvpcConfiguration": {
+      "subnets": [
+        "${PUBLIC_SUBNET_A}",
+        "${PUBLIC_SUBNET_B}"
+      ],
+      "securityGroups": [
+        "${TASKS_SECURITY_GROUP}"
+      ],
+      "assignPublicIp": "ENABLED"
+    }
+  },
+  "deploymentConfiguration": {
+    "minimumHealthyPercent": 100,
+    "maximumPercent": 200,
+    "deploymentCircuitBreaker": {
+      "enable": true,
+      "rollback": true
+    }
+  },
+  "serviceRegistries": [
+    {
+      "registryArn": "${CLOUDMAP_CARRIER_ARN}"
+    }
+  ],
+  "enableExecuteCommand": false,
+  "propagateTags": "TASK_DEFINITION"
+}

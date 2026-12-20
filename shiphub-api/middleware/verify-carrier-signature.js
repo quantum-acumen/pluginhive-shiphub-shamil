@@ -5,10 +5,10 @@ import {
 
 import { config } from '../config/config.js';
 
-/** cuurenlty same secret for both */
+// One secret per carrier: a leaked secret can only forge that carrier's webhooks.
 const WEBHOOK_SECRETS = {
     MOCK_EXPRESS: config.mockExpressWebhookSecret,
-    SWIFT_POST: config.mockExpressWebhookSecret,
+    SWIFT_POST: config.swiftPostWebhookSecret,
 };
 
 export function verifyCarrierSignature(req, res, next) {

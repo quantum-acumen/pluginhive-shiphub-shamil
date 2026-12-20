@@ -1,0 +1,162 @@
+name: ShipHub Deploy
+
+# Runs only after "ShipHub CI" finished green for a push to main.
+# Plan: deploy/README.md. Checked offline by `npm run deploy:check` in CI.
+#
+# Switched off until the AWS resources exist (Day 41): the job is skipped
+# unless the repository variable DEPLOY_ENABLED is 'true'. No AWS keys are
+# stored anywhere: GitHub's OIDC token is exchanged for a short-lived role.
+on:
+  workflow_run:
+    workflows: ["ShipHub CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for configure-aws-credentials
+
+# One deployment at a time; never cancel one half-way through.
+concurrency:
+  group: shiphub-deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  ECS_CLUSTER: shiphub
+  # Network and wiring for tasks: repository variables, not secrets
+  # (deploy/README.md, step 7). Empty until the resources exist.
+  PUBLIC_SUBNET_A: ${{ vars.PUBLIC_SUBNET_A }}
+  PUBLIC_SUBNET_B: ${{ vars.PUBLIC_SUBNET_B }}
+  TASKS_SECURITY_GROUP: ${{ vars.TASKS_SECURITY_GROUP }}
+  # The exact commit CI tested, not whatever main points at now.
+  GIT_SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  deploy:
+    name: Build once, migrate, roll out
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production # the OIDC trust policy only accepts this environment
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout the commit CI tested
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GIT_SHA }}
+
+      - name: Check the deployment plan (offline)
+        run: node deploy/scripts/check-deploy-plan.mjs
+
+      - name: Log in to AWS with OIDC (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: shiphub-deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push each image once, tagged with the commit SHA
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          set -euo pipefail
+          # repository|build context|Dockerfile target ("" = last stage)
+          images=(
+            "shiphub-api|shiphub-api|prod"
+            "shiphub-tracking|shiphub-tracking|runtime"
+            "shiphub-tracking-migrate|shiphub-tracking|migrate"
+            "shiphub-carrier|shiphub-carrier|"
+          )
+          for entry in "${images[@]}"; do
+            IFS='|' read -r repo context target <<< "$entry"
+            ref="$REGISTRY/$repo:$GIT_SHA"
+            # A re-run of the same commit reuses the image instead of rebuilding it.
+            if aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$GIT_SHA" >/dev/null 2>&1; then
+              echo "$ref already exists, not rebuilding"
+              continue
+            fi
+            docker build ${target:+--target "$target"} --label "org.opencontainers.image.revision=$GIT_SHA" -t "$ref" "$context"
+            docker push "$ref"
+          done
+
+      - name: Render and register task definitions
+        run: |
+          set -euo pipefail
+          export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          mkdir -p rendered
+          for f in deploy/task-definitions/*.json; do
+            name="$(basename "$f" .json)"
+            # Only these three placeholders are filled; secrets stay SSM names.
+            envsubst '${AWS_ACCOUNT_ID} ${AWS_REGION} ${GIT_SHA}' < "$f" > "rendered/$name.json"
+            arn="$(aws ecs register-task-definition --cli-input-json "file://rendered/$name.json" \
+              --query 'taskDefinition.taskDefinitionArn' --output text)"
+            # api-migrate -> TD_API_MIGRATE for the next steps
+            echo "TD_$(echo "$name" | tr 'a-z-' 'A-Z_')=$arn" >> "$GITHUB_ENV"
+            echo "registered $arn"
+          done
+
+      - name: Run the database migrations once, before the rollout
+        run: |
+          set -euo pipefail
+          network="awsvpcConfiguration={subnets=[$PUBLIC_SUBNET_A,$PUBLIC_SUBNET_B],securityGroups=[$TASKS_SECURITY_GROUP],assignPublicIp=ENABLED}"
+          for td in "$TD_API_MIGRATE" "$TD_TRACKING_MIGRATE" "$TD_CARRIER_MIGRATE"; do
+            task="$(aws ecs run-task --cluster "$ECS_CLUSTER" --launch-type FARGATE \
+              --task-definition "$td" --network-configuration "$network" \
+              --started-by "deploy-$GIT_SHA" --query 'tasks[0].taskArn' --output text)"
+            echo "migration $td -> $task"
+            aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$task"
+            code="$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$task" \
+              --query 'tasks[0].containers[0].exitCode' --output text)"
+            if [ "$code" != "0" ]; then
+              echo "::error::Migration $td exited with $code. Nothing was rolled out. Logs: CloudWatch /shiphub/*-migrate"
+              exit 1
+            fi
+          done
+
+      - name: Roll out the services and wait until the new tasks are healthy
+        env:
+          API_TARGET_GROUP_ARN: ${{ vars.API_TARGET_GROUP_ARN }}
+          CLOUDMAP_API_ARN: ${{ vars.CLOUDMAP_API_ARN }}
+          CLOUDMAP_TRACKING_API_ARN: ${{ vars.CLOUDMAP_TRACKING_API_ARN }}
+          CLOUDMAP_CARRIER_ARN: ${{ vars.CLOUDMAP_CARRIER_ARN }}
+        run: |
+          set -euo pipefail
+          declare -A services=(
+            [api]="$TD_API" [api-worker]="$TD_API_WORKER"
+            [tracking-api]="$TD_TRACKING_API" [tracking-worker]="$TD_TRACKING_WORKER"
+            [carrier]="$TD_CARRIER" [carrier-worker]="$TD_CARRIER_WORKER"
+          )
+          for svc in "${!services[@]}"; do
+            status="$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$svc" \
+              --query 'services[0].status' --output text)"
+            if [ "$status" = "ACTIVE" ]; then
+              aws ecs update-service --cluster "$ECS_CLUSTER" --service "$svc" \
+                --task-definition "${services[$svc]}" --query 'service.serviceName' --output text
+            else
+              # First deployment: create the service from deploy/services/<svc>.json.
+              envsubst < "deploy/services/$svc.json" > "rendered/service-$svc.json"
+              aws ecs create-service --cli-input-json "file://rendered/service-$svc.json" \
+                --task-definition "${services[$svc]}" --query 'service.serviceName' --output text
+            fi
+          done
+          # Health checks decide: the circuit breaker on every service
+          # (deploy/services/*.json) rolls back when new tasks do not become healthy.
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "${!services[@]}"
+          failed=0
+          for svc in "${!services[@]}"; do
+            read -r td state <<< "$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$svc" \
+              --query "services[0].deployments[?status=='PRIMARY'] | [0].[taskDefinition, rolloutState]" --output text)"
+            if [ "$td" != "${services[$svc]}" ] || [ "$state" != "COMPLETED" ]; then
+              echo "::error::$svc did not become healthy on $GIT_SHA (primary=$td, state=$state): rolled back"
+              failed=1
+            fi
+          done
+          exit $failed

@@ -1,0 +1,110 @@
+{
+  "family": "shiphub-tracking-migrate",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "networkMode": "awsvpc",
+  "runtimePlatform": {
+    "operatingSystemFamily": "LINUX",
+    "cpuArchitecture": "X86_64"
+  },
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-migrate-task",
+  "containerDefinitions": [
+    {
+      "name": "tracking-migrate",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/shiphub-tracking-migrate:${GIT_SHA}",
+      "essential": true,
+      "command": [
+        "npm",
+        "run",
+        "db:migrate-pg"
+      ],
+      "environment": [
+        {
+          "name": "AWS_REGION",
+          "value": "${AWS_REGION}"
+        },
+        {
+          "name": "HOST",
+          "value": "0.0.0.0"
+        },
+        {
+          "name": "LOG_LEVEL",
+          "value": "info"
+        },
+        {
+          "name": "NODE_ENV",
+          "value": "production"
+        },
+        {
+          "name": "OTEL_SDK_DISABLED",
+          "value": "true"
+        },
+        {
+          "name": "PG_ROOT_USER",
+          "value": "shiphub"
+        },
+        {
+          "name": "PGPORT",
+          "value": "5432"
+        },
+        {
+          "name": "PORT",
+          "value": "3001"
+        },
+        {
+          "name": "TRACKING_DATABASE",
+          "value": "shiphub_tracking"
+        },
+        {
+          "name": "TRACKING_WORKER_CONCURRENCY",
+          "value": "3"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "PGHOST",
+          "valueFrom": "/shiphub/prod/postgres/host"
+        },
+        {
+          "name": "PG_ROOT_PASS",
+          "valueFrom": "/shiphub/prod/postgres/root-password"
+        },
+        {
+          "name": "INTERNAL_API_KEY",
+          "valueFrom": "/shiphub/prod/shared/internal-api-key"
+        },
+        {
+          "name": "SHIPMENT_TRACKING_QUEUE_URL",
+          "valueFrom": "/shiphub/prod/sqs/tracking-queue-url"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/shiphub/tracking-migrate",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "tracking-migrate",
+          "awslogs-create-group": "false",
+          "mode": "non-blocking",
+          "max-buffer-size": "4m"
+        }
+      },
+      "readonlyRootFilesystem": false,
+      "stopTimeout": 10
+    }
+  ],
+  "tags": [
+    {
+      "key": "project",
+      "value": "shiphub"
+    },
+    {
+      "key": "kind",
+      "value": "migrate"
+    }
+  ]
+}

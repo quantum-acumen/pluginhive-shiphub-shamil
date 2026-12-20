@@ -71,6 +71,12 @@ jobs:
         timeout-minutes: 5
         run: npm run lint
 
+      - name: Check the deployment plan (offline, no AWS)
+        timeout-minutes: 2
+        run: |
+          npm run deploy:check
+          npm run deploy:check:test
+
       - name: Run API unit tests
         timeout-minutes: 5
         run: npm test --prefix shiphub-api

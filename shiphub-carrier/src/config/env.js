@@ -35,6 +35,20 @@ function readSecretFile(name, filePath, errors) {
     }
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
+
+function isLocalHost(hostname) {
+    return LOCAL_HOSTS.has(String(hostname || '').toLowerCase());
+}
+
+function hostOf(url) {
+    try {
+        return new URL(url).hostname;
+    } catch {
+        return '';
+    }
+}
+
 export function loadConfig({ source = process.env } = {}) {
     const errors = [];
     const sources = {};
@@ -132,6 +146,20 @@ export function loadConfig({ source = process.env } = {}) {
     // Application
     // --------------------------------------------------
 
+    const nodeEnv = enumValue('NODE_ENV', 'development', ['development', 'test', 'production']);
+    const isProd = nodeEnv === 'production';
+
+    // Production refuses to start on a compose default or a localhost address
+    // (deploy/README.md, "Fail fast").
+    function requireProductionAddress(name, hostname, explicit) {
+        if (!isProd) return;
+        if (!explicit) {
+            errors.push(`${name}: required in production; the local default is not used`);
+        } else if (isLocalHost(hostname)) {
+            errors.push(`${name}: points at ${hostname}; production cannot use a local address`);
+        }
+    }
+
     const host = string('HOST', '0.0.0.0');
     const port = integer('PORT', 4000);
     const logLevel = enumValue('LOG_LEVEL', 'info', [
@@ -206,6 +234,14 @@ export function loadConfig({ source = process.env } = {}) {
         }
     }
 
+    if (sources.POSTGRES_URI === 'env') {
+        requireProductionAddress('POSTGRES_URI', pgHost, true);
+    } else {
+        requireProductionAddress('PGHOST', pgHost, sources.PGHOST === 'env');
+    }
+
+    requireProductionAddress('API_URL', hostOf(apiUrl), sources.API_URL === 'env');
+
     // --------------------------------------------------
     // Tracking worker
     // --------------------------------------------------
@@ -237,7 +273,11 @@ export function loadConfig({ source = process.env } = {}) {
 
     const webhookUrl = string('SHIPHUB_WEBHOOK_URL', '');
 
-    const mockExpress_webhook_secret = secret('MOCK_EXPRESS_WEBHOOK_SECRET', 24, {
+    // One secret per carrier, matching what shiphub-api verifies.
+    const mockExpressWebhookSecret = secret('MOCK_EXPRESS_WEBHOOK_SECRET', 24, {
+        required: webhookEnabled,
+    });
+    const swiftPostWebhookSecret = secret('SWIFT_POST_WEBHOOK_SECRET', 24, {
         required: webhookEnabled,
     });
 
@@ -248,16 +288,20 @@ export function loadConfig({ source = process.env } = {}) {
             if (!['http:', 'https:'].includes(parsed.protocol)) {
                 errors.push('SHIPHUB_WEBHOOK_URL: must use HTTP or HTTPS');
             }
+
+            requireProductionAddress('SHIPHUB_WEBHOOK_URL', parsed.hostname, true);
         } catch {
             errors.push('SHIPHUB_WEBHOOK_URL: invalid URL');
         }
     }
 
-    // currenlty using same secrets for both carriers, 
     const webhook = {
         enabled: webhookEnabled,
         url: webhookUrl,
-        secret: mockExpress_webhook_secret,
+        secrets: {
+            MOCK_EXPRESS: mockExpressWebhookSecret,
+            SWIFT_POST: swiftPostWebhookSecret,
+        },
 
         timeoutMs: integer('WEBHOOK_TIMEOUT_MS', 10000, {
             min: 1000,
@@ -289,6 +333,8 @@ export function loadConfig({ source = process.env } = {}) {
     }
 
     return {
+        nodeEnv,
+        isProd,
         host,
         port,
         logLevel,

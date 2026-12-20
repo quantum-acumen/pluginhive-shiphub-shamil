@@ -146,3 +146,22 @@ test('order failures split into rejected (4xx) and failed (everything else)', as
     assert.equal(orderFailureOutcome(new Error('connection reset')), 'failed');
     assert.equal(orderFailureOutcome(new HttpError(503, 'down')), 'failed');
 });
+
+test('search index writes record latency from the Postgres write, and failures without latency', async () => {
+    const { recordSearchIndexWrite } = await import('../lib/metrics.js');
+    const writtenAt = new Date(Date.now() - 200).toISOString();
+
+    recordSearchIndexWrite('orders', 'create', 'success', writtenAt);
+    recordSearchIndexWrite('orders', 'update', 'failure');
+    recordSearchIndexWrite('bogus', 'bogus', 'success', writtenAt);
+
+    assert.equal(await value('shiphub_search_index_writes_total', { index: 'orders', operation: 'create', outcome: 'success' }), 1);
+    assert.equal(await value('shiphub_search_index_writes_total', { index: 'orders', operation: 'update', outcome: 'failure' }), 1);
+    assert.equal(await value('shiphub_search_index_writes_total', { index: 'unknown', operation: 'unknown', outcome: 'success' }), 1);
+
+    const { values } = await registry.getSingleMetric('shiphub_search_index_latency_seconds').get();
+    const sum = values.find((v) => v.metricName.endsWith('_sum') && v.labels.index === 'orders' && v.labels.operation === 'create');
+    assert.ok(sum.value >= 0.2 && sum.value < 5, `lag ${sum.value}s`);
+    const updateCount = values.find((v) => v.metricName.endsWith('_count') && v.labels.index === 'orders' && v.labels.operation === 'update');
+    assert.equal(updateCount?.value ?? 0, 0);
+});

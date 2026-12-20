@@ -1,0 +1,43 @@
+{
+  "cluster": "shiphub",
+  "serviceName": "api",
+  "taskDefinition": "shiphub-api",
+  "desiredCount": 1,
+  "launchType": "FARGATE",
+  "platformVersion": "LATEST",
+  "networkConfiguration": {
+    "awsvpcConfiguration": {
+      "subnets": [
+        "${PUBLIC_SUBNET_A}",
+        "${PUBLIC_SUBNET_B}"
+      ],
+      "securityGroups": [
+        "${TASKS_SECURITY_GROUP}"
+      ],
+      "assignPublicIp": "ENABLED"
+    }
+  },
+  "deploymentConfiguration": {
+    "minimumHealthyPercent": 100,
+    "maximumPercent": 200,
+    "deploymentCircuitBreaker": {
+      "enable": true,
+      "rollback": true
+    }
+  },
+  "serviceRegistries": [
+    {
+      "registryArn": "${CLOUDMAP_API_ARN}"
+    }
+  ],
+  "loadBalancers": [
+    {
+      "targetGroupArn": "${API_TARGET_GROUP_ARN}",
+      "containerName": "api",
+      "containerPort": 3000
+    }
+  ],
+  "healthCheckGracePeriodSeconds": 60,
+  "enableExecuteCommand": false,
+  "propagateTags": "TASK_DEFINITION"
+}
