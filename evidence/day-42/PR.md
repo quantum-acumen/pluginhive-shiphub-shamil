@@ -100,16 +100,16 @@ carrier-worker `webhook.deliver` → api `POST /webhooks/carriers` (202) →
 PostgreSQL → SQS → api-worker (`shiphub-queue process`) and tracking-worker
 (`tracking-result-queue process`) → their databases.
 
-![X-Ray trace](https://github.com/iknoul/plugin-hive-training/blob/day-42/evidence/day-42/xray-trace.png?raw=true)
+![X-Ray trace](https://github.com/quantum-acumen/pluginhive-shiphub-shamil/blob/day-42/evidence/day-42/xray-trace.png?raw=true)
 
 ## The dashboard
 
 `dashboard-1-front-door-services.png`, `dashboard-2-business-queues.png`,
 `dashboard-3-queues-alarms-errors.png`:
 
-![Dashboard: front door and services](https://github.com/iknoul/plugin-hive-training/blob/day-42/evidence/day-42/dashboard-1-front-door-services.png?raw=true)
-![Dashboard: business totals and queues](https://github.com/iknoul/plugin-hive-training/blob/day-42/evidence/day-42/dashboard-2-business-queues.png?raw=true)
-![Dashboard: queues, alarms, latest errors](https://github.com/iknoul/plugin-hive-training/blob/day-42/evidence/day-42/dashboard-3-queues-alarms-errors.png?raw=true)
+![Dashboard: front door and services](https://github.com/quantum-acumen/pluginhive-shiphub-shamil/blob/day-42/evidence/day-42/dashboard-1-front-door-services.png?raw=true)
+![Dashboard: business totals and queues](https://github.com/quantum-acumen/pluginhive-shiphub-shamil/blob/day-42/evidence/day-42/dashboard-2-business-queues.png?raw=true)
+![Dashboard: queues, alarms, latest errors](https://github.com/quantum-acumen/pluginhive-shiphub-shamil/blob/day-42/evidence/day-42/dashboard-3-queues-alarms-errors.png?raw=true)
 
 During the breaks: the error lines from break 1
 (`dashboard-5-break1-errors.png`), and `shiphub-telemetry-missing` in ALARM
