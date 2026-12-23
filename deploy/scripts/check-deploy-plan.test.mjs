@@ -48,6 +48,18 @@ test('an api-worker without the api\'s Cloud Map address is refused', () => {
     has(checkTaskDefinition(td, workerCtx), 'API_URL must be the api');
 });
 
+test('a worker without a health check on its metrics port is refused (ECS would never call it HEALTHY)', () => {
+    const td = JSON.parse(fs.readFileSync(new URL('../task-definitions/carrier-worker.json', import.meta.url), 'utf8'));
+    const workerCtx = { kind: 'worker', codePorts: {}, exposed: {} };
+    assert.deepEqual(checkTaskDefinition(td, workerCtx), []);
+    const app = td.containerDefinitions.find((c) => c.name === 'carrier-worker');
+    const { healthCheck } = app;
+    delete app.healthCheck;
+    has(checkTaskDefinition(td, workerCtx), 'a worker needs a healthCheck on its metrics port 9464');
+    app.healthCheck = { ...healthCheck, command: healthCheck.command.map((p) => p.replace(':9464', ':4000')) };
+    has(checkTaskDefinition(td, workerCtx), 'health check calls port 4000 but the worker serves metrics on 9464');
+});
+
 test('API_INTERNAL_URL uses the port the api task actually exposes', () => {
     const apiTd = JSON.parse(fs.readFileSync(new URL('../task-definitions/api.json', import.meta.url), 'utf8'));
     assert.equal(new URL(API_INTERNAL_URL).port, String(apiTd.containerDefinitions[0].portMappings[0].containerPort));

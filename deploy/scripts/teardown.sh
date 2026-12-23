@@ -6,7 +6,8 @@
 #   2. any task still running (migrations, probes)
 #   3. the task definitions: deregistered (not billed, just tidy)
 #   4. the stack: ALB, RDS (no final snapshot), ECR with its images, log
-#      groups, roles, Cloud Map, VPC, its String parameters
+#      groups, roles, Cloud Map, VPC, its String parameters, the healthy-task
+#      Lambda and its schedule
 #   5. the SecureString parameters you created by hand under /shiphub/prod
 # Then run: verify.sh nothing-left
 #

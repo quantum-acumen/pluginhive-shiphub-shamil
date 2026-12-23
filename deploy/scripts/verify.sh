@@ -297,6 +297,8 @@ cmd_nothing_left() {
         check "Network interfaces with a public IPv4" "$(count aws ec2 describe-network-interfaces --query 'length(NetworkInterfaces[?Association.PublicIp])' --output text)"
         check "ECR repositories shiphub-*" "$(count aws ecr describe-repositories --query "length(repositories[?starts_with(repositoryName, 'shiphub')])" --output text)"
         check "Cloud Map namespace shiphub.local" "$(count aws servicediscovery list-namespaces --query "length(Namespaces[?Name=='shiphub.local'])" --output text)"
+        check "Lambda functions shiphub-*" "$(count aws lambda list-functions --query "length(Functions[?starts_with(FunctionName, 'shiphub')])" --output text)"
+        check "EventBridge rules shiphub-*" "$(count aws events list-rules --name-prefix shiphub --query 'length(Rules)' --output text)"
         check "SSM parameters under /shiphub/prod" "$(count aws ssm get-parameters-by-path --path /shiphub/prod --recursive --query 'length(Parameters)' --output text)"
         echo
         echo "Not billed per hour and kept on purpose: the SQS queues and S3 bucket from before Day 41."

@@ -209,6 +209,13 @@ export function checkTaskDefinition(td, { kind, file = td.family, codePorts = {}
         } else if (port) {
             fail(`a ${kind} must not publish a port`);
         }
+        // Without a health check ECS reports a task's health as UNKNOWN, so the
+        // dashboard's healthy-task count (shiphub-healthy-tasks) never counts it.
+        if (kind === 'worker') {
+            const metricsPort = Number(env.METRICS_PORT ?? 9464);
+            if (!c.healthCheck) fail(`a worker needs a healthCheck on its metrics port ${metricsPort}, or ECS never reports it HEALTHY`);
+            else if (healthPort(c) !== metricsPort) fail(`health check calls port ${healthPort(c)} but the worker serves metrics on ${metricsPort}`);
+        }
         if (kind === 'migrate' && !c.command?.length) fail('a migration task must set its command');
         if (kind === 'migrate' && /db:seed/.test((c.command ?? []).join(' '))) fail('production migrations must not run the demo seeders');
         // The Day 41 demo seed is a one-off, run by hand (deploy.sh seed), never by the pipeline.

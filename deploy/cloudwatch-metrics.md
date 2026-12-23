@@ -34,12 +34,35 @@ checks that rule.
 | `shiphub_webhook_processing_duration_seconds` (count) | api-worker | service, carrier, outcome (success, duplicate, failure) | 1 × 3 × 3 = **9** | Carrier updates applied to orders, and failures |
 | `shiphub_carrier_webhook_deliveries_total` | carrier-worker | service, carrier, outcome (delivered, failed) | 1 × 3 × 2 = **6** | Is the carrier reaching the api's webhook? |
 | `shiphub_carrier_status_changes_total` | carrier-worker | service, carrier, status, **only** DELIVERED, DELIVERY_ATTEMPT_FAILED, RETURNED | 1 × 3 × 3 = **9** | Shipments delivered; delivery failures |
-| `up` (made by the collector's scrape) | every collector | service | 6 × 1 = **6** | Is each task alive and reporting? Feeds the `shiphub-telemetry-missing` alarm |
-| **Total, worst case** | | | **48** | |
+| `up` (made by the collector's scrape) | every collector | service | 6 × 1 = **6** | Is each task's collector reaching its app? Feeds the `shiphub-telemetry-missing` alarm. **Not** a healthy-task count |
+| `ShipHub/ECS` `HealthyTaskCount`, `DesiredTaskCount` (from the `shiphub-healthy-tasks` Lambda, `PutMetricData`) | ECS, once a minute | ServiceName | 6 × 2 = **12** | How many tasks of each service ECS reports HEALTHY, against how many it should run |
+| **Total, worst case** | | | **60** | |
 
 In practice the `unknown` carrier and most failure outcomes never appear, and
 CloudWatch bills only combinations that receive data. A healthy run creates
-about 21 metrics (15 plus the 6 `up`).
+about 33 metrics (15, the 6 `up` and the 12 task counts).
+
+### Healthy tasks per service
+
+AWS has no free metric for a service's *healthy* tasks:
+
+- ALB `HealthyHostCount` exists only for a target group, and only the api is
+  behind the ALB;
+- `AWS/ECS` `LiveTaskCount` and Container Insights `RunningTaskCount` count
+  tasks by lifecycle state (RUNNING), so a task failing its health check still
+  counts until ECS replaces it;
+- `up` only says the collector could scrape its app.
+
+So the stack's `shiphub-healthy-tasks` Lambda runs once a minute (an
+EventBridge schedule). For each of the six services it counts the tasks ECS
+itself reports `healthStatus: HEALTHY`, meaning every essential container
+passes its health check, and publishes that with the service's desired
+count. A missing service publishes 0 healthy, so it shows as down, not as a
+gap. Every service, workers included, has a container health check: without
+one ECS reports `UNKNOWN` and the task would never count (`deploy:check`
+refuses a worker without one). The dashboard widget shows the six healthy
+counts and one red line, tasks missing = desired − healthy over all services,
+which is 0 when everything is healthy.
 
 The carrier status counter has 12 statuses in the code. The collector keeps
 only three of them (a `label_matchers` regex in the ADOT config). All 12 would
@@ -66,7 +89,7 @@ consequences:
 | Signal | Namespace | Used for |
 |---|---|---|
 | Requests, 5xx, `TargetResponseTime` p50/p90/p99 | `AWS/ApplicationELB` | Front door: requests, errors, latency percentiles |
-| `HealthyHostCount` per target group | `AWS/ApplicationELB` | Healthy tasks for api, tracking-api and carrier |
+| `HealthyHostCount` for the api target group | `AWS/ApplicationELB` | The `shiphub-api-no-healthy-target` alarm (the api is the only service behind the ALB) |
 | `CPUUtilization`, `MemoryUtilization` per service | `AWS/ECS` | Each service's CPU and memory (Container Insights stays off) |
 | `ApproximateNumberOfMessagesVisible`, `ApproximateAgeOfOldestMessage` | `AWS/SQS` | The queue and its DLQ |
 
@@ -87,12 +110,15 @@ ap-southeast-2 before relying on them):
   each, every 60 s from each of 5 tasks. That is about 7 MB a day, which is
   cents.
 - **Alarms:** about $0.10 per standard alarm per month. The stack creates 3 (the two DLQ alarms existed before Day 41 and are reused, not duplicated); the telemetry alarm uses metric math over 6 metrics, so it costs about $0.60/month.
+- **Healthy-task counts:** one `PutMetricData` call a minute, 1,440 a day at
+  $0.01 per 1,000 requests, about $0.015 a day. The Lambda's 1,440
+  invocations a day sit inside the free tier.
 - **Dashboard:** the first 3 dashboards per account are free.
 
 | Case | Metrics | Cost |
 |---|---|---|
-| Today's lab (about 8 hours, about 21 metrics) | 21 | 21 × 8 × $0.00041 ≈ **$0.07** |
-| Worst case for a month | 48 | 48 × $0.30 ≈ **$14.40/month** |
+| Today's lab (about 8 hours, about 33 metrics) | 33 | 33 × 8 × $0.00041 ≈ **$0.11** |
+| Worst case for a month | 60 | 60 × $0.30 ≈ **$18.00/month** |
 | **The mistake this avoids:** a `route` dimension on HTTP metrics, while scanners hit 5,000 unique URLs | 5,000+ | 5,000 × $0.30 ≈ **$1,500/month** |
 
 The same mistake with a `user` or `order` dimension grows with every
