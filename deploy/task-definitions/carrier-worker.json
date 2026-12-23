@@ -11,7 +11,7 @@
   "cpu": "256",
   "memory": "512",
   "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-ecs-execution",
-  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-carrier-task",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-carrier-worker-task",
   "containerDefinitions": [
     {
       "name": "carrier-worker",
@@ -49,6 +49,14 @@
         {
           "name": "PGPORT",
           "value": "5432"
+        },
+        {
+          "name": "PGSSLMODE",
+          "value": "verify-full"
+        },
+        {
+          "name": "PGSSLROOTCERT",
+          "value": "/app/certs/rds-global-bundle.pem"
         },
         {
           "name": "PORT",
@@ -95,7 +103,6 @@
           "awslogs-group": "/shiphub/carrier-worker",
           "awslogs-region": "${AWS_REGION}",
           "awslogs-stream-prefix": "carrier-worker",
-          "awslogs-create-group": "false",
           "mode": "non-blocking",
           "max-buffer-size": "4m"
         }

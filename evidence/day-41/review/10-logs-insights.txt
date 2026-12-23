@@ -1,0 +1,130 @@
+
+== Logs Insights query (log groups: /shiphub/api /shiphub/api-worker /shiphub/tracking-api /shiphub/tracking-worker /shiphub/carrier /shiphub/carrier-worker)
+fields @timestamp, @log, service, event, message, @message
+| filter correlationId = "day41-cba09457-6dd1-49da-97a0-8bf155034332" or @message like "day41-cba09457-6dd1-49da-97a0-8bf155034332"
+| sort @timestamp asc
+| limit 500
+
+== Matches, oldest first
+2026-12-23 07:45:07.427  /shiphub/api             http.request
+2026-12-23 07:45:08.007  /shiphub/api             http.request
+2026-12-23 07:45:08.283  /shiphub/api             http.request
+2026-12-23 07:45:08.911  /shiphub/api             http.request
+2026-12-23 07:45:09.497  /shiphub/api             http.request
+2026-12-23 07:45:09.924  /shiphub/api             http.request
+2026-12-23 07:45:12.344  /shiphub/api             http.request
+2026-12-23 07:45:12.548  /shiphub/api             projection.event.applied
+2026-12-23 07:45:14.771  /shiphub/api             http.request
+2026-12-23 07:45:15.822  /shiphub/carrier         http.request
+2026-12-23 07:45:15.824  /shiphub/carrier         http.request
+2026-12-23 07:45:15.830  /shiphub/api             carrier.request
+2026-12-23 07:45:15.833  /shiphub/api             carrier.request
+2026-12-23 07:45:15.845  /shiphub/api             http.request
+2026-12-23 07:45:16.851  /shiphub/carrier         http.request
+2026-12-23 07:45:16.853  /shiphub/api             carrier.request
+2026-12-23 07:45:16.861  /shiphub/api             shipment.booked
+2026-12-23 07:45:16.895  /shiphub/api             tracking.event.published
+2026-12-23 07:45:16.897  /shiphub/api             http.request
+2026-12-23 07:45:17.200  /shiphub/tracking-api    http.request
+2026-12-23 07:45:17.208  /shiphub/api             tracking.history.fallback
+2026-12-23 07:45:17.213  /shiphub/api             http.request
+2026-12-23 07:45:18.448  /shiphub/api             carrier.webhook.accepted
+2026-12-23 07:45:18.471  /shiphub/api             tracking.event.published
+2026-12-23 07:45:18.471  /shiphub/api             http.request
+2026-12-23 07:45:18.569  /shiphub/tracking-worker tracking.event.stored
+2026-12-23 07:45:18.576  /shiphub/tracking-worker tracking.event.processed
+2026-12-23 07:45:19.258  /shiphub/api             http.error
+2026-12-23 07:45:19.259  /shiphub/api             http.request
+2026-12-23 07:45:19.836  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:45:20.030  /shiphub/carrier-worker  webhook.delivered
+2026-12-23 07:45:20.821  /shiphub/api-worker      projection.event.applied
+2026-12-23 07:45:20.821  /shiphub/api-worker      shipment.webhook.processed
+2026-12-23 07:45:20.847  /shiphub/api-worker      shipment.webhook.acknowledged
+2026-12-23 07:45:22.946  /shiphub/api             http.error
+2026-12-23 07:45:22.947  /shiphub/api             http.request
+2026-12-23 07:45:22.950  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:45:25.980  /shiphub/api             http.error
+2026-12-23 07:45:25.981  /shiphub/api             http.request
+2026-12-23 07:45:25.984  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:45:28.098  /shiphub/tracking-api    http.request
+2026-12-23 07:45:28.101  /shiphub/api             http.request
+2026-12-23 07:45:32.015  /shiphub/api             http.error
+2026-12-23 07:45:32.016  /shiphub/api             http.request
+2026-12-23 07:45:32.022  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:45:38.933  /shiphub/tracking-api    http.request
+2026-12-23 07:45:38.937  /shiphub/api             http.request
+2026-12-23 07:45:41.055  /shiphub/api             http.error
+2026-12-23 07:45:41.056  /shiphub/api             http.request
+2026-12-23 07:45:41.062  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:45:49.800  /shiphub/tracking-api    http.request
+2026-12-23 07:45:49.802  /shiphub/api             http.request
+2026-12-23 07:45:59.074  /shiphub/api             http.error
+2026-12-23 07:45:59.075  /shiphub/api             http.request
+2026-12-23 07:45:59.078  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:46:00.687  /shiphub/tracking-api    http.request
+2026-12-23 07:46:00.690  /shiphub/api             http.request
+2026-12-23 07:46:11.556  /shiphub/tracking-api    http.request
+2026-12-23 07:46:11.559  /shiphub/api             http.request
+2026-12-23 07:46:22.455  /shiphub/tracking-api    http.request
+2026-12-23 07:46:22.457  /shiphub/api             http.request
+2026-12-23 07:46:32.129  /shiphub/api             http.error
+2026-12-23 07:46:32.129  /shiphub/api             http.request
+2026-12-23 07:46:32.135  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:46:33.322  /shiphub/tracking-api    http.request
+2026-12-23 07:46:33.324  /shiphub/api             http.request
+2026-12-23 07:46:44.182  /shiphub/api             http.request
+2026-12-23 07:46:45.441  /shiphub/api             http.request
+2026-12-23 07:46:45.717  /shiphub/tracking-api    http.request
+2026-12-23 07:46:45.721  /shiphub/api             http.request
+2026-12-23 07:46:56.602  /shiphub/tracking-api    http.request
+2026-12-23 07:47:07.448  /shiphub/tracking-api    http.request
+2026-12-23 07:47:07.450  /shiphub/api             http.request
+2026-12-23 07:47:18.035  /shiphub/tracking-api    http.request
+2026-12-23 07:47:18.037  /shiphub/api             http.request
+2026-12-23 07:47:33.734  /shiphub/tracking-api    http.request
+2026-12-23 07:47:33.736  /shiphub/api             http.request
+2026-12-23 07:47:38.197  /shiphub/api             http.error
+2026-12-23 07:47:38.197  /shiphub/api             http.request
+2026-12-23 07:47:38.202  /shiphub/carrier-worker  webhook.delivery.failed
+2026-12-23 07:47:42.778  /shiphub/carrier-worker  tracking.status.changed
+2026-12-23 07:47:44.197  /shiphub/api             carrier.webhook.accepted
+2026-12-23 07:47:44.234  /shiphub/api             tracking.event.published
+2026-12-23 07:47:44.234  /shiphub/api             http.request
+2026-12-23 07:47:44.237  /shiphub/carrier-worker  webhook.delivered
+2026-12-23 07:47:44.263  /shiphub/tracking-worker tracking.event.stored
+2026-12-23 07:47:44.269  /shiphub/tracking-worker tracking.event.processed
+2026-12-23 07:47:44.606  /shiphub/tracking-api    http.request
+2026-12-23 07:47:44.609  /shiphub/api             http.request
+2026-12-23 07:47:55.467  /shiphub/tracking-api    http.request
+2026-12-23 07:47:55.469  /shiphub/api             http.request
+2026-12-23 07:48:06.324  /shiphub/tracking-api    http.request
+2026-12-23 07:48:06.325  /shiphub/api             http.request
+2026-12-23 07:48:22.203  /shiphub/api             http.request
+2026-12-23 07:48:23.396  /shiphub/api             http.request
+2026-12-23 07:48:23.662  /shiphub/tracking-api    http.request
+2026-12-23 07:48:23.664  /shiphub/api             http.request
+2026-12-23 07:48:34.534  /shiphub/tracking-api    http.request
+2026-12-23 07:48:34.537  /shiphub/api             http.request
+2026-12-23 07:48:45.128  /shiphub/tracking-api    http.request
+2026-12-23 07:48:45.131  /shiphub/api             http.request
+2026-12-23 07:48:56.072  /shiphub/tracking-api    http.request
+2026-12-23 07:48:56.074  /shiphub/api             http.request
+2026-12-23 07:48:56.190  /shiphub/carrier-worker  tracking.status.changed
+2026-12-23 07:48:56.295  /shiphub/api             carrier.webhook.accepted
+2026-12-23 07:48:56.318  /shiphub/api             tracking.event.published
+2026-12-23 07:48:56.319  /shiphub/api             http.request
+2026-12-23 07:48:56.321  /shiphub/carrier-worker  webhook.delivered
+2026-12-23 07:49:00.147  /shiphub/api-worker      projection.event.applied
+2026-12-23 07:49:00.168  /shiphub/api-worker      [SocketNotify] Error reaching shiphub-api: fetch failed
+2026-12-23 07:49:00.168  /shiphub/api-worker      shipment.webhook.processed
+2026-12-23 07:49:00.182  /shiphub/api-worker      shipment.webhook.acknowledged
+2026-12-23 07:49:06.935  /shiphub/tracking-api    http.request
+2026-12-23 07:49:06.937  /shiphub/api             http.request
+
+Lines per log group:
+  /shiphub/api             66
+  /shiphub/api-worker      7
+  /shiphub/tracking-api    21
+  /shiphub/tracking-worker 4
+  /shiphub/carrier         3
+  /shiphub/carrier-worker  13

@@ -1,0 +1,14 @@
+Region ap-southeast-2, 2026-12-23T08:10:58Z
+PASS  CloudFormation stack shiphub (DELETED)           0
+PASS  ECS clusters (ACTIVE)                            0
+PASS  Fargate tasks running                            0
+PASS  Load balancers                                   0
+PASS  RDS DB instances                                 0
+PASS  NAT gateways (available)                         0
+PASS  Elastic IPs                                      0
+PASS  Network interfaces with a public IPv4            0
+PASS  ECR repositories shiphub-*                       0
+PASS  Cloud Map namespace shiphub.local                0
+PASS  SSM parameters under /shiphub/prod               0
+
+Not billed per hour and kept on purpose: the SQS queues and S3 bucket from before Day 41.

@@ -1,0 +1,214 @@
+Captured 2026-12-18T03:56:09.124Z
+order_status_view: 20005 orders; seller 2: 11258 items. Page size 20 orders.
+
+===== Query the API runs (status + carrier + date example) =====
+{
+  "filter": {
+    "$and": [
+      {
+        "items": {
+          "$elemMatch": {
+            "sellerId": "2",
+            "status": "IN_TRANSIT",
+            "carrier": "SWIFT_POST"
+          }
+        }
+      },
+      {
+        "createdAt": {
+          "$gte": "2026-10-19T00:00:00.000Z",
+          "$lt": "2026-12-19T00:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "pipeline": [
+    {
+      "$match": {
+        "$and": [
+          {
+            "items": {
+              "$elemMatch": {
+                "sellerId": "2",
+                "status": "IN_TRANSIT",
+                "carrier": "SWIFT_POST"
+              }
+            }
+          },
+          {
+            "createdAt": {
+              "$gte": "2026-10-19T00:00:00.000Z",
+              "$lt": "2026-12-19T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$sort": {
+        "createdAt": -1,
+        "_id": -1
+      }
+    },
+    {
+      "$skip": 0
+    },
+    {
+      "$limit": 20
+    },
+    {
+      "$project": {
+        "_id": 1,
+        "customer": 1,
+        "createdAt": {
+          "$dateToString": {
+            "date": "$createdAt",
+            "format": "%Y-%m-%dT%H:%M:%S.%LZ"
+          }
+        },
+        "items": {
+          "$filter": {
+            "input": "$items",
+            "as": "item",
+            "cond": {
+              "$and": [
+                {
+                  "$eq": [
+                    "$$item.sellerId",
+                    "2"
+                  ]
+                },
+                {
+                  "$eq": [
+                    "$$item.status",
+                    "IN_TRANSIT"
+                  ]
+                },
+                {
+                  "$eq": [
+                    "$$item.carrier",
+                    "SWIFT_POST"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+
+===== BEFORE: no secondary index (only _id) =====
+
+--- default list (no filter)
+plan:   PROJECTION_SIMPLE > SORT > COLLSCAN
+index:  none (COLLSCAN)
+stats:  nReturned=20 keysExamined=0 docsExamined=20005 time=76ms inMemorySort=true rejectedPlans=0 matchingOrders=11258
+total:  GROUP > COLLSCAN  keysExamined=0 docsExamined=20005 time=20ms
+
+--- status = IN_TRANSIT
+plan:   PROJECTION_SIMPLE > SORT > COLLSCAN
+index:  none (COLLSCAN)
+stats:  nReturned=20 keysExamined=0 docsExamined=20005 time=24ms inMemorySort=true rejectedPlans=0 matchingOrders=1518
+total:  GROUP > COLLSCAN  keysExamined=0 docsExamined=20005 time=22ms
+
+--- carrier = SWIFT_POST
+plan:   PROJECTION_SIMPLE > SORT > COLLSCAN
+index:  none (COLLSCAN)
+stats:  nReturned=20 keysExamined=0 docsExamined=20005 time=24ms inMemorySort=true rejectedPlans=0 matchingOrders=2665
+total:  GROUP > COLLSCAN  keysExamined=0 docsExamined=20005 time=19ms
+
+--- trackingNumber starts with SP3638
+plan:   PROJECTION_SIMPLE > SORT > COLLSCAN
+index:  none (COLLSCAN)
+stats:  nReturned=2 keysExamined=0 docsExamined=20005 time=30ms inMemorySort=true rejectedPlans=0 matchingOrders=2
+total:  GROUP > COLLSCAN  keysExamined=0 docsExamined=20005 time=30ms
+
+--- date 2026-11-18 .. 2026-12-04
+plan:   PROJECTION_SIMPLE > SORT > COLLSCAN
+index:  none (COLLSCAN)
+stats:  nReturned=20 keysExamined=0 docsExamined=20005 time=24ms inMemorySort=true rejectedPlans=0 matchingOrders=1044
+total:  GROUP > COLLSCAN  keysExamined=0 docsExamined=20005 time=16ms
+
+--- status + carrier + date 2026-10-19 .. 2026-12-18
+plan:   PROJECTION_SIMPLE > SORT > COLLSCAN
+index:  none (COLLSCAN)
+stats:  nReturned=20 keysExamined=0 docsExamined=20005 time=22ms inMemorySort=true rejectedPlans=0 matchingOrders=375
+total:  GROUP > COLLSCAN  keysExamined=0 docsExamined=20005 time=21ms
+
+--- page 10 of status = DELIVERED
+plan:   PROJECTION_SIMPLE > SKIP > SORT > COLLSCAN
+index:  none (COLLSCAN)
+stats:  nReturned=20 keysExamined=0 docsExamined=20005 time=152ms inMemorySort=true rejectedPlans=0 matchingOrders=2111
+total:  GROUP > COLLSCAN  keysExamined=0 docsExamined=20005 time=18ms
+
+===== Indexes now on order_status_view =====
+_id_  {"_id":1}
+seller_created  {"items.sellerId":1,"createdAt":-1,"_id":-1}
+seller_status_created  {"items.sellerId":1,"items.status":1,"createdAt":-1,"_id":-1}
+seller_carrier_created  {"items.sellerId":1,"items.carrier":1,"createdAt":-1,"_id":-1}
+seller_tracking  {"items.sellerId":1,"items.trackingNumber":1}
+items.sellerId_1__id_-1  {"items.sellerId":1,"_id":-1}
+
+===== AFTER: SELLER_ITEM_INDEXES =====
+
+--- default list (no filter)
+plan:   LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_created)
+index:  seller_created {"items.sellerId":1,"createdAt":-1,"_id":-1}
+bounds: {"items.sellerId":["[\"2\", \"2\"]"],"createdAt":["[MaxKey, MinKey]"],"_id":["[MaxKey, MinKey]"]}
+stats:  nReturned=20 keysExamined=20 docsExamined=20 time=9ms inMemorySort=false rejectedPlans=4 matchingOrders=11258
+total:  GROUP > FETCH > IXSCAN(seller_tracking)  keysExamined=11258 docsExamined=11258 time=33ms
+
+--- status = IN_TRANSIT
+plan:   LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_status_created)
+index:  seller_status_created {"items.sellerId":1,"items.status":1,"createdAt":-1,"_id":-1}
+bounds: {"items.sellerId":["[\"2\", \"2\"]"],"items.status":["[\"IN_TRANSIT\", \"IN_TRANSIT\"]"],"createdAt":["[MaxKey, MinKey]"],"_id":["[MaxKey, MinKey]"]}
+stats:  nReturned=20 keysExamined=20 docsExamined=20 time=1ms inMemorySort=false rejectedPlans=4 matchingOrders=1518
+total:  GROUP > FETCH > IXSCAN(seller_status_created)  keysExamined=1518 docsExamined=1518 time=5ms
+
+--- carrier = SWIFT_POST
+plan:   LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_carrier_created)
+index:  seller_carrier_created {"items.sellerId":1,"items.carrier":1,"createdAt":-1,"_id":-1}
+bounds: {"items.sellerId":["[\"2\", \"2\"]"],"items.carrier":["[\"SWIFT_POST\", \"SWIFT_POST\"]"],"createdAt":["[MaxKey, MinKey]"],"_id":["[MaxKey, MinKey]"]}
+stats:  nReturned=20 keysExamined=20 docsExamined=20 time=1ms inMemorySort=false rejectedPlans=4 matchingOrders=2665
+total:  GROUP > FETCH > IXSCAN(seller_carrier_created)  keysExamined=2665 docsExamined=2665 time=7ms
+
+--- trackingNumber starts with SP3638
+plan:   PROJECTION_SIMPLE > SORT > FETCH > IXSCAN(seller_tracking)
+index:  seller_tracking {"items.sellerId":1,"items.trackingNumber":1}
+bounds: {"items.sellerId":["[\"2\", \"2\"]"],"items.trackingNumber":["[\"SP3638\", \"SP3639\")","[/^SP3638/, /^SP3638/]"]}
+stats:  nReturned=2 keysExamined=4 docsExamined=2 time=88ms inMemorySort=true rejectedPlans=4 matchingOrders=2
+total:  GROUP > FETCH > IXSCAN(seller_tracking)  keysExamined=4 docsExamined=2 time=1ms
+
+--- date 2026-11-18 .. 2026-12-04
+plan:   LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_created)
+index:  seller_created {"items.sellerId":1,"createdAt":-1,"_id":-1}
+bounds: {"items.sellerId":["[\"2\", \"2\"]"],"createdAt":["(new Date(1796428800000), new Date(1794960000000)]"],"_id":["[MaxKey, MinKey]"]}
+stats:  nReturned=20 keysExamined=20 docsExamined=20 time=2ms inMemorySort=false rejectedPlans=4 matchingOrders=1044
+total:  GROUP > FETCH > IXSCAN(seller_created)  keysExamined=1044 docsExamined=1044 time=5ms
+
+--- status + carrier + date 2026-10-19 .. 2026-12-18
+plan:   LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_status_created)
+index:  seller_status_created {"items.sellerId":1,"items.status":1,"createdAt":-1,"_id":-1}
+bounds: {"items.sellerId":["[\"2\", \"2\"]"],"items.status":["[\"IN_TRANSIT\", \"IN_TRANSIT\"]"],"createdAt":["(new Date(1797638400000), new Date(1792368000000)]"],"_id":["[MaxKey, MinKey]"]}
+stats:  nReturned=20 keysExamined=30 docsExamined=30 time=2ms inMemorySort=false rejectedPlans=4 matchingOrders=375
+total:  GROUP > FETCH > IXSCAN(seller_status_created)  keysExamined=759 docsExamined=759 time=5ms
+
+--- page 10 of status = DELIVERED
+plan:   LIMIT > PROJECTION_SIMPLE > SKIP > FETCH > IXSCAN(seller_status_created)
+index:  seller_status_created {"items.sellerId":1,"items.status":1,"createdAt":-1,"_id":-1}
+bounds: {"items.sellerId":["[\"2\", \"2\"]"],"items.status":["[\"DELIVERED\", \"DELIVERED\"]"],"createdAt":["[MaxKey, MinKey]"],"_id":["[MaxKey, MinKey]"]}
+stats:  nReturned=20 keysExamined=200 docsExamined=200 time=3ms inMemorySort=false rejectedPlans=4 matchingOrders=2111
+total:  GROUP > FETCH > IXSCAN(seller_status_created)  keysExamined=2111 docsExamined=2111 time=7ms
+
+===== Summary (docsExamined / keysExamined / ms, before -> after) =====
+| filter | before plan | after plan | docs examined | keys examined | ms | total count: docs examined |
+|---|---|---|---|---|---|---|
+| default list (no filter) | PROJECTION_SIMPLE > SORT > COLLSCAN | LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_created) | 20005 -> 20 | 0 -> 20 | 76 -> 9 | 20005 -> 11258 |
+| status = IN_TRANSIT | PROJECTION_SIMPLE > SORT > COLLSCAN | LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_status_created) | 20005 -> 20 | 0 -> 20 | 24 -> 1 | 20005 -> 1518 |
+| carrier = SWIFT_POST | PROJECTION_SIMPLE > SORT > COLLSCAN | LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_carrier_created) | 20005 -> 20 | 0 -> 20 | 24 -> 1 | 20005 -> 2665 |
+| trackingNumber starts with SP3638 | PROJECTION_SIMPLE > SORT > COLLSCAN | PROJECTION_SIMPLE > SORT > FETCH > IXSCAN(seller_tracking) | 20005 -> 2 | 0 -> 4 | 30 -> 88 | 20005 -> 2 |
+| date 2026-11-18 .. 2026-12-04 | PROJECTION_SIMPLE > SORT > COLLSCAN | LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_created) | 20005 -> 20 | 0 -> 20 | 24 -> 2 | 20005 -> 1044 |
+| status + carrier + date 2026-10-19 .. 2026-12-18 | PROJECTION_SIMPLE > SORT > COLLSCAN | LIMIT > PROJECTION_SIMPLE > FETCH > IXSCAN(seller_status_created) | 20005 -> 30 | 0 -> 30 | 22 -> 2 | 20005 -> 759 |
+| page 10 of status = DELIVERED | PROJECTION_SIMPLE > SKIP > SORT > COLLSCAN | LIMIT > PROJECTION_SIMPLE > SKIP > FETCH > IXSCAN(seller_status_created) | 20005 -> 200 | 0 -> 200 | 152 -> 3 | 20005 -> 2111 |

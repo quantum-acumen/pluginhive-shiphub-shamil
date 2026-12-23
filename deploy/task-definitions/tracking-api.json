@@ -61,6 +61,14 @@
           "value": "5432"
         },
         {
+          "name": "PGSSLMODE",
+          "value": "verify-full"
+        },
+        {
+          "name": "PGSSLROOTCERT",
+          "value": "/app/certs/rds-global-bundle.pem"
+        },
+        {
           "name": "PORT",
           "value": "3001"
         },
@@ -109,7 +117,6 @@
           "awslogs-group": "/shiphub/tracking-api",
           "awslogs-region": "${AWS_REGION}",
           "awslogs-stream-prefix": "tracking-api",
-          "awslogs-create-group": "false",
           "mode": "non-blocking",
           "max-buffer-size": "4m"
         }

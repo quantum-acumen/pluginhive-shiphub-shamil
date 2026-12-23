@@ -49,6 +49,48 @@ function hostOf(url) {
     }
 }
 
+// PostgreSQL TLS. PGSSLMODE uses libpq's names, but only two are accepted:
+// - disable: plain TCP, for the compose postgres on a laptop (the default)
+// - verify-full: TLS; the server certificate must chain to PGSSLROOTCERT
+//   (the AWS RDS CA bundle) and match the host name
+// Production accepts only verify-full, so a task definition that forgets it
+// stops at start-up instead of sending the password in clear text.
+const PG_SSL_MODES = ['disable', 'verify-full'];
+
+function postgresSsl(source, isProd, errors) {
+    const raw = String(source.PGSSLMODE ?? '').trim().toLowerCase();
+    const mode = raw || 'disable';
+    if (!PG_SSL_MODES.includes(mode)) {
+        errors.push(`PGSSLMODE: must be one of ${PG_SSL_MODES.join(', ')}`);
+        return { mode, ssl: false };
+    }
+    if (isProd && mode !== 'verify-full') {
+        errors.push('PGSSLMODE: production refuses an unencrypted PostgreSQL connection; set PGSSLMODE=verify-full and PGSSLROOTCERT to the AWS RDS CA bundle');
+        return { mode, ssl: false };
+    }
+    if (mode === 'disable') return { mode, ssl: false };
+
+    const caPath = String(source.PGSSLROOTCERT ?? '').trim();
+    if (!caPath) {
+        errors.push('PGSSLROOTCERT: required when PGSSLMODE=verify-full (path to the AWS RDS CA bundle)');
+        return { mode, ssl: false };
+    }
+    let ca;
+    try {
+        ca = readFileSync(resolve(caPath), 'utf8');
+    } catch {
+        errors.push(`PGSSLROOTCERT: could not read the CA bundle at ${caPath}`);
+        return { mode, ssl: false };
+    }
+    if (!ca.includes('-----BEGIN CERTIFICATE-----')) {
+        errors.push(`PGSSLROOTCERT: ${caPath} is not a PEM certificate bundle`);
+        return { mode, ssl: false };
+    }
+    // rejectUnauthorized also makes Node check that the certificate's name
+    // matches PGHOST (pg passes the host as the TLS servername).
+    return { mode, ssl: { ca, rejectUnauthorized: true } };
+}
+
 export function loadConfig({ source = process.env } = {}) {
     const errors = [];
     const sources = {};
@@ -240,6 +282,8 @@ export function loadConfig({ source = process.env } = {}) {
         requireProductionAddress('PGHOST', pgHost, sources.PGHOST === 'env');
     }
 
+    const pgSsl = postgresSsl(source, isProd, errors);
+
     requireProductionAddress('API_URL', hostOf(apiUrl), sources.API_URL === 'env');
 
     // --------------------------------------------------
@@ -358,6 +402,8 @@ export function loadConfig({ source = process.env } = {}) {
             database: pgDatabase,
             user: pgUser,
             password: pgPassword,
+            sslMode: pgSsl.mode,
+            ssl: pgSsl.ssl,
         },
 
         tracking,

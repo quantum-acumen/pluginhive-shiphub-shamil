@@ -6,8 +6,8 @@
       "Effect": "Allow",
       "Action": ["sqs:SendMessage", "sqs:GetQueueAttributes"],
       "Resource": [
-        "arn:aws:sqs:${AWS_REGION}:${AWS_ACCOUNT_ID}:shiphub-shipment-webhook",
-        "arn:aws:sqs:${AWS_REGION}:${AWS_ACCOUNT_ID}:shiphub-shipment-tracking"
+        "arn:aws:sqs:${AWS_REGION}:${AWS_ACCOUNT_ID}:shiphub-queue",
+        "arn:aws:sqs:${AWS_REGION}:${AWS_ACCOUNT_ID}:tracking-result-queue"
       ]
     },
     {

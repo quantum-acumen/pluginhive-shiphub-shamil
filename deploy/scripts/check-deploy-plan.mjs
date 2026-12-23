@@ -26,7 +26,10 @@ export const IMAGES = {
 };
 
 // Task roles that intentionally have no policy: the code makes no AWS calls.
-export const EMPTY_TASK_ROLES = new Set(['shiphub-migrate-task', 'shiphub-carrier-task']);
+export const EMPTY_TASK_ROLES = new Set(['shiphub-migrate-task', 'shiphub-carrier-task', 'shiphub-carrier-worker-task']);
+
+// Where every Dockerfile puts the AWS RDS CA bundle.
+export const RDS_CA_BUNDLE = '/app/certs/rds-global-bundle.pem';
 
 const SECRET_NAME = /(PASS|PASSWORD|SECRET|TOKEN|PRIVATE|API_KEY|INTERNAL_KEY|_URI)$/;
 const FARGATE_SIZES = {
@@ -49,7 +52,45 @@ function healthPort(c) {
     return m ? Number(m[1]) : null;
 }
 
-/** Problems in one task definition; `kind` is service | worker | migrate. */
+/**
+ * Problems between the CloudFormation template (infra/shiphub.yml) and the
+ * plan: every log group, role, ECR repository and service placeholder the
+ * task and service definitions use must be created or output by the stack.
+ * Text checks only, so no YAML parser is needed.
+ */
+export function checkInfraTemplate(text, { logGroups = [], roles = [], repos = [], placeholders = [] } = {}) {
+    const errors = [];
+    const fail = (msg) => errors.push(`infra/shiphub.yml: ${msg}`);
+    const values = (key) => [...text.matchAll(new RegExp(`${key}: ([^\\s,}]+)`, 'g'))].map((m) => m[1]);
+
+    const groups = new Set(values('LogGroupName'));
+    for (const g of logGroups) if (!groups.has(g)) fail(`log group ${g} (used by a task definition) is not created`);
+    for (const block of text.split(/\n(?=  \w+:\n    Type: )/)) {
+        if (block.includes('AWS::Logs::LogGroup') && !block.includes('RetentionInDays')) fail('a log group has no RetentionInDays');
+    }
+
+    const roleNames = new Set(values('RoleName'));
+    for (const r of roles) if (!roleNames.has(r)) fail(`IAM role ${r} (used by a task definition) is not created`);
+
+    const repoNames = values('RepositoryName');
+    for (const r of repos) if (!repoNames.includes(r)) fail(`ECR repository ${r} (used by a task definition) is not created`);
+    const immutable = values('ImageTagMutability').filter((v) => v === 'IMMUTABLE').length;
+    if (immutable !== repoNames.length) fail(`${repoNames.length} ECR repositories but ${immutable} with ImageTagMutability: IMMUTABLE`);
+
+    // Outputs are PascalCase, placeholders SCREAMING_SNAKE: compare without case and "_".
+    const outputs = new Set([...(text.split('\nOutputs:\n')[1] ?? '').matchAll(/^  (\w+):/gm)].map((m) => m[1].toUpperCase()));
+    for (const p of placeholders) if (!outputs.has(p.replaceAll('_', ''))) fail(`no output for \${${p}} (deploy/services)`);
+
+    if (!/HealthCheckPath: \/health\/ready\b/.test(text)) fail('the ALB target group must check /health/ready');
+    if (!/MasterUserPassword: '\{\{resolve:ssm-secure:\/shiphub\/prod\/[^}]+\}\}'/.test(text)) {
+        fail('MasterUserPassword must be read by name from SSM ({{resolve:ssm-secure:/shiphub/prod/...}})');
+    }
+    if (!/rds\.force_ssl: '1'/.test(text)) fail("the DB parameter group must set rds.force_ssl: '1'");
+    if (/PubliclyAccessible: true/.test(text)) fail('RDS must not be publicly accessible');
+    return errors;
+}
+
+/** Problems in one task definition; `kind` is service | worker | migrate | seed. */
 export function checkTaskDefinition(td, { kind, file = td.family, codePorts = {}, exposed = {} } = {}) {
     const errors = [];
     const fail = (msg) => errors.push(`${file}: ${msg}`);
@@ -106,6 +147,16 @@ export function checkTaskDefinition(td, { kind, file = td.family, codePorts = {}
             fail('no database address: PGHOST (or POSTGRES_URI) must come from SSM');
         }
         if (env.NODE_ENV !== 'production') fail('NODE_ENV must be production (turns on the fail-fast checks)');
+        // The worker tells the api to push live updates to sellers. Without
+        // API_URL it falls back to the Compose name http://api:3000, which
+        // does not resolve in AWS ([SocketNotify] ... fetch failed).
+        if (td.family === 'shiphub-api-worker' && !/^http:\/\/api\.shiphub\.local:\d+$/.test(env.API_URL ?? '')) {
+            fail('API_URL must be the api\'s Cloud Map address (http://api.shiphub.local:3000) so live updates reach sellers');
+        }
+        // PostgreSQL over TLS with the RDS certificate verified (Day 41). The image
+        // carries the AWS bundle at this path (see each Dockerfile).
+        if (env.PGSSLMODE !== 'verify-full') fail(`PGSSLMODE=${env.PGSSLMODE} but RDS needs verify-full (TLS with the certificate checked)`);
+        if (env.PGSSLROOTCERT !== RDS_CA_BUNDLE) fail(`PGSSLROOTCERT must be ${RDS_CA_BUNDLE} (the AWS RDS CA bundle in the image)`);
 
         // Ports and health checks.
         const port = c.portMappings?.[0]?.containerPort;
@@ -127,6 +178,13 @@ export function checkTaskDefinition(td, { kind, file = td.family, codePorts = {}
         }
         if (kind === 'migrate' && !c.command?.length) fail('a migration task must set its command');
         if (kind === 'migrate' && /db:seed/.test((c.command ?? []).join(' '))) fail('production migrations must not run the demo seeders');
+        // The Day 41 demo seed is a one-off, run by hand (deploy.sh seed), never by the pipeline.
+        if (kind === 'seed') {
+            if (!/^npm run db:seed$/.test((c.command ?? []).at(-1) ?? '')) fail('a demo seed task must run only "npm run db:seed"');
+            for (const name of ['ADMIN_PASSWORD', 'SEED_SELLER_PASSWORD']) {
+                if (!c.secrets?.some((s) => s.name === name)) fail(`a demo seed task must read ${name} from SSM (the defaults are in Git)`);
+            }
+        }
     }
 
     // Only the placeholders the pipeline knows how to fill.
@@ -177,6 +235,22 @@ export function scanForCredentials(text, file) {
     return errors;
 }
 
+/**
+ * Every long-running service and worker has its own task role, so a
+ * permission added for one never reaches another. One-off migrations may share.
+ */
+export function checkSharedTaskRoles(taskDefinitions) {
+    const owners = new Map();
+    for (const td of taskDefinitions) {
+        if (kindOf(td.family) === 'migrate' || !td.taskRoleArn) continue;
+        const role = roleName(td.taskRoleArn);
+        owners.set(role, [...(owners.get(role) ?? []), td.family]);
+    }
+    return [...owners]
+        .filter(([, families]) => families.length > 1)
+        .map(([role, families]) => `deploy/task-definitions: task role ${role} is shared by ${families.join(' and ')}; give each service its own`);
+}
+
 function walk(dir) {
     if (!exists(dir)) return [];
     return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
@@ -186,6 +260,7 @@ function walk(dir) {
 }
 
 function kindOf(family) {
+    if (family.endsWith('-demo-seed')) return 'seed';
     if (family.endsWith('-migrate')) return 'migrate';
     if (family.endsWith('-worker')) return 'worker';
     return 'service';
@@ -204,10 +279,18 @@ export function run() {
         if (m) codePorts[repo] = Number(m[1]);
         exposed[repo] = [...read(`${dir}/Dockerfile`).matchAll(/EXPOSE\s+(\d+)/g)].map((x) => Number(x[1]));
     }
+    for (const dir of new Set(Object.values(IMAGES).map((i) => i.dir))) {
+        if (read(`${dir}/Dockerfile`).includes(RDS_CA_BUNDLE)) ok(`${dir}/Dockerfile: puts the RDS CA bundle at ${RDS_CA_BUNDLE}`);
+        else errors.push(`${dir}/Dockerfile: does not put the RDS CA bundle at ${RDS_CA_BUNDLE} (PostgreSQL TLS cannot verify RDS)`);
+    }
 
     const tdFiles = walk('deploy/task-definitions').filter((f) => f.endsWith('.json'));
     const families = new Set();
     const secretNames = new Set();
+    const usedRoles = new Set();
+    const usedLogGroups = new Set();
+    const usedRepos = new Set();
+    const placeholders = new Set();
     for (const file of tdFiles) {
         let td;
         try {
@@ -217,6 +300,11 @@ export function run() {
             continue;
         }
         families.add(td.family);
+        for (const arn of [td.executionRoleArn, td.taskRoleArn]) if (arn) usedRoles.add(roleName(arn));
+        for (const c of td.containerDefinitions ?? []) {
+            if (c.logConfiguration?.options?.['awslogs-group']) usedLogGroups.add(c.logConfiguration.options['awslogs-group']);
+            usedRepos.add(repoOf(c.image));
+        }
         for (const c of td.containerDefinitions ?? []) for (const s of c.secrets ?? []) secretNames.add(s.valueFrom);
         const errs = checkTaskDefinition(td, { kind: kindOf(td.family), file, codePorts, exposed });
         errors.push(...errs);
@@ -243,6 +331,12 @@ export function run() {
     }
     ok(`${families.size} task definitions cover every service, worker and migration`);
 
+    const sharedRoles = checkSharedTaskRoles(tdFiles.flatMap((f) => {
+        try { return [JSON.parse(read(f))]; } catch { return []; }
+    }));
+    errors.push(...sharedRoles);
+    if (!sharedRoles.length) ok('every service and worker has its own task role');
+
     // Every SSM name used is documented in the settings table.
     const settings = exists('deploy/settings.md') ? read('deploy/settings.md') : '';
     for (const name of secretNames) {
@@ -251,9 +345,20 @@ export function run() {
     ok(`${secretNames.size} SSM parameter names, all listed in deploy/settings.md`);
 
     for (const file of walk('deploy/services').filter((f) => f.endsWith('.json'))) {
+        for (const m of read(file).matchAll(/\$\{(\w+)\}/g)) placeholders.add(m[1]);
         const errs = checkService(JSON.parse(read(file)), { file, families });
         errors.push(...errs);
         if (!errs.length) ok(`${file}: circuit breaker with rollback`);
+    }
+
+    if (exists('infra/shiphub.yml')) {
+        const errs = checkInfraTemplate(read('infra/shiphub.yml'), {
+            logGroups: [...usedLogGroups], roles: [...usedRoles], repos: [...usedRepos], placeholders: [...placeholders],
+        });
+        errors.push(...errs);
+        if (!errs.length) ok(`infra/shiphub.yml: creates ${usedLogGroups.size} log groups, ${usedRoles.size} roles, ${usedRepos.size} immutable ECR repositories and outputs ${placeholders.size} service placeholders`);
+    } else {
+        errors.push('infra/shiphub.yml: missing (the infrastructure must be code)');
     }
 
     for (const file of walk('deploy/iam').filter((f) => f.endsWith('.json'))) {
@@ -276,11 +381,11 @@ export function run() {
         errors.push('.github/workflows/deploy.yml: missing');
     }
 
-    for (const file of [...walk('deploy'), '.github/workflows/deploy.yml'].filter((f) => /\.(json|ya?ml|md|mjs)$/.test(f))) {
+    for (const file of [...walk('deploy'), ...walk('infra'), '.github/workflows/deploy.yml'].filter((f) => /\.(json|ya?ml|md|mjs)$/.test(f))) {
         if (!exists(file) || file.endsWith('check-deploy-plan.mjs') || file.endsWith('.test.mjs')) continue;
         errors.push(...scanForCredentials(read(file), file));
     }
-    ok('no access keys, private keys or secret-looking values in deploy/ or the workflow');
+    ok('no access keys, private keys or secret-looking values in deploy/, infra/ or the workflow');
 
     return { errors, passed };
 }

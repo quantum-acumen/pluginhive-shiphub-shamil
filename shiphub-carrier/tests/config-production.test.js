@@ -1,8 +1,15 @@
 // Day 40: production must refuse a bad deployment at start-up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const dummy = 'test-dummy-value-not-a-real-secret-0000';
+
+// Production needs TLS to PostgreSQL (postgres-tls.test.js); a stand-in CA file.
+const caFile = join(mkdtempSync(join(tmpdir(), 'rds-ca-')), 'rds-global-bundle.pem');
+writeFileSync(caFile, '-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----\n');
 
 // config/env.js validates process.env when it is imported: give it dummy values first.
 Object.assign(process.env, {
@@ -26,6 +33,8 @@ function prodSource(overrides = {}) {
         SHIPHUB_WEBHOOK_URL: 'http://api:3000/webhooks/carriers',
         MOCK_EXPRESS_WEBHOOK_SECRET: dummy,
         SWIFT_POST_WEBHOOK_SECRET: dummy,
+        PGSSLMODE: 'verify-full',
+        PGSSLROOTCERT: caFile,
         ...overrides,
     };
     for (const [key, value] of Object.entries(source)) {

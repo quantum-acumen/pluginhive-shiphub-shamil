@@ -1,0 +1,41 @@
+
+== Logs Insights query (log groups: /shiphub/api /shiphub/api-worker /shiphub/tracking-api /shiphub/tracking-worker /shiphub/carrier /shiphub/carrier-worker)
+fields @timestamp, @log, service, event, message, @message
+| filter correlationId = "day41-4217de1d-50a3-4946-b842-09969a1fad76" or @message like "day41-4217de1d-50a3-4946-b842-09969a1fad76"
+| sort @timestamp asc
+| limit 500
+
+== Matches, oldest first
+2026-12-22 07:24:17.970  /shiphub/api             http.request
+2026-12-22 07:24:18.532  /shiphub/api             http.request
+2026-12-22 07:24:18.792  /shiphub/api             http.request
+2026-12-22 07:24:19.399  /shiphub/api             http.request
+2026-12-22 07:24:19.958  /shiphub/api             http.request
+2026-12-22 07:24:20.379  /shiphub/api             http.request
+2026-12-22 07:24:22.811  /shiphub/api             http.request
+2026-12-22 07:24:23.061  /shiphub/api             projection.event.applied
+2026-12-22 07:24:25.235  /shiphub/api             http.request
+2026-12-22 07:24:25.989  /shiphub/api             carrier.request
+2026-12-22 07:24:25.991  /shiphub/api             carrier.request
+2026-12-22 07:24:26.004  /shiphub/api             http.request
+2026-12-22 07:24:26.562  /shiphub/api             carrier.request
+2026-12-22 07:24:26.576  /shiphub/api             shipment.booked
+2026-12-22 07:24:26.708  /shiphub/tracking-worker tracking.event.stored
+2026-12-22 07:24:26.728  /shiphub/api             tracking.event.published
+2026-12-22 07:24:26.735  /shiphub/tracking-worker tracking.event.processed
+2026-12-22 07:24:26.746  /shiphub/api             http.request
+2026-12-22 07:24:27.060  /shiphub/tracking-api    http.request
+2026-12-22 07:24:27.068  /shiphub/api             http.request
+2026-12-22 07:24:30.610  /shiphub/api-worker      projection.event.applied
+2026-12-22 07:24:30.611  /shiphub/api-worker      shipment.webhook.processed
+2026-12-22 07:24:30.619  /shiphub/api-worker      shipment.webhook.acknowledged
+2026-12-22 07:24:37.903  /shiphub/tracking-api    http.request
+2026-12-22 07:24:37.904  /shiphub/api             http.request
+
+Lines per log group:
+  /shiphub/api             18
+  /shiphub/api-worker      3
+  /shiphub/tracking-api    2
+  /shiphub/tracking-worker 2
+  /shiphub/carrier         0   <- missing
+  /shiphub/carrier-worker  0   <- missing

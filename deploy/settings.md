@@ -17,8 +17,8 @@ not in this table.
 
 | Variable | Laptop (compose) | AWS: SSM parameter name | Type | Used by | AWS value |
 |---|---|---|---|---|---|
-| `PGHOST` | `postgres` (compose service) | `/shiphub/prod/postgres/host` | String | api, api-worker, tracking-*, carrier-*, all migrations | **OPEN**: RDS endpoint |
-| `PG_ROOT_PASS` | file `secrets/pg_root_pass` via `PG_ROOT_PASS_FILE` | `/shiphub/prod/postgres/root-password` | SecureString | same as above | **OPEN**: generated when RDS is created |
+| `PGHOST` | `postgres` (compose service) | `/shiphub/prod/postgres/host` | String | api, api-worker, tracking-*, carrier-*, all migrations | `infra/shiphub.yml` writes the RDS endpoint |
+| `PG_ROOT_PASS` | file `secrets/pg_root_pass` via `PG_ROOT_PASS_FILE` | `/shiphub/prod/postgres/root-password` | SecureString | same as above | new random hex value, created by hand **before** the stack; RDS reads it as its master password |
 | `MONGODB_URI` | built from `MONGO_HOST=mongo` + `secrets/mongo_root_pass` | `/shiphub/prod/mongodb/uri` | SecureString | api, api-worker, api-migrate | **OPEN**: depends on D3 (Atlas vs DocumentDB) |
 | `JWT_SECRET` | file `secrets/jwt_secret` | `/shiphub/prod/api/jwt-secret` | SecureString | api, api-worker, api-migrate | new random value (≥ 24 chars), never the laptop one |
 | `AUTH_PRIVATE_KEY` | file `secrets/auth_private_key_b64` | `/shiphub/prod/api/auth-private-key` | SecureString | api, api-worker, api-migrate | new RSA key, base64 (≈ 2.3 KB, fits a standard parameter) |
@@ -27,10 +27,12 @@ not in this table.
 | `SWIFT_POST_API_KEY` | file `secrets/swift_post_api_key` | `/shiphub/prod/carrier/swift-post-api-key` | SecureString | api*, carrier* | new random value |
 | `MOCK_EXPRESS_WEBHOOK_SECRET` | file `secrets/mock_express_webhook_secret` | `/shiphub/prod/carrier/mock-express-webhook-secret` | SecureString | api*, carrier* | new random value; one secret per carrier |
 | `SWIFT_POST_WEBHOOK_SECRET` | file `secrets/swift_post_webhook_secret` | `/shiphub/prod/carrier/swift-post-webhook-secret` | SecureString | api*, carrier* | new random value, different from Mock Express's |
-| `WEB_ORIGIN` | `http://localhost:5173` | `/shiphub/prod/api/web-origin` | String | api* | **OPEN**: `https://` origin of the web app (D6) |
-| `SHIPMENT_WEBHOOK_QUEUE_URL` | real SQS queue URL in `env/development.env` | `/shiphub/prod/sqs/webhook-queue-url` | String | api* | **OPEN**: URL of queue `shiphub-shipment-webhook` |
-| `SHIPMENT_TRACKING_QUEUE_URL` | real SQS queue URL in `env/development.env` | `/shiphub/prod/sqs/tracking-queue-url` | String | api*, tracking-* | **OPEN**: URL of queue `shiphub-shipment-tracking` |
-| `S3_SHIPMENT_LABELS_BUCKET` | bucket name in `env/development.env` | `/shiphub/prod/s3/labels-bucket` | String | api* | **OPEN**: bucket name (globally unique) |
+| `ADMIN_PASSWORD` | not set (seeder default, laptop only) | `/shiphub/prod/demo/admin-password` | SecureString | api-demo-seed (Day 41 journey only) | new random value; the seeder refuses the Git default in production |
+| `SEED_SELLER_PASSWORD` | not set (`password1234`, laptop only) | `/shiphub/prod/demo/seller-password` | SecureString | api-demo-seed (Day 41 journey only) | new random value; the seeder refuses the Git default in production |
+| `WEB_ORIGIN` | `http://localhost:5173` | `/shiphub/prod/api/web-origin` | String | api* | `infra/shiphub.yml` parameter `WebOrigin` (`https://` only; placeholder until D6) |
+| `SHIPMENT_WEBHOOK_QUEUE_URL` | real SQS queue URL in `env/development.env` | `/shiphub/prod/sqs/webhook-queue-url` | String | api* | `infra/shiphub.yml` writes the URL of the existing queue `shiphub-queue` |
+| `SHIPMENT_TRACKING_QUEUE_URL` | real SQS queue URL in `env/development.env` | `/shiphub/prod/sqs/tracking-queue-url` | String | api*, tracking-* | `infra/shiphub.yml` writes the URL of the existing queue `tracking-result-queue` |
+| `S3_SHIPMENT_LABELS_BUCKET` | bucket name in `env/development.env` | `/shiphub/prod/s3/labels-bucket` | String | api* | `infra/shiphub.yml` parameter `LabelsBucketName` (the existing bucket) |
 
 `api*` = api, api-worker and api-migrate (they load the same `config.js`).
 
@@ -51,6 +53,8 @@ not in this table.
 | `OPENSEARCH_URL` | `http://opensearch:9200` | **not set** at first: search uses the database fallback from ADR 0002 | **OPEN**: decision D9 (managed OpenSearch cost) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://jaeger:4318` | not set; `OTEL_SDK_DISABLED=true` | **OPEN**: decision D5 |
 | `METRICS_PORT` (workers) | `9464`, scraped by Prometheus | `9464`, used only by the container health check | **OPEN**: decision D5 |
+| `PGSSLMODE` | not set (= `disable`, the compose postgres has no TLS) | `verify-full` | RDS: encrypted, certificate checked; production refuses anything else |
+| `PGSSLROOTCERT` | not set | `/app/certs/rds-global-bundle.pem` | AWS RDS CA bundle, baked into every image |
 | `LOG_LEVEL` | `info` (`debug` sometimes) | `info` | |
 | `AWS_REGION` | `ap-southeast-2` | `ap-southeast-2` | Same (decision D1) |
 

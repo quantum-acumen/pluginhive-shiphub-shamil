@@ -12,6 +12,11 @@ RUN --mount=type=cache,target=/root/.npm \
 
 COPY src ./src
 
+# AWS RDS CA bundle: PostgreSQL TLS verifies the server certificate against it
+# (PGSSLMODE=verify-full, PGSSLROOTCERT=/app/certs/rds-global-bundle.pem in the task definition).
+RUN mkdir -p /app/certs
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
+
 # Stage 2: Runtime for API & Worker (no migrations folder needed)
 FROM base AS runtime
 ENV NODE_ENV=production

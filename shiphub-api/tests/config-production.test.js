@@ -4,9 +4,16 @@
 import './helpers/test-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadConfig, ConfigValidationError } from '../src/core/config/config.js';
 
 const dummy = 'test-dummy-value-not-a-real-secret-0000';
+
+// Production needs TLS to PostgreSQL (postgres-tls.test.js); a stand-in CA file.
+const caFile = join(mkdtempSync(join(tmpdir(), 'rds-ca-')), 'rds-global-bundle.pem');
+writeFileSync(caFile, '-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----\n');
 
 // What the ECS task definition gives the API (values here are fake).
 function prodSource(overrides = {}) {
@@ -30,6 +37,8 @@ function prodSource(overrides = {}) {
         S3_SHIPMENT_LABELS_BUCKET: 'shiphub-labels-example',
         INTERNAL_API_KEY: dummy,
         AUTH_PRIVATE_KEY: dummy,
+        PGSSLMODE: 'verify-full',
+        PGSSLROOTCERT: caFile,
         ...overrides,
     };
     for (const [key, value] of Object.entries(source)) {

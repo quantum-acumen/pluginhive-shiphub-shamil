@@ -1,0 +1,48 @@
+api-migrate: task c3fd97ddfa674a269a8e4df9d4dbd64b started, waiting until it stops
+api-migrate: exit code 0 (Essential container in task exited)
+  last log lines (/shiphub/api-migrate):
+    2026-12-23T07:30:32 {"timestamp":"2026-12-23T07:30:32.336Z","level":"info","service":"shiphub-api","message":"Skipping already applied: 004_shipment_delivery_exception_statuses.sql"}
+    2026-12-23T07:30:32 {"timestamp":"2026-12-23T07:30:32.336Z","level":"info","service":"shiphub-api","message":"Skipping already applied: 005_carrier_status_alignment.sql"}
+    2026-12-23T07:30:32 {"timestamp":"2026-12-23T07:30:32.337Z","level":"info","service":"shiphub-api","message":"Skipping already applied: 006_shipments_seller_status_index.sql"}
+    2026-12-23T07:30:32 {"timestamp":"2026-12-23T07:30:32.337Z","level":"info","service":"shiphub-api","message":"Skipping already applied: 007_shipments_seller_status_index.sql"}
+    2026-12-23T07:30:32 {"timestamp":"2026-12-23T07:30:32.337Z","level":"info","service":"shiphub-api","message":"Skipping already applied: 008_shipments_customer_item_name.sql"}
+    2026-12-23T07:30:32 {"timestamp":"2026-12-23T07:30:32.337Z","level":"info","service":"shiphub-api","message":"All PostgreSQL migrations completed."}
+    2026-12-23T07:30:32 npm notice
+    2026-12-23T07:30:32 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+    2026-12-23T07:30:32 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+    2026-12-23T07:30:32 npm notice To update run: npm install -g npm@12.2.3
+    2026-12-23T07:30:32 npm notice
+    2026-12-23T07:30:33 > shiphub-api@1.0.0 db:rebuild-view
+    2026-12-23T07:30:33 > node scripts/backfill-order-status-view.js
+    2026-12-23T07:30:37 {"timestamp":"2026-12-23T07:30:37.535Z","level":"info","service":"shiphub-api","message":"Connected to MongoDB","event":"db.connected","database":"shiphub","host":"cluster0-shard-00-00.6myx4.mongodb.net","port":27017}
+    2026-12-23T07:30:38 {"orders":0,"applied":0,"skipped":0}
+tracking-migrate: task 366e2eb2624b4043a842630b5360b008 started, waiting until it stops
+tracking-migrate: exit code 0 (Essential container in task exited)
+  last log lines (/shiphub/tracking-migrate):
+    2026-12-23T07:31:35 > shiphub-tracking@1.0.0 db:migrate-pg
+    2026-12-23T07:31:35 > node scripts/migrate.js
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.557Z","level":"info","service":"shiphub-tracking","message":"Created PostgreSQL database","event":"db.created","database":"shiphub_tracking"}
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.661Z","level":"info","service":"shiphub-tracking","message":"Applying migration: 001_create_tracking_tables.sql"}
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.673Z","level":"info","service":"shiphub-tracking","message":"Successfully applied: 001_create_tracking_tables.sql"}
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.674Z","level":"info","service":"shiphub-tracking","message":"Applying migration: 002_add_correlation_id.sql"}
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.680Z","level":"info","service":"shiphub-tracking","message":"Successfully applied: 002_add_correlation_id.sql"}
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.681Z","level":"info","service":"shiphub-tracking","message":"Applying migration: 003_tracking_events_unique_per_shipment.sql"}
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.687Z","level":"info","service":"shiphub-tracking","message":"Successfully applied: 003_tracking_events_unique_per_shipment.sql"}
+    2026-12-23T07:31:37 {"timestamp":"2026-12-23T07:31:37.687Z","level":"info","service":"shiphub-tracking","message":"All PostgreSQL migrations completed."}
+    2026-12-23T07:31:37 npm notice
+    2026-12-23T07:31:37 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+    2026-12-23T07:31:37 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+    2026-12-23T07:31:37 npm notice To update run: npm install -g npm@12.2.3
+    2026-12-23T07:31:37 npm notice
+carrier-migrate: task b461d0d2cabb429d9e6c866054fb74c2 started, waiting until it stops
+carrier-migrate: exit code 0 (Essential container in task exited)
+  last log lines (/shiphub/carrier-migrate):
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.075Z","level":"info","service":"shiphub-carrier","message":"Starting mock-carrier PostgreSQL migrations","host":"shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com","port":5432,"database":"mock_carrier","user":"shiphub","passwordConfigured":true}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.552Z","level":"info","service":"shiphub-carrier","message":"Created PostgreSQL test database \"mock_carrier\""}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.659Z","level":"info","service":"shiphub-carrier","message":"Applying migration: 001_create_carrier_tables.sql"}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.677Z","level":"info","service":"shiphub-carrier","message":"Successfully applied: 001_create_carrier_tables.sql"}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.678Z","level":"info","service":"shiphub-carrier","message":"Applying migration: 002_create_webhook_outbox.sql"}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.686Z","level":"info","service":"shiphub-carrier","message":"Successfully applied: 002_create_webhook_outbox.sql"}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.687Z","level":"info","service":"shiphub-carrier","message":"Applying migration: 003_webhook_outbox_correlation_id.sql"}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.692Z","level":"info","service":"shiphub-carrier","message":"Successfully applied: 003_webhook_outbox_correlation_id.sql"}
+    2026-12-23T07:32:34 {"timestamp":"2026-12-23T07:32:34.694Z","level":"info","service":"shiphub-carrier","message":"All mock-carrier PostgreSQL migrations completed."}

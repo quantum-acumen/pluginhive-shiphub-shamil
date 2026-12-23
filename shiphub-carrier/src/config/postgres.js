@@ -12,10 +12,11 @@ function createPool(database) {
         database,
         user: config.postgres.user,
         password: config.postgres.password,
+        ssl: config.postgres.ssl,
         max: config.postgres.max,
         idleTimeoutMillis: 30_000,
         connectionTimeoutMillis: 5_000,
-        application_name: 'shiphub-api',
+        application_name: 'shiphub-carrier',
     });
     pool.on('error', (error) => {
         logger.error(`Unexpected PostgreSQL pool error (${database}), ${error}`);
@@ -34,8 +35,13 @@ export async function connectToPostgres({ database = config.postgres.database } 
     postgresPool = getPostgresPool(database);
     const client = await postgresPool.connect();
     try {
-        await client.query('SELECT 1');
-        logger.info(`Connected to PostgreSQL database "${database}"`);
+        // pg_stat_ssl shows whether this session is really encrypted: evidence for
+        // the TLS requirement, read from the server rather than from our own config.
+        const { rows } = await client.query(
+            'SELECT ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid()',
+        );
+        const tls = rows?.[0]?.ssl ? rows[0].version : 'off';
+        logger.info(`Connected to PostgreSQL database "${database}" (tls: ${tls})`);
     } finally {
         client.release();
     }
@@ -57,6 +63,7 @@ export async function ensurePostgresDatabaseExists(database) {
         database: 'postgres',
         user: config.postgres.user,
         password: config.postgres.password,
+        ssl: config.postgres.ssl,
         connectionTimeoutMillis: 5_000,
     });
 

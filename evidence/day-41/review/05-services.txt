@@ -1,0 +1,7 @@
+SERVICE          TASK-DEFINITION            DESIRED RUNNING  ROLLOUT
+api              shiphub-api:3                    1       1  COMPLETED
+api-worker       shiphub-api-worker:2             1       1  COMPLETED
+tracking-api     shiphub-tracking-api:2           1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:2        1       1  COMPLETED
+carrier          shiphub-carrier:2                1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:2         1       1  COMPLETED

@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { formatMockExpressWebhook } from "../../modules/mock-express/webhook.mapper.js";
 import { formatSwiftPostWebhook } from "../../modules/swift-post/webhook.mapper.js";
 
+// Set by the shipment's creating request (shipment.repository.js), or null.
+const correlationOf = (shipment) => shipment?.metadata?.correlation_id ?? null;
+
 
 const WEBHOOK_FORMATTERS = {
     MOCK_EXPRESS: formatMockExpressWebhook,
@@ -46,16 +49,18 @@ export async function insertTrackingOutboxEvent(
                 shipment_id,
                 carrier_code,
                 event_type,
-                payload
+                payload,
+                correlation_id
             )
-            VALUES ($1, $2, $3, $4, $5)
+            VALUES ($1, $2, $3, $4, $5, $6)
         `,
         [
             event.event_id,
             shipment.id,
             shipment.carrier_code,
             "SHIPMENT_STATUS_CHANGED",
-            payload
+            payload,
+            correlationOf(shipment)
         ]
     );
 }
@@ -97,16 +102,18 @@ export async function insertLabelCreatedOutboxEvent(
                 shipment_id,
                 carrier_code,
                 event_type,
-                payload
+                payload,
+                correlation_id
             )
-            VALUES ($1, $2, $3, $4, $5)
+            VALUES ($1, $2, $3, $4, $5, $6)
         `,
         [
             eventId,
             shipment.id,
             shipment.carrier_code,
             'SHIPMENT_LABEL_CREATED',
-            payload
+            payload,
+            correlationOf(shipment)
         ]
     );
 

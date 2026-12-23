@@ -1,0 +1,19 @@
+correlation ID: day41-4217de1d-50a3-4946-b842-09969a1fad76
+
+[2026-12-22T07:24:15.434Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005003 (Pending), item "Wireless Mouse"
+
+[2026-12-22T07:24:18.360Z] 2. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment 873fb667-23df-4ed9-b9c1-f9aded61b52d, reference SHIP-dd78da34-b9ad-4b04-b021-590489d80f36, status BOOKED
+
+[2026-12-22T07:24:25.710Z] 3. waiting up to 300s for tracking history and a carrier status update
+  status BOOKED, 1 events from TRACKING_SERVICE
+  status LABEL_CREATED, 2 events from TRACKING_SERVICE
+events: LABEL_CREATED -> BOOKED
+
+[2026-12-22T07:24:36.871Z] Result
+  order created by the api:                      yes
+  label bought from MOCK_EXPRESS:              yes
+  history served by the Tracking Service:        yes
+  carrier status update reached the api:         yes
+CORRELATION_ID=day41-4217de1d-50a3-4946-b842-09969a1fad76

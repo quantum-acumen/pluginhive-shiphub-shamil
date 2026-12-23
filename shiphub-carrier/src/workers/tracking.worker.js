@@ -6,6 +6,7 @@ import { config } from "../config/env.js";
 import { processOneDueTrackingJob } from "../core/tracking/tracking-job.repository.js";
 
 import { logger } from "../shared/logger.js";
+import { runWithCorrelation } from "../shared/correlation-context.js";
 
 
 export function startTrackingWorker({
@@ -32,19 +33,22 @@ export function startTrackingWorker({
                 const result = await processOneDueTrackingJob();
 
                 if (result) {
-                    logger.info("Tracking status updated", {
-                        worker: workerNumber,
-                        trackingNumber:
-                            result.shipment.tracking_number,
-                        previousStatus:
-                            result.event.previous_status,
-                        currentStatus:
-                            result.event.current_status
-                    });
+                    const { shipment, event } = result;
+                    const correlationId = shipment.metadata?.correlation_id;
 
-                    // Future:
-                    // Outbox events will be created in
-                    // the same transaction as tracking events.
+                    // Log under the correlation ID of the request that
+                    // bought the label (stored with the shipment).
+                    runWithCorrelation(correlationId, () => {
+                        logger.info("Tracking status updated", {
+                            event: "tracking.status.changed",
+                            worker: workerNumber,
+                            carrier: shipment.carrier_code,
+                            trackingNumber: shipment.tracking_number,
+                            reference: shipment.reference,
+                            previousStatus: event.previous_status,
+                            currentStatus: event.current_status
+                        });
+                    });
                 } else {
                     await sleep(
                         pollIntervalMs,
@@ -59,8 +63,9 @@ export function startTrackingWorker({
                 }
 
                 logger.error("Tracking worker error", {
+                    event: "tracking.job.failed",
                     worker: workerNumber,
-                    error: error.message
+                    error
                 });
 
                 if (error.failureRecordingError) {

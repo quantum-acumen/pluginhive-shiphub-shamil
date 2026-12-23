@@ -2,9 +2,16 @@
 import '../helpers/test-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadConfig, ConfigValidationError } from '../../src/config/env.js';
 
 const dummy = 'test-dummy-value-not-a-real-secret-0000';
+
+// Production needs TLS to PostgreSQL (postgres-tls.test.js); a stand-in CA file.
+const caFile = join(mkdtempSync(join(tmpdir(), 'rds-ca-')), 'rds-global-bundle.pem');
+writeFileSync(caFile, '-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----\n');
 
 function prodSource(overrides = {}) {
     const source = {
@@ -14,6 +21,8 @@ function prodSource(overrides = {}) {
         PG_ROOT_USER: 'shiphub',
         PG_ROOT_PASS: dummy,
         AWS_REGION: 'ap-southeast-2',
+        PGSSLMODE: 'verify-full',
+        PGSSLROOTCERT: caFile,
         ...overrides,
     };
     for (const [key, value] of Object.entries(source)) {

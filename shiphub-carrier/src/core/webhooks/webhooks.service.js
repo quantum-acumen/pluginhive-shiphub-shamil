@@ -9,6 +9,14 @@ import {
     markWebhookFailed
 } from "./delivery.repository.js";
 
+import {
+    CORRELATION_HEADER,
+    getCorrelationId,
+    runWithCorrelation
+} from "../../shared/correlation-context.js";
+
+import { logger } from "../../shared/logger.js";
+
 
 // Mock Express payloads name the carrier in `carrier`, Swift Post in `carrier_code`.
 export function webhookSecretFor(payload, secrets = config.webhook.secrets) {
@@ -54,7 +62,13 @@ async function sendWebhook(event) {
 
             "x-carrier-timestamp": timestamp,
 
-            "x-carrier-signature": `sha256=${signature}`
+            "x-carrier-signature": `sha256=${signature}`,
+
+            // Lets shiphub-api log and trace this webhook under the
+            // request that bought the label.
+            ...(getCorrelationId() && {
+                [CORRELATION_HEADER]: getCorrelationId()
+            })
         },
 
         body,
@@ -81,23 +95,45 @@ export async function deliverOneWebhook() {
         return null;
     }
 
-    try {
-        await sendWebhook(event);
+    // Older rows have no correlation ID; a new one is made for them.
+    return runWithCorrelation(event.correlation_id, async () => {
+        try {
+            await sendWebhook(event);
 
-        await markWebhookDelivered(event.id);
+            await markWebhookDelivered(event.id);
 
-        return {
-            id: event.id,
-            eventId: event.event_id,
-            status: "DELIVERED"
-        };
-    } catch (error) {
-        await markWebhookFailed(
-            event.id,
-            error,
-            config.webhook.maxAttempts
-        );
+            logger.info("Webhook delivered", {
+                event: "webhook.delivered",
+                carrier: event.carrier_code,
+                eventType: event.event_type,
+                eventId: event.event_id
+            });
 
-        throw error;
-    }
+            return {
+                id: event.id,
+                eventId: event.event_id,
+                eventType: event.event_type,
+                carrier: event.carrier_code,
+                status: "DELIVERED"
+            };
+        } catch (error) {
+            await markWebhookFailed(
+                event.id,
+                error,
+                config.webhook.maxAttempts
+            );
+
+            logger.error("Webhook delivery failed", {
+                event: "webhook.delivery.failed",
+                carrier: event.carrier_code,
+                eventType: event.event_type,
+                eventId: event.event_id,
+                attempt: event.attempt_count + 1,
+                error
+            });
+            error.logged = true;
+
+            throw error;
+        }
+    });
 }

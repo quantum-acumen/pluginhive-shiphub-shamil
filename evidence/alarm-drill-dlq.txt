@@ -1,0 +1,28 @@
+### DLQ alarm drill 2026-12-14T04:55:11Z
+--------------------------------------------------------------------------------------------
+|                                      DescribeAlarms                                      |
++--------------------------------------------+--------+------------------------------------+
+|  shiphub-tracking-dlq-not-empty            |  OK    |  2026-12-13T20:28:43.255000+00:00  |
+|  shiphub-tracking-queue-depth-high         |  OK    |  2026-12-13T20:49:30.697000+00:00  |
+|  shiphub-tracking-queue-oldest-message-old |  OK    |  2026-12-13T20:49:35.603000+00:00  |
+|  shiphub-webhook-dlq-not-empty             |  ALARM |  2026-12-13T20:51:54.851000+00:00  |
++--------------------------------------------+--------+------------------------------------+
+
+## Trigger: one drill message in the tracking DLQ
+One drill message in tracking-result-dlqueue. ALARM within ~1-2 min; then run: scripts/alarm-drill.sh clear-dlq
+04:58:37 shiphub-tracking-dlq-not-empty = ALARM
+
+## Recover: delete the drill message
+deleted one drill message
+OK within ~1-2 min once the DLQ is empty.
+05:01:50 shiphub-tracking-dlq-not-empty = OK
+
+## History: shiphub-tracking-dlq-not-empty
+------------------------------------------------------------------------------------
+|                               DescribeAlarmHistory                               |
++-----------------------------------+----------------------------------------------+
+|  2026-12-14T05:01:36.904000+00:00 |  Alarm updated from ALARM to OK              |
+|  2026-12-14T04:58:36.904000+00:00 |  Alarm updated from OK to ALARM              |
+|  2026-12-13T20:28:43.255000+00:00 |  Alarm updated from INSUFFICIENT_DATA to OK  |
++-----------------------------------+----------------------------------------------+
+### Done 2026-12-14T05:01:52Z

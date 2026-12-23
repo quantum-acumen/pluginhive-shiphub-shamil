@@ -59,6 +59,14 @@
           "value": "5432"
         },
         {
+          "name": "PGSSLMODE",
+          "value": "verify-full"
+        },
+        {
+          "name": "PGSSLROOTCERT",
+          "value": "/app/certs/rds-global-bundle.pem"
+        },
+        {
           "name": "PORT",
           "value": "4000"
         },
@@ -115,7 +123,6 @@
           "awslogs-group": "/shiphub/carrier",
           "awslogs-region": "${AWS_REGION}",
           "awslogs-stream-prefix": "carrier",
-          "awslogs-create-group": "false",
           "mode": "non-blocking",
           "max-buffer-size": "4m"
         }

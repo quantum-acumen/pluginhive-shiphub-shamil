@@ -1,0 +1,43 @@
+
+> shiphub-capstone@1.0.0 test:cross-service
+> node --env-file=./env/.env.e2e --test shiphub-tracking/tests/integration/cross-service.e2e.test.js
+
+TAP version 13
+# Subtest: API is healthy
+ok 1 - API is healthy
+  ---
+  duration_ms: 101.146584
+  type: 'test'
+  ...
+# item: 11}
+# shipmentTracking: {"shipmentId":"3be3860c-0d18-49fd-a512-98cc7c4f14e3","status":"LABEL_CREATED","historySource":"TRACKING_SERVICE","events":[{"eventId":"6d9c3bfb-c8cd-4355-8d6d-df3a0cd12c98","status":"LABEL_CREATED","occurredAt":"2026-12-13T20:08:34.063Z"},{"eventId":"43e19598-749b-4902-843c-41f0e6477e60","status":"BOOKED","occurredAt":"2026-12-13T20:08:34.088Z"}]}
+# tracking-worker lines with e2e-2c59de28-6686-4dfe-ad54-3860d2d7b44f:
+# tracking-worker-1  |   correlationId: 'e2e-2c59de28-6686-4dfe-ad54-3860d2d7b44f',
+# Subtest: label purchase reaches the Tracking Service and the API reads history from it
+ok 2 - label purchase reaches the Tracking Service and the API reads history from it
+  ---
+  duration_ms: 66104.361488
+  type: 'test'
+  ...
+# Subtest: tracking-worker logged the same correlation id
+ok 3 - tracking-worker logged the same correlation id
+  ---
+  duration_ms: 1050.009414
+  type: 'test'
+  ...
+# fallback answered in 170ms: {"shipmentId":"3be3860c-0d18-49fd-a512-98cc7c4f14e3","status":"LABEL_CREATED","historySource":"ORDER_FALLBACK","events":[{"eventId":"6d9c3bfb-c8cd-4355-8d6d-df3a0cd12c98","status":"LABEL_CREATED","occurredAt":"2026-12-13T20:08:34.063Z"},{"eventId":"43e19598-749b-4902-843c-41f0e6477e60","status":"BOOKED","occurredAt":"2026-12-13T20:08:34.088Z"}]}
+# Subtest: API falls back to the order copy when the Tracking Service is down
+ok 4 - API falls back to the order copy when the Tracking Service is down
+  ---
+  duration_ms: 11170.660689
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 78618.758117

@@ -5,7 +5,11 @@ import swiftPostRoutes from "./modules/swift-post/routes.js";
 
 import { errorHandler } from "./middlewares/error-middleware.js";
 import { failureInjection } from "./middlewares/failure-injection.js";
+import { correlationMiddleware } from "./shared/correlation-context.js";
 import { logger } from "./shared/logger.js";
+
+// Health checks would drown the request log.
+const QUIET_PATHS = new Set(["/health"]);
 
 
 const app = express();
@@ -16,21 +20,32 @@ app.use(express.json({
     limit: "100kb"
 }));
 
-(req, res, next) => {  
-    res.on('finish', () => {
-            const logData = `${req.method} ${req.originalUrl} ${res.statusCode}`;
+// Before everything else, so every log line of the request carries the ID.
+app.use(correlationMiddleware());
 
-            if (res.statusCode >= 500) {
-            logger.error(`[ERROR] ${logData}`);
-            } else if (res.statusCode >= 400) {
-            logger.warn(`[WARN] ${logData}`);
-            } else {
-            logger.info(`[INFO] ${logData}`);
-            }
+// One line per request, with the caller's correlation ID.
+app.use((req, res, next) => {
+    if (QUIET_PATHS.has(req.path)) return next();
+
+    const startedAt = process.hrtime.bigint();
+    // Read now: inside a mounted router req.path loses the mount prefix.
+    const path = req.path;
+
+    res.on("finish", () => {
+        const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+        const level = res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info";
+
+        logger[level]("HTTP request completed", {
+            event: "http.request",
+            method: req.method,
+            path,
+            statusCode: res.statusCode,
+            durationMs: Math.round(durationMs),
+        });
     });
 
-  next();
-};
+    next();
+});
 
 
 app.get("/", (req, res) => {

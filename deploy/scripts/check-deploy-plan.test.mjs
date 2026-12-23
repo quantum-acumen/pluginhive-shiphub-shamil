@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { checkTaskDefinition, checkWorkflow, checkService, scanForCredentials, run } from './check-deploy-plan.mjs';
+import { checkTaskDefinition, checkSharedTaskRoles, checkWorkflow, checkService, checkInfraTemplate, scanForCredentials, run } from './check-deploy-plan.mjs';
 
 const api = () => JSON.parse(fs.readFileSync(new URL('../task-definitions/api.json', import.meta.url), 'utf8'));
 const ctx = { kind: 'service', codePorts: { 'shiphub-api': 3000 }, exposed: { 'shiphub-api': [3000] } };
@@ -28,6 +28,21 @@ test('one role for both jobs is refused', () => {
     const td = api();
     td.taskRoleArn = td.executionRoleArn;
     has(checkTaskDefinition(td, ctx), 'two different roles');
+});
+
+test('two services sharing a task role are refused, migrations may share', () => {
+    const td = (family, role) => ({ family, taskRoleArn: `arn:aws:iam::123456789012:role/${role}` });
+    has(checkSharedTaskRoles([td('shiphub-carrier', 'shiphub-carrier-task'), td('shiphub-carrier-worker', 'shiphub-carrier-task')]),
+        'task role shiphub-carrier-task is shared by shiphub-carrier and shiphub-carrier-worker');
+    assert.deepEqual(checkSharedTaskRoles([td('shiphub-api-migrate', 'shiphub-migrate-task'), td('shiphub-carrier-migrate', 'shiphub-migrate-task')]), []);
+});
+
+test('an api-worker without the api\'s Cloud Map address is refused', () => {
+    const td = JSON.parse(fs.readFileSync(new URL('../task-definitions/api-worker.json', import.meta.url), 'utf8'));
+    const workerCtx = { kind: 'worker', codePorts: {}, exposed: {} };
+    assert.deepEqual(checkTaskDefinition(td, workerCtx), []);
+    td.containerDefinitions[0].environment = td.containerDefinitions[0].environment.filter((e) => e.name !== 'API_URL');
+    has(checkTaskDefinition(td, workerCtx), 'API_URL must be the api');
 });
 
 test('a secret in plain environment is refused', () => {
@@ -78,4 +93,26 @@ test('a pipeline with stored keys or no CI gate is refused', () => {
 
 test('a literal access key is found', () => {
     has(scanForCredentials('{"k": "AKIAIOSFODNN7EXAMPLE"}', 'x.json'), 'access key id');
+});
+
+test('a database connection without verified TLS is refused', () => {
+    const td = api();
+    const env = td.containerDefinitions[0].environment;
+    env.find((e) => e.name === 'PGSSLMODE').value = 'require';
+    has(checkTaskDefinition(td, ctx), 'RDS needs verify-full');
+    td.containerDefinitions[0].environment = env.filter((e) => !e.name.startsWith('PGSSL'));
+    const errors = checkTaskDefinition(td, ctx);
+    has(errors, 'PGSSLMODE=undefined');
+    has(errors, 'PGSSLROOTCERT must be');
+});
+
+test('the infrastructure template must match the plan', () => {
+    const template = fs.readFileSync(new URL('../../infra/shiphub.yml', import.meta.url), 'utf8');
+    const facts = { logGroups: ['/shiphub/api'], roles: ['shiphub-api-task'], repos: ['shiphub-api'], placeholders: ['API_TARGET_GROUP_ARN'] };
+    assert.deepEqual(checkInfraTemplate(template, facts), []);
+    has(checkInfraTemplate(template, { ...facts, logGroups: ['/shiphub/nope'] }), 'log group /shiphub/nope');
+    has(checkInfraTemplate(template, { ...facts, placeholders: ['NOPE_ARN'] }), 'no output for ${NOPE_ARN}');
+    has(checkInfraTemplate(template.replace('ImageTagMutability: IMMUTABLE', 'ImageTagMutability: MUTABLE'), facts), 'IMMUTABLE');
+    has(checkInfraTemplate(template.replace(/MasterUserPassword: .*/, "MasterUserPassword: 'hunter2hunter2'"), facts), 'MasterUserPassword');
+    has(checkInfraTemplate(template.replace('HealthCheckPath: /health/ready', 'HealthCheckPath: /health/live'), facts), '/health/ready');
 });

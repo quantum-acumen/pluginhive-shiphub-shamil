@@ -27,7 +27,7 @@ export function errorHandler(error, req, res, next) {
         });
     }
 
-    logger.error(error);
+    logger.error("Unhandled request error", { event: "http.error", path: req.path, error });
 
     if (req.carrierCode === "SWIFT_POST") {
         return res.status(500).json({

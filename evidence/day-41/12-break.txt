@@ -1,0 +1,54 @@
+[10:41:30Z] start deploy.sh break-ssm
+
+== Breaking the api: new revision reads /shiphub/prod/api/jwt-secret-TYPO instead of /shiphub/prod/api/jwt-secret
+good: shiphub-api:1   broken: shiphub-api:2
+
+== Watching (the circuit breaker needs a few failed tasks, about 5-10 min)
+  [event] (service api) registered 1 targets in (target-group arn:aws:elasticloadbalancing:ap-southeast-2:<account>:targetgroup/shiphub-api/5458e7b9af688fa0)
+  [event] (service api) (deployment ecs-svc/0302328320745669604) deployment failed: tasks failed to start.
+  [event] (service api) (deployment ecs-svc/0302328320745669604) deployment completed.
+  [event] (service api) has reached a steady state.
+  [event] (service api) has started 1 tasks: (task c4b3319a2d5f4f4ea1c1e4a3e46bd260).
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) was unable to place a task. Reason: ResourceInitializationError: unable to pull secrets or registry auth: execution resource retrieval failed: unable to retrieve secrets from ssm: service call has been retried 1 time(s): invalid ssm parameters: /shiphub/prod/api/jwt-secret-TYPO.
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) has started 1 tasks: (task 48814bac87ba4c27809499d3f324d083).
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) was unable to place a task. Reason: ResourceInitializationError: unable to pull secrets or registry auth: execution resource retrieval failed: unable to retrieve secrets from ssm: service call has been retried 1 time(s): invalid ssm parameters: /shiphub/prod/api/jwt-secret-TYPO.
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) has started 1 tasks: (task 1f8a0ee5b23c4ca4b46a3f9565840141).
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) was unable to place a task. Reason: ResourceInitializationError: unable to pull secrets or registry auth: execution resource retrieval failed: unable to retrieve secrets from ssm: service call has been retried 1 time(s): invalid ssm parameters: /shiphub/prod/api/jwt-secret-TYPO.
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) has started 1 tasks: (task 8afe83b09a1745beb3b0fd816bf0cb74).
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) was unable to place a task. Reason: ResourceInitializationError: unable to pull secrets or registry auth: execution resource retrieval failed: unable to retrieve secrets from ssm: service call has been retried 1 time(s): invalid ssm parameters: /shiphub/prod/api/jwt-secret-TYPO.
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  rollout of shiphub-api:2: IN_PROGRESS
+  [event] (service api) (deployment ecs-svc/6084972547250545633) deployment failed: tasks failed to start.
+  [event] (service api) rolling back to deployment ecs-svc/0302328320745669604.
+  rollout of shiphub-api:2: FAILED
+
+== Why the tasks stopped (ECS > Clusters > shiphub > Tasks > Stopped > Stopped reason)
+STOPPED	TaskFailedToStart	ResourceInitializationError: unable to pull secrets or registry auth: execution resource retrieval failed: unable to retrieve secrets from ssm: service call has been retried 1 time(s): invalid ssm parameters: /shiphub/prod/api/jwt-secret-TYPO
+
+== Primary deployment now
+arn:aws:ecs:ap-southeast-2:<account>:task-definition/shiphub-api:1	IN_PROGRESS	1
+[10:52:32Z] end   deploy.sh break-ssm: ok after 662s (recorded in evidence/day-41/timings.log)

@@ -34,10 +34,8 @@ export function startWebhookWorker({
                 const result = await deliverOneWebhook();
 
                 if (result) {
-                    logger.info("Webhook delivered", {
-                        worker: workerNumber,
-                        eventId: result.eventId
-                    });
+                    // Logged by deliverOneWebhook, inside the webhook's
+                    // correlation scope; go straight to the next one.
                 } else {
                     await sleep(
                         pollIntervalMs,
@@ -48,10 +46,15 @@ export function startWebhookWorker({
             } catch (error) {
                 if (signal.aborted) break;
 
-                logger.error("Webhook delivery failed", {
-                    worker: workerNumber,
-                    error: error.message
-                });
+                // A failed delivery was already logged with its correlation
+                // ID; anything else (e.g. the claim query) is logged here.
+                if (!error.logged) {
+                    logger.error("Webhook worker error", {
+                        event: "webhook.worker.failed",
+                        worker: workerNumber,
+                        error
+                    });
+                }
 
                 try {
                     await sleep(

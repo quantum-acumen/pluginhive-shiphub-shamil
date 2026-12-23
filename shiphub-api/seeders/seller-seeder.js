@@ -12,13 +12,22 @@ const sellers = [
   { name: "Ishaak Ibra", email: "ibnibra@email.com" },
 ];
 
+// The demo password is in Git, so production (the Day 41 demo seed) must
+// supply its own: SEED_SELLER_PASSWORD comes from SSM in that task definition.
+function sellerPassword() {
+    if (process.env.NODE_ENV === "production" && !process.env.SEED_SELLER_PASSWORD) {
+        throw new Error("Set SEED_SELLER_PASSWORD before seeding sellers in production");
+    }
+    return process.env.SEED_SELLER_PASSWORD || DEFAULT_SELLER_PASSWORD;
+}
+
 export async function seedSellers() {
     const client = await pool.connect();
 
     try {
         await client.query("BEGIN");
 
-        const defaultPasswordHash = await hashPassword(DEFAULT_SELLER_PASSWORD);
+        const defaultPasswordHash = await hashPassword(sellerPassword());
         const emails = sellers.map((s) => s.email.toLowerCase().trim());
         const names = sellers.map((s) => s.name);
 

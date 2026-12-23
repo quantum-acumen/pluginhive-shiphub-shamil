@@ -9,6 +9,7 @@ import {
 } from "../tracking/tracking.engine.js";
 
 import { createShipmentFingerprint } from "../../shared/fingerprint.js";
+import { getCorrelationId } from "../../shared/correlation-context.js";
 
 import { generateShippingLabelSvg } from "../../utils/shipping-label.util.js"
 
@@ -39,8 +40,15 @@ export async function createShipmentRecord(input) {
         toPincode,
         weightGrams,
         serviceCode,
-        metadata = {}
+        metadata: inputMetadata = {}
     } = input;
+
+    // Keep the caller's correlation ID with the shipment, so the tracking
+    // and webhook workers can carry it on (it is not part of the fingerprint).
+    const correlationId = getCorrelationId();
+    const metadata = correlationId
+        ? { ...inputMetadata, correlation_id: correlationId }
+        : inputMetadata;
 
     const fingerprint = createShipmentFingerprint({
         carrierCode,

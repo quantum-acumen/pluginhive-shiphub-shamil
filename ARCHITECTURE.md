@@ -52,8 +52,8 @@ flowchart LR
 
 | Part | What it does | Folder |
 | :--- | :--- | :--- |
-| **Order service** | The API the web app talks to. Owns orders, quotes, shipments and labels. | `shiphub-api` (`server.js`) |
-| **Order worker** | Applies carrier events to shipments and orders; pushes live updates. | `shiphub-api` (`worker.js`) |
+| **Order service** | The API the web app talks to. Owns orders, quotes, shipments and labels. | `shiphub-api` (`src/server.js`) |
+| **Order worker** | Applies carrier events to shipments and orders; pushes live updates. | `shiphub-api` (`src/worker.js`) |
 | **Tracking service** | Stores the history of every tracking event. Internal only. | `shiphub-tracking` |
 | **Mock carrier** | A fake carrier with two APIs, standing in for real ones like DHL. | `shiphub-carrier` |
 | **Web app** | The React site for admins and sellers. | `shiphub-web` |
@@ -83,6 +83,38 @@ only slower or with simpler search.
 | Rate and tracking cache | Redis | Order service (optional, rebuildable) |
 | Search index `orders` | OpenSearch | Order service (optional, rebuildable) |
 | Tracking history | PostgreSQL `shiphub_tracking` | Tracking service |
+
+### API code layout
+
+The Order service (`shiphub-api/src`) is split by feature, not by layer. Each
+module holds its own routes, resolvers, services, repositories and schema.
+
+```
+src/
+├── app.js  server.js  worker.js  instrumentation.js   entry points
+├── core/       infrastructure: config, clients, errors, logging, metrics, security
+├── modules/    auth, health, items, orders, carriers, shipments, sellers
+├── graphql/    joins each module's schema and resolvers into one schema
+├── routes/     /internal routes behind the service key
+└── sockets/    registers each module's socket handlers
+```
+
+| Module | Owns | Uses |
+| :--- | :--- | :--- |
+| `auth` | Login, tokens, refresh sessions, the `authenticate` middleware | |
+| `health` | `/health` checks of PostgreSQL, MongoDB, SQS, Redis | |
+| `items` | The product catalog | |
+| `orders` | Orders, order-item statuses, `order_status_view`, order search, live item updates | `items` |
+| `carriers` | Carrier adapters and circuit breakers, carrier statuses, webhook signatures and formats, rates, quotes | `orders` |
+| `shipments` | Label purchase, carrier webhooks, tracking, the tracking-result worker, shipment search, labels | `carriers`, `orders` |
+| `sellers` | Seller profiles, the seller dashboard and search | `orders`, `shipments` |
+
+Three rules keep the modules apart, and `npm run lint` enforces them:
+
+1. A module is used only through its `index.js`. Other files are private.
+2. `core/` never imports a module. What it needs (the socket auth, for example)
+   is passed in by `server.js`.
+3. Modules never import the entry files, `graphql/`, `routes/` or `sockets/`.
 
 ---
 
@@ -273,9 +305,9 @@ flowchart LR
 
 | | How |
 | :--- | :--- |
-| Passwords | **scrypt** (N 16384, r 8, p 1) with a random 16-byte salt per user; 12 to 256 characters; compared with `timingSafeEqual` (`lib/password.js`) |
+| Passwords | **scrypt** (N 16384, r 8, p 1) with a random 16-byte salt per user; 12 to 256 characters; compared with `timingSafeEqual` (`core/security/password.js`) |
 | Login transport | The browser encrypts the password with the server's RSA public key, on top of HTTPS |
-| Access token | JWT **HS256**, 90 s by default. Algorithm pinned (`alg: none` is refused); issuer, audience and expiry checked (`lib/jwt.js`) |
+| Access token | JWT **HS256**, 90 s by default. Algorithm pinned (`alg: none` is refused); issuer, audience and expiry checked (`core/security/jwt.js`) |
 | Refresh token | `HttpOnly`, `SameSite=Strict` cookie on `Path=/api/auth`; stored **hashed** in PostgreSQL |
 | Rotation | A refresh token works once; each refresh issues a new one |
 | Reuse detection | An already-used refresh token presented again **revokes the whole session family** |
@@ -329,7 +361,7 @@ signature = HMAC-SHA256(secret_of_that_carrier, timestamp + "." + rawBody)
 | `/graphql` | 120 per min | seller, else IP |
 | `/webhooks` | 300 per min | IP |
 
-Response headers (`security/web-security.js`):
+Response headers (`core/security/web-security.js`):
 
 - `Content-Security-Policy: default-src 'none'`
 - `X-Frame-Options: DENY`

@@ -38,9 +38,7 @@ async function shutdown(signal) {
 
         process.exitCode = 0;
     } catch (error) {
-        logger.error("Worker shutdown failed", {
-            error: error.message
-        });
+        logger.error("Worker shutdown failed", { error });
 
         process.exitCode = 1;
     }
@@ -65,9 +63,7 @@ async function main() {
 }
 
 main().catch(async (error) => {
-    logger.error("Worker startup failed", {
-        error: error.message
-    });
+    logger.error("Worker startup failed", { event: "service.start.failed", error });
 
     await disconnectFromPostgres().catch(() => {});
 

@@ -27,9 +27,7 @@ async function shutdown(signal) {
 
         process.exitCode = 0;
     } catch (error) {
-        logger.error("API shutdown failed", {
-            error: error.message
-        });
+        logger.error("API shutdown failed", { error });
 
         process.exitCode = 1;
     }
@@ -50,9 +48,7 @@ async function main() {
 }
 
 main().catch(async (error) => {
-    logger.error("Carrier API startup failed", {
-        error: error.message
-    });
+    logger.error("Carrier API startup failed", { event: "service.start.failed", error });
 
     await disconnectFromPostgres().catch(() => {});
 
