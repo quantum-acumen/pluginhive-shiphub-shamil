@@ -24,6 +24,14 @@ What Day 42 adds to Day 41:
 - **One dashboard as code** (`shiphub` in `infra/shiphub.yml`): the front door,
   each service's CPU, memory and healthy tasks, the business totals, the
   queues and DLQs, the alarms and the latest error lines.
+  - *Changed after review:* the healthy-task widget showed ALB
+    `HealthyHostCount` for the api and the collector's `up` for the other
+    services, and `up` is not a task count. The stack's `shiphub-healthy-tasks`
+    Lambda now publishes, every minute, the number of tasks ECS reports
+    HEALTHY and the desired count per service (`ShipHub/ECS`). The widget
+    shows all six, plus *tasks missing*. carrier-worker gained the container
+    health check it lacked, without which ECS reports `UNKNOWN`
+    (`deploy/cloudwatch-metrics.md`, "Healthy tasks per service").
 - **`verify.sh all`** checks levels 1–4 (`deploy/verification-levels.md`). It
   prints the first failure and exits 1.
 - **`break.sh`** runs the three deliberate failures and their fixes
@@ -177,7 +185,9 @@ call, or retry, before you declare the fix broken.
 Telemetry for the session, from `deploy/cloudwatch-metrics.md`: about 21
 custom metrics for a few hours, 3 alarms, 1 dashboard, and X-Ray within the
 free tier. About $0.07 for the lab; $14.40/month worst case if it ran for a
-month. The rest is the Day 41 stack (ALB, RDS, 6 Fargate tasks), billed for about 3 h 31 min (09:13 to 12:44).
+month. The healthy-task counts added after review bring this to 33 metrics
+on a healthy run (about $0.11 for a lab day, $18.00/month worst case), plus
+one `PutMetricData` call a minute (about $0.015 a day). The rest is the Day 41 stack (ALB, RDS, 6 Fargate tasks), billed for about 3 h 31 min (09:13 to 12:44).
 
 Budget: `My Monthly Cost Budget` (US$1.00, alert on actual cost). Month to
 date it shows **US$4.33 (433%)**, and AWS emailed the alert when a day passed

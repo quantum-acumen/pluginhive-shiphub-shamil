@@ -24,15 +24,17 @@ AWS sent the alert email (`budget.png`, `budget-alert-email.png`). The account I
   - EMF, namespace `ShipHub`, from an allow-list;
   - dimensions limited to `service`, `status`, `carrier` and `outcome`, never
     a route, user or ID;
-  - about 21 metrics on a healthy run, 48 worst case: $0.07 for the lab,
-    $14.40/month worst case (`deploy/cloudwatch-metrics.md`);
+  - about 21 metrics on the Day 42 run. With the healthy-task counts added
+    after review: 33 on a healthy run, 60 worst case, about $0.11 for a lab
+    day and $18.00/month worst case (`deploy/cloudwatch-metrics.md`);
   - `/metrics` still returns 404 through the ALB (level 2 `internal`).
 - **Permissions on the task role,** not the execution role: the managed
   policy `shiphub-telemetry` grants X-Ray, plus `logs:PutLogEvents` on
   `/shiphub/metrics` only.
 - **One dashboard as code** (`shiphub` in `infra/shiphub.yml`):
   - the front door;
-  - CPU, memory and healthy tasks per service;
+  - CPU, memory and the ECS healthy-task count per service (changed after
+    review, see below);
   - the business totals;
   - the queues and DLQs;
   - the alarms and the latest error lines.
@@ -115,6 +117,59 @@ PostgreSQL → SQS → api-worker (`shiphub-queue process`) and tracking-worker
 During the breaks: the error lines from break 1
 (`dashboard-5-break1-errors.png`), and `shiphub-telemetry-missing` in ALARM
 during break 3 (`dashboard-6-break3-alarm.png`).
+
+These screenshots were taken before the review fix below. Their "Healthy
+tasks" widget is the old one: ALB `HealthyHostCount` for the api and the
+collector's `up` for the other five services.
+
+## Review fix: the ECS healthy-task count for every service
+
+**Review comment:** the dashboard showed ALB `HealthyHostCount` only for the
+api; the other services used the collector's `up` metric, which is not the
+ECS healthy-task count.
+
+**Why it needed code:** AWS has no ready-made metric for a service's healthy
+tasks:
+- ALB `HealthyHostCount` exists only for a target group, and the api is the
+  only service behind the ALB;
+- `AWS/ECS` `LiveTaskCount` and Container Insights `RunningTaskCount` count
+  tasks by lifecycle state, so a task failing its health check still counts
+  until ECS replaces it;
+- `up` only says that the collector could read its app's `/metrics`.
+
+**The change** (commit `2812773`):
+- **Lambda `shiphub-healthy-tasks`** (in `infra/shiphub.yml`, run every minute
+  by an EventBridge schedule). For each of the six services it counts the
+  tasks ECS reports as `healthStatus: HEALTHY` (every essential container
+  passing its health check). It publishes `ShipHub/ECS` `HealthyTaskCount`
+  and `DesiredTaskCount` per `ServiceName`; a missing service publishes 0
+  healthy, so it shows as down, not as a gap.
+- **Its permissions:** `ecs:DescribeServices` and `ecs:DescribeTasks` on the
+  `shiphub` cluster only, `ecs:ListTasks` with the cluster as a condition, and
+  `cloudwatch:PutMetricData` for the `ShipHub/ECS` namespace only.
+- **The dashboard widget** "Healthy tasks per service (ECS health status)"
+  shows the six healthy counts plus a red line, *tasks missing* (desired −
+  healthy over all six services), which is 0 when everything is healthy.
+  `up` stays in the `shiphub-telemetry-missing` alarm, which is what it
+  measures; ALB `HealthyHostCount` stays in the
+  `shiphub-api-no-healthy-target` alarm.
+- **carrier-worker had no container health check,** so ECS reported its
+  health as `UNKNOWN` and it could never count as healthy. It now checks its
+  metrics port (9464), like the other workers, and `deploy:check` refuses a
+  worker without a health check (new test, 29 in total).
+- **Teardown proof:** `verify.sh nothing-left` also checks that no
+  `shiphub-*` Lambda function or EventBridge rule is left.
+- **Cost:** 12 custom metrics and one `PutMetricData` call a minute, about
+  US$0.02 a day while the stack exists; the Lambda stays in the free tier.
+
+**Checked offline:**
+- `aws cloudformation validate-template` passes, and the dashboard JSON
+  parses;
+- the Lambda's code, run against stubbed ECS answers, counted a HEALTHY task
+  and did not count an UNHEALTHY task or a task with no health check
+  (`UNKNOWN`);
+- `deploy:check` and its 29 tests pass;
+- `nothing-left` prints PASS on the two new lines.
 
 ## The three breaks and their failure messages
 
@@ -208,7 +263,8 @@ All of them are in the runbook, with the evidence kept (`first-run/`,
 | Verification levels 1–4 | `05`–`09`, `14-telemetry.txt`, `15-post-deploy.txt` |
 | Honesty runs | `honesty-logs/`, `honesty-traces/`, `honesty-metrics/` |
 | X-Ray trace | `xray-trace.png`, `xray-trace-tracking-query.png` |
-| Dashboard | `dashboard-1`…`dashboard-6` |
+| Dashboard | `dashboard-1`…`dashboard-6` (before the review fix) |
+| Healthy-task count per service (review fix) | `infra/shiphub.yml` (`HealthyTasks*`, dashboard), `deploy/cloudwatch-metrics.md` |
 | Alarms | `alarms.png`, `dashboard-6-break3-alarm.png` |
 | Breaks: output, fix, timing | `break-1/`, `break-2/`, `break-3/` |
 | Same-day teardown | `13-teardown.txt`, `timings.log`, `stack-deleted-same-day.png` (created 14:34:56, deleted 18:12:28 IST; drift `IN_SYNC`) |
@@ -220,7 +276,7 @@ All of them are in the runbook, with the evidence kept (`first-run/`,
 
 ```sh
 npm run lint
-npm run deploy:check && npm run deploy:check:test   # plan check + 28 tests (telemetry checker included)
+npm run deploy:check && npm run deploy:check:test   # plan check + 29 tests (telemetry checker included)
 (cd shiphub-api && npm test); (cd shiphub-tracking && npm test); (cd shiphub-carrier && npm test)
 ```
 
