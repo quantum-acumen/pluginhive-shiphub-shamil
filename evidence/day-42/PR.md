@@ -6,7 +6,8 @@ ShipHub was deployed again from infrastructure code on 2026-12-23. It was
 verified at four levels, broken three times on purpose, and torn down the
 same day: the stack existed for **3 h 39 min**, from 09:04:56Z to 12:44:11Z.
 `verify.sh nothing-left` prints PASS on every line. The Budget alert stays in
-place. The account ID is masked in all evidence (`<account>`).
+place, and it fired: month to date is US$4.33 against the US$1.00 budget, and
+AWS sent the alert email (`budget.png`, `budget-alert-email.png`). The account ID is masked in all evidence (`<account>`).
 
 - **Verification levels written first:** `deploy/verification-levels.md`
   (1 deploy status, 2 health, 3 the critical journey, 4 telemetry), each with
@@ -210,7 +211,8 @@ All of them are in the runbook, with the evidence kept (`first-run/`,
 | Dashboard | `dashboard-1`…`dashboard-6` |
 | Alarms | `alarms.png`, `dashboard-6-break3-alarm.png` |
 | Breaks: output, fix, timing | `break-1/`, `break-2/`, `break-3/` |
-| Same-day teardown | `13-teardown.txt`, `timings.log` |
+| Same-day teardown | `13-teardown.txt`, `timings.log`, `stack-deleted-same-day.png` (created 14:34:56, deleted 18:12:28 IST; drift `IN_SYNC`) |
+| Budget alert kept and working | `budget.png` (US$4.33 used of the US$1.00 monthly budget), `budget-alert-email.png` (the email AWS sent when a day passed $1) |
 | Local Jaeger and Prometheus | `local/journey.txt`, `local/jaeger-prometheus.txt` |
 | Runbook | `runbook.md` |
 

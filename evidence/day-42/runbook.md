@@ -179,6 +179,11 @@ custom metrics for a few hours, 3 alarms, 1 dashboard, and X-Ray within the
 free tier. About $0.07 for the lab; $14.40/month worst case if it ran for a
 month. The rest is the Day 41 stack (ALB, RDS, 6 Fargate tasks), billed for about 3 h 31 min (09:13 to 12:44).
 
+Budget: `My Monthly Cost Budget` (US$1.00, alert on actual cost). Month to
+date it shows **US$4.33 (433%)**, and AWS emailed the alert when a day passed
+$1 (`budget.png`, `budget-alert-email.png`, account ID masked). The alert
+works; the US$1 amount is a tripwire, not the expected spend.
+
 ## Teardown proof (`13-teardown.txt`)
 
 `verify.sh nothing-left` at 12:45:07Z printed PASS for all 11 lines:
