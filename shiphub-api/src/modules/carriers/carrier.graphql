@@ -1,0 +1,87 @@
+# Carrier enums
+
+enum CarrierCode {
+    MOCK_EXPRESS
+    SWIFT_POST
+}
+
+# Result of turning a carrier on or off for all sellers.
+type CarrierSetting {
+    code: CarrierCode!
+    name: String!
+    enabled: Boolean!
+    # Cached rate entries (rates:v1:<carrier>:*) removed by this change.
+    invalidatedRateKeys: Int!
+}
+
+enum CarrierOperationStatus {
+    SUCCESS
+    FAILED
+    TIMEOUT
+    CIRCUIT_OPEN
+}
+
+input ShippingRateInput {
+    itemId: ID!
+}
+
+# Rate shopping
+
+type CarrierRate {
+    quoteId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String!
+
+    service: String!
+    serviceName: String
+
+    pricePaise: Int!
+    currency: String!
+
+    minDays: Int
+    maxDays: Int
+
+    expiresAt: String
+}
+
+type CarrierOperationError {
+    code: String!
+    message: String!
+    retryable: Boolean!
+}
+
+type CarrierRateResult {
+    carrier: CarrierCode!
+    status: CarrierOperationStatus!
+
+    responseTimeMs: Int
+
+    rates: [CarrierRate!]!
+
+    # error: CarrierOperationError
+}
+
+type ShippingRateSearch {
+    # searchId: ID!
+
+    itemId: ID!
+
+    results: [CarrierRateResult!]!
+
+    totalQuotes: Int!
+    successfulCarriers: Int!
+    failedCarriers: Int!
+
+    completedAt: String!
+}
+
+extend type Mutation {
+    # ADMIN only. Enables or disables a carrier for every seller and clears
+    # its cached rates.
+    setCarrierEnabled(carrierCode: CarrierCode!, enabled: Boolean!): CarrierSetting!
+
+    getShippingRates(
+        input: ShippingRateInput!
+    ): ShippingRateSearch!
+}

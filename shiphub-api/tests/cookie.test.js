@@ -1,7 +1,7 @@
 // Logout must delete the refresh cookie: same name and Path as when it was set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setRefreshCookie, clearRefreshCookie, REFRESH_COOKIE_PATH } from '../lib/cookie.js';
+import { setRefreshCookie, clearRefreshCookie, REFRESH_COOKIE_PATH } from '../src/core/http/cookie.js';
 
 function captured(fn) {
     const headers = [];

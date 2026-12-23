@@ -14,19 +14,19 @@ const orderShipment = {
     ],
 };
 
-mock.module('../repositories/shipment.repository.js', {
+mock.module('../src/modules/shipments/shipment.repository.js', {
     namedExports: {
         getShipmentById: async () => ({ ...orderShipment }),
         findShipmentByIdForSeller: async () => ({ ...orderShipment }),
         updateShipmentTracking: async () => null,
     },
 });
-mock.module('../services/shipment-item-sync.service.js', {
+mock.module('../src/modules/shipments/shipment-item-sync.service.js', {
     namedExports: { syncItemFromShipment: async () => {} },
 });
 
-const { fetchTrackingHistory, TrackingServiceError } = await import('../integrations/tracking-service.js');
-const { getShipmentTracking, HISTORY_SOURCE } = await import('../services/carrier-tracking.service.js');
+const { fetchTrackingHistory, TrackingServiceError } = await import('../src/modules/shipments/tracking/tracking-service.client.js');
+const { getShipmentTracking, HISTORY_SOURCE } = await import('../src/modules/shipments/tracking/carrier-tracking.service.js');
 
 function jsonResponse(status, body) {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import {
     ensurePostgresDatabaseExists,
     postgresPool,
-} from '../config/postgres.js';
+} from '../src/core/config/postgres.js';
 
-import { logger } from '../lib/logger.js';
-import { config } from '../config/config.js';
+import { logger } from '../src/core/observability/logger.js';
+import { config } from '../src/core/config/config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(__dirname, '../migrations');

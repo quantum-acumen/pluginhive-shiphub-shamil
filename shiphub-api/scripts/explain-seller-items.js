@@ -6,9 +6,9 @@
 //   docker compose exec -T -e LOG_LEVEL=warn api node scripts/explain-seller-items.js > evidence/seller-items-explain.txt
 //
 // Drops and rebuilds the order_status_view indexes: dev/test stack only.
-import { connectToMongoDb, disconnectFromMongodb } from '../config/mongodb.js';
-import { OrderStatusView } from '../models/read-models/orderStatusView.model.js';
-import { buildSellerItemsQuery } from '../models/read-models/orderStatusView.queries.js';
+import { connectToMongoDb, disconnectFromMongodb } from '../src/core/config/mongodb.js';
+import { OrderStatusView } from '../src/modules/orders/read-model/orderStatusView.model.js';
+import { buildSellerItemsQuery } from '../src/modules/orders/read-model/orderStatusView.queries.js';
 
 const SELLER = process.env.SELLER_ID ?? '2';
 const LIMIT = 20;

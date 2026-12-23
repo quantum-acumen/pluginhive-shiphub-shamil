@@ -20,8 +20,8 @@
       "command": [
         "node",
         "--import",
-        "./instrumentation.js",
-        "worker.js"
+        "./src/instrumentation.js",
+        "src/worker.js"
       ],
       "environment": [
         {

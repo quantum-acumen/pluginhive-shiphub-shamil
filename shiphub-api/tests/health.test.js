@@ -1,7 +1,7 @@
 // Liveness and readiness (iteration-8 review, must-fix 1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHealth } from '../lib/health.js';
+import { createHealth } from '../src/core/observability/health.js';
 
 const up = async () => {};
 const down = async () => { throw new Error('connection refused'); };

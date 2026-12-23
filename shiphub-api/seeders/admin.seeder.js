@@ -1,6 +1,6 @@
-import { postgresPool as pool } from "../config/postgres.js";
-import { hashPassword } from "../lib/password.js";
-import { logger } from "../lib/logger.js";
+import { postgresPool as pool } from "../src/core/config/postgres.js";
+import { hashPassword } from "../src/core/security/password.js";
+import { logger } from "../src/core/observability/logger.js";
 
 const DEFAULT_ADMIN_EMAIL = "admin@shiphub.com";
 const DEFAULT_ADMIN_PASSWORD = "password123@admin";

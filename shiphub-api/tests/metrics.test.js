@@ -13,7 +13,7 @@ const {
     registerQueueDepth,
     startMetricsServer,
     recordWebhookProcessing,
-} = await import('../lib/metrics.js');
+} = await import('../src/core/observability/metrics.js');
 
 initMetrics('test-service');
 
@@ -137,9 +137,9 @@ test('worker metrics server serves Prometheus text on /metrics only', async () =
 });
 
 test('order failures split into rejected (4xx) and failed (everything else)', async () => {
-    const { orderFailureOutcome } = await import('../lib/metrics.js');
-    const { validationError } = await import('../errors/app.errors.js');
-    const { HttpError } = await import('../lib/http-error.js');
+    const { orderFailureOutcome } = await import('../src/core/observability/metrics.js');
+    const { validationError } = await import('../src/core/errors/app.errors.js');
+    const { HttpError } = await import('../src/core/errors/http-error.js');
 
     assert.equal(orderFailureOutcome(validationError('customer is required')), 'rejected');
     assert.equal(orderFailureOutcome(new HttpError(409, 'in progress')), 'rejected');
@@ -148,7 +148,7 @@ test('order failures split into rejected (4xx) and failed (everything else)', as
 });
 
 test('search index writes record latency from the Postgres write, and failures without latency', async () => {
-    const { recordSearchIndexWrite } = await import('../lib/metrics.js');
+    const { recordSearchIndexWrite } = await import('../src/core/observability/metrics.js');
     const writtenAt = new Date(Date.now() - 200).toISOString();
 
     recordSearchIndexWrite('orders', 'create', 'success', writtenAt);

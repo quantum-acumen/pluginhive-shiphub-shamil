@@ -9,7 +9,7 @@ const SWIFT_SECRET = 'swift-post-test-secret-9876543210ab';
 process.env.MOCK_EXPRESS_WEBHOOK_SECRET = MOCK_SECRET;
 process.env.SWIFT_POST_WEBHOOK_SECRET = SWIFT_SECRET;
 await import('./helpers/test-env.js');
-const { verifyCarrierSignature } = await import('../middleware/verify-carrier-signature.js');
+const { verifyCarrierSignature } = await import('../src/modules/carriers/verify-carrier-signature.middleware.js');
 
 function call(body, secret) {
     const rawBody = Buffer.from(JSON.stringify(body));

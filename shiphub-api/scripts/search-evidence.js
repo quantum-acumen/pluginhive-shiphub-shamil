@@ -11,15 +11,15 @@
 // 3. fallback: the same requests with OpenSearch unreachable
 // 4. indexing latency: orders placed through the API, time until searchable,
 //    and the shiphub_search_index_latency_seconds metric
-import { config } from '../config/config.js';
-import { connectToMongoDb, disconnectFromMongodb } from '../config/mongodb.js';
-import { postgresPool } from '../config/postgres.js';
-import { signJwt } from '../lib/jwt.js';
-import { ORDERS_INDEX, ORDERS_MAPPING, isSearchEnabled, osRequest } from '../lib/opensearch.js';
-import { OrderStatusView } from '../models/read-models/orderStatusView.model.js';
-import { buildSellerItemsQuery } from '../models/read-models/orderStatusView.queries.js';
-import { buildOrderSearch, searchOrders } from '../services/order-search.service.js';
-import { getSellerItems, normalizeSellerItemFilters } from '../services/seller.service.js';
+import { config } from '../src/core/config/config.js';
+import { connectToMongoDb, disconnectFromMongodb } from '../src/core/config/mongodb.js';
+import { postgresPool } from '../src/core/config/postgres.js';
+import { signJwt } from '../src/core/security/jwt.js';
+import { ORDERS_INDEX, ORDERS_MAPPING, isSearchEnabled, osRequest } from '../src/core/clients/opensearch.js';
+import { OrderStatusView } from '../src/modules/orders/read-model/orderStatusView.model.js';
+import { buildSellerItemsQuery } from '../src/modules/orders/read-model/orderStatusView.queries.js';
+import { buildOrderSearch, searchOrders } from '../src/modules/orders/search/order-search.service.js';
+import { getSellerItems, normalizeSellerItemFilters } from '../src/modules/sellers/seller.service.js';
 
 if (!isSearchEnabled()) {
     console.log('OPENSEARCH_URL not set: nothing to show');

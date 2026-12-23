@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fail, ok } from '../lib/validation.js';
-import { validateNewOrder } from '../validators/order.validator.js';
+import { fail, ok } from '../src/core/http/validation.js';
+import { validateNewOrder } from '../src/modules/orders/order.validator.js';
 
 const items = (n) => Array.from({ length: n }, (_, i) => ({ item_id: `ITEM-${i + 1}` }));
 const valid = (overrides = {}) => ({

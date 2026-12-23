@@ -1,9 +1,9 @@
 
-import { connectToMongoDb } from '../config/mongodb.js';
-import { postgresPool as pool } from '../config/postgres.js';
-import { Order } from '../models/mongoose-models/order-model.js';
-import { Counter } from '../models/mongoose-models/counter-model.js'
-import { logger } from '../lib/logger.js';
+import { connectToMongoDb } from '../src/core/config/mongodb.js';
+import { postgresPool as pool } from '../src/core/config/postgres.js';
+import { Order } from '../src/modules/orders/models/order.model.js';
+import { Counter } from '../src/modules/orders/models/counter.model.js'
+import { logger } from '../src/core/observability/logger.js';
 
 const TOTAL_ORDERS = 5000;
 const BATCH_SIZE = 1000;

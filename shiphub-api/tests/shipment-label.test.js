@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import './helpers/test-env.js';
 
 const sent = [];
-mock.module('../config/s3.js', {
+mock.module('../src/core/config/s3.js', {
     namedExports: {
         s3Client: { send: async (command) => { sent.push(command.input); return {}; } },
         shipmentLabelsBucket: 'labels-bucket',
     },
 });
 
-const { uploadShipmentLabel, uploadShipmentManifest, labelKey, manifestKey } = await import('../utils/shipment-label.util.js');
+const { uploadShipmentLabel, uploadShipmentManifest, labelKey, manifestKey } = await import('../src/modules/shipments/labels/shipment-label.util.js');
 
 const SHIPMENT_ID = '0b9f6c1e-4a7d-4c1b-9a3e-2f5d8e7c6b10';
 

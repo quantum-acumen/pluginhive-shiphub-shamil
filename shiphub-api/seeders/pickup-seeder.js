@@ -1,5 +1,5 @@
-import { postgresPool as pool } from "../config/postgres.js";
-import { logger } from "../lib/logger.js";
+import { postgresPool as pool } from "../src/core/config/postgres.js";
+import { logger } from "../src/core/observability/logger.js";
 
 const label = [
   'shop', 'warehouse', 'shop', 'warehouse',

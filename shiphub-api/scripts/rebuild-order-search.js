@@ -4,12 +4,12 @@
 //   ShipmentStatusChanged from every shipment in Postgres
 // Same merge as live events (newest status wins), so it is safe to run again
 // and never overwrites fresher data.
-import { connectToMongoDb, disconnectFromMongodb } from '../config/mongodb.js';
-import { connectToPostgres, disconnectFromPostgres, postgresPool } from '../config/postgres.js';
-import { Order } from '../models/mongoose-models/order-model.js';
-import { mapShipmentStatusToItemStatus } from '../constants/item-status.js';
-import { ensureOrdersIndex, isSearchEnabled, osRequest } from '../lib/opensearch.js';
-import { indexOrderEvent } from '../services/order-search.service.js';
+import { connectToMongoDb, disconnectFromMongodb } from '../src/core/config/mongodb.js';
+import { connectToPostgres, disconnectFromPostgres, postgresPool } from '../src/core/config/postgres.js';
+import { Order } from '../src/modules/orders/models/order.model.js';
+import { mapShipmentStatusToItemStatus } from '../src/modules/orders/item-status.js';
+import { ensureOrdersIndex, isSearchEnabled, osRequest } from '../src/core/clients/opensearch.js';
+import { indexOrderEvent } from '../src/modules/orders/search/order-search.service.js';
 
 if (!isSearchEnabled()) {
     console.log('OPENSEARCH_URL not set: skipping order search rebuild');

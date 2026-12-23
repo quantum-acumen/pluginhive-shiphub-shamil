@@ -1,6 +1,6 @@
 /**
  * Liveness and readiness checks. Documented in docs/architecture/health.md.
- * shiphub-tracking has the same file at src/lib/health.js (keep the two in step).
+ * shiphub-api has the same file at src/core/observability/health.js (keep the two in step).
  *
  * - Liveness  (GET /health/live):  the process is up and the event loop answers.
  *   Never touches a dependency, so a database outage does not get the

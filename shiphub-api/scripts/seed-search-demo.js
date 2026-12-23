@@ -15,11 +15,11 @@
 //
 //   docker compose exec -T api node scripts/seed-search-demo.js            # add (skips if present)
 //   docker compose exec -T api node scripts/seed-search-demo.js --remove   # take them out again
-import { connectToMongoDb, disconnectFromMongodb } from '../config/mongodb.js';
-import { connectToPostgres, disconnectFromPostgres, postgresPool } from '../config/postgres.js';
-import { Order } from '../models/mongoose-models/order-model.js';
-import { OrderStatusView } from '../models/read-models/orderStatusView.model.js';
-import { ORDERS_INDEX, ensureOrdersIndex, isSearchEnabled, osRequest } from '../lib/opensearch.js';
+import { connectToMongoDb, disconnectFromMongodb } from '../src/core/config/mongodb.js';
+import { connectToPostgres, disconnectFromPostgres, postgresPool } from '../src/core/config/postgres.js';
+import { Order } from '../src/modules/orders/models/order.model.js';
+import { OrderStatusView } from '../src/modules/orders/read-model/orderStatusView.model.js';
+import { ORDERS_INDEX, ensureOrdersIndex, isSearchEnabled, osRequest } from '../src/core/clients/opensearch.js';
 
 const TOTAL = Number(process.env.DEMO_ORDERS ?? 15000);
 const BATCH = 1000;

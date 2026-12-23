@@ -1,0 +1,18 @@
+type CatlogItem {
+    item_id: String
+
+    seller_id: String
+
+    pickup_id: String
+
+    seller_name: Seller
+
+    name: String!
+
+    # Non-null because the OrderItem  has type field is NOT NULL.
+    type: String!
+}
+
+extend type Query {
+    catalogItems(search: String, limit: Int): [CatlogItem]!
+}

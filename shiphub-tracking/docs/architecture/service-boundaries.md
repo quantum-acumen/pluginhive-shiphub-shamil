@@ -41,7 +41,7 @@ would make the history query fail whenever the Tracking Service is down.
 - Browser -> Order service -> GraphQL `shipmentTracking(shipmentId)`.
 - Order -> Tracking: synchronous HTTP **read** for that query only.
   `shiphub-api` calls `GET http://tracking-api:3001/internal/v1/shipments/:shipmentId/tracking`
-  (`shiphub-api/integrations/tracking-service.js`) with `x-internal-key` and
+  (`shiphub-api/src/modules/shipments/tracking/tracking-service.client.js`) with `x-internal-key` and
   `x-correlation-id`, and a timeout of `TRACKING_SERVICE_TIMEOUT_MS` (default 1500 ms).
   - Shipment status, carrier and tracking number still come from the Order
     service, which is the source of truth for the shipment.

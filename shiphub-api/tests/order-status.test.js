@@ -4,7 +4,7 @@ import './helpers/test-env.js';
 
 const docs = new Map();
 
-mock.module('../models/read-models/orderStatusView.model.js', {
+mock.module('../src/modules/orders/read-model/orderStatusView.model.js', {
     namedExports: {
         OrderStatusView: {
             async updateOne(filter, update, opts = {}) {
@@ -43,7 +43,7 @@ mock.module('../models/read-models/orderStatusView.model.js', {
     },
 });
 
-const { project } = await import('../models/read-models/orderStatusViewProjector.js');
+const { project } = await import('../src/modules/orders/read-model/orderStatusViewProjector.js');
 
 const created = { type: 'OrderCreated', occurredAt: '2026-12-14T10:00:00Z', orderId: 'ORD-1', customer: 'Asha',
     items: [{ itemId: 'ORD-1-1', sellerId: '7', name: 'Mug', status: 'PENDING' }] };

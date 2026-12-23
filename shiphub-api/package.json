@@ -1,14 +1,14 @@
 {
   "name": "shiphub-api",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "src/server.js",
   "scripts": {
-    "worker": "node --import ./instrumentation.js worker.js",
+    "worker": "node --import ./src/instrumentation.js src/worker.js",
     "lint": "eslint .",
     "test": "node --experimental-test-module-mocks --test \"tests/**/*.test.js\"",
     "test:e2e": "node --env-file=./env/.env.e2e --test \"tests/e2e/*.e2e.test.mjs\"",
-    "start": "NODE_ENV=production node --import ./instrumentation.js server.js",
-    "dev": "nodemon -L -e js,mjs,json,graphql --exec \"node --import ./instrumentation.js\" server.js",
+    "start": "NODE_ENV=production node --import ./src/instrumentation.js src/server.js",
+    "dev": "nodemon -L -e js,mjs,json,graphql --exec \"node --import ./src/instrumentation.js\" src/server.js",
     "boundary:evidence": "node scripts/generate-boundary-evidence.js",
     "docker:check": "docker build --check .",
     "check": "npm run lint && npm shiphub-test && npm run docker:check",

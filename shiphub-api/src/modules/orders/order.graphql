@@ -1,0 +1,121 @@
+enum OrderStatus {
+    Pending
+    Processing
+    Shipped
+    Delivered
+    Cancelled
+}
+
+enum Priority {
+    low
+    normal
+    high
+}
+
+# An order returned by the shippedOrders relationship.
+type Order {
+    # Non-null because every persisted order has an identifier.
+    id: ID!
+
+    # Non-null because every order requires a customer.
+    customer: String!
+
+    # Non-null because every order has a calculated status.
+    status: String!
+
+    # Non-null because priority has a default value.
+    priority: Priority!
+
+    channel: String
+
+    items: [OrderItem]
+
+    createdAt: String
+
+    updatedAt: String
+}
+
+type PickupAdress {
+    id: String
+    label: String
+    seller_id: String
+    city: String
+    address: String
+    pincode: String
+}
+
+type OrderItem {
+    item_id: String
+
+    sellerId: Int
+
+    seller: Seller
+
+    pickUpAdress: PickupAdress
+
+    # Non-null because the OrderItem  has customer field is NOT NULL.
+    customer: String!
+
+    # Non-null because the OrderItem  belongs to an order.
+    orderId: String!
+
+    # Non-null because the OrderItem  belongs to an order and it order has status.
+    orderStatus: String!
+
+    # Non-null because the OrderItem  has name field is NOT NULL.
+    name: String!
+
+    # Non-null because the OrderItem  has status field is NOT NULL.
+    status: String!
+
+    # Non-null because the OrderItem  has type field is NOT NULL.
+    type: String!
+}
+
+type ItemStatusCount {
+    status: String!
+    count: Int!
+}
+
+type OrderPage {
+    # The page always contains a data array, even when empty.
+    data: [Order!]!
+
+    # Items per status across ALL orders matching the filters (not just this page).
+    itemStatusCounts: [ItemStatusCount!]!
+
+    # The page always contains page info
+    pageInfo: PageInfo!
+}
+
+input OrderItemInput {
+  item_id: String!
+}
+
+input CreateOrderInput {
+  customer: String!
+  priority: Priority!
+  items: [OrderItemInput!]!
+  note: String
+}
+
+extend type Query {
+    # Non-null because the resolver always returns an OrderPage.
+    orders(page: Int = 1, limit: Int = 20, status: String, priority: Priority, search: String): OrderPage!
+
+    order(id: String!): Order!
+
+    # Non-null because the resolver always returns an OrderPage.
+    shippedOrders(page: Int = 1, limit: Int = 20): OrderPage
+}
+
+extend type Mutation {
+    # Both arguments are non-null because an order ID and target status
+    # are necessary to perform the update.
+    updateOrderStatus(
+        id: ID!
+        status: OrderStatus!
+    ): Order!
+
+    createOrder(input: CreateOrderInput ): Order!
+}

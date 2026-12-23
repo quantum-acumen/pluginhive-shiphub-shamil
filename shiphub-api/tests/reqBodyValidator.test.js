@@ -1,7 +1,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateReqBody } from '../validators/req-body.validator.js';
+import { validateReqBody } from '../src/core/http/req-body.validator.js';
 
 describe('validateReqBody', () => {
     // --------------------------------------------------

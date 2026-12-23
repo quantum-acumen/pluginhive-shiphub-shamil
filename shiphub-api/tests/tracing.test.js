@@ -6,8 +6,8 @@ import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-ho
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import './helpers/test-env.js';
 
-const { getTraceIds, markActiveSpanFailed, runInMessageSpan, withoutTracing } = await import('../lib/tracing.js');
-const { createLogger } = await import('../lib/logger.js');
+const { getTraceIds, markActiveSpanFailed, runInMessageSpan, withoutTracing } = await import('../src/core/observability/tracing.js');
+const { createLogger } = await import('../src/core/observability/logger.js');
 
 // The same pieces NodeSDK sets up in instrumentation.js, with spans kept in memory.
 const exporter = new InMemorySpanExporter();
@@ -127,7 +127,7 @@ test('log lines carry traceId and spanId of the active span', () => {
 });
 
 test('rate cache lookups are spans marked cache.hit true or false', async () => {
-    const { createRateCache } = await import('../services/rate-cache.service.js');
+    const { createRateCache } = await import('../src/modules/carriers/rates/rate-cache.service.js');
     const store = new Map();
     const cache = createRateCache({
         getClient: () => ({

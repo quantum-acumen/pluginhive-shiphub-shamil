@@ -1,5 +1,5 @@
-import { connectToMongoDb, disconnectFromMongodb } from '../config/mongodb.js';
-import { rebuildOrderStatusView } from '../models/read-models/rebuildOrderStatusView.js';
+import { connectToMongoDb, disconnectFromMongodb } from '../src/core/config/mongodb.js';
+import { rebuildOrderStatusView } from '../src/modules/orders/read-model/rebuildOrderStatusView.js';
 
 await connectToMongoDb();
 console.log(JSON.stringify(await rebuildOrderStatusView()));

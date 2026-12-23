@@ -1,0 +1,122 @@
+type TrackingEvent {
+    eventId: ID
+    status: String!
+    description: String
+    location: String
+    occurredAt: String!
+}
+
+type Shipment {
+    id: ID!
+    shipmentReference: String!
+
+    itemId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String
+
+    trackingNumber: String
+
+    service: String
+    serviceName: String
+
+    pricePaise: Int
+    currency: String
+
+    status: ShipmentStatus!
+    carrierStatus: String
+
+    labelUrl: String
+
+    trackingEvents: [TrackingEvent!]!
+
+    createdAt: String!
+    updatedAt: String
+}
+
+# Tracking for one shipment. Event and shipment statuses are the carrier's own.
+# itemStatus is the rigid order-item status derived from the shipment
+# (PENDING, BOOKED, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERY_ATTEMPT_FAILED,
+# RETURN_INITIATED, RETURNED, DELIVERED, CANCELLED); null while BOOKING,
+# UNKNOWN or FAILED.
+type ShipmentTracking {
+    shipmentId: ID!
+    shipmentReference: String!
+    itemId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String
+    trackingNumber: String
+
+    status: ShipmentStatus!
+    carrierStatus: String
+    itemStatus: String
+
+    events: [TrackingEvent!]!
+
+    # Where events came from: TRACKING_SERVICE, or ORDER_FALLBACK when the
+    # Tracking Service timed out, failed, or has no record for this shipment yet.
+    historySource: String!
+
+    lastTrackedAt: String
+}
+
+# Shipment status mirrors the carrier status once the carrier reports.
+# BOOKING / BOOKED / UNKNOWN / FAILED are ShipHub-internal booking states.
+enum ShipmentStatus {
+    BOOKING
+    BOOKED
+    UNKNOWN
+    FAILED
+    LABEL_CREATED
+    PICKED_UP
+    IN_TRANSIT
+    AT_TRANSIT_HUB
+    AT_DESTINATION_HUB
+    OUT_FOR_DELIVERY
+    DELIVERY_ATTEMPT_FAILED
+    RETURN_INITIATED
+    RETURNED
+    DELIVERED
+    CANCELLED
+}
+
+input PurchaseShippingLabelInput {
+    quoteId: ID!
+    idempotencyKey: String!
+}
+
+# Shipping label
+
+type ShippingLabel {
+    id: ID!
+    shipmentId: String!
+
+    itemId: ID!
+
+    carrier: CarrierCode!
+    carrierName: String!
+
+    trackingNumber: String
+    labelUrl: String
+
+    service: String!
+
+    pricePaise: Int!
+    currency: String!
+
+    status: ShipmentStatus!
+
+    createdAt: String!
+}
+
+extend type Query {
+    # refresh: true pulls the latest from the carrier before answering.
+    shipmentTracking(shipmentId: ID!, refresh: Boolean = false): ShipmentTracking!
+}
+
+extend type Mutation {
+    purchaseShippingLabel(
+        input: PurchaseShippingLabelInput!
+    ): ShippingLabel!
+}

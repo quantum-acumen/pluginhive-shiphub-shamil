@@ -4,8 +4,8 @@ import './helpers/test-env.js';
 
 const {
     toOrderUpdate, orderUpsertBody, orderDocPath, buildOrderSearch, toItemMatches,
-} = await import('../services/order-search.service.js');
-const { ORDERS_MAPPING } = await import('../lib/opensearch.js');
+} = await import('../src/modules/orders/search/order-search.service.js');
+const { ORDERS_MAPPING } = await import('../src/core/clients/opensearch.js');
 
 const created = {
     type: 'OrderCreated',

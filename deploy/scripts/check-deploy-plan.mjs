@@ -19,7 +19,7 @@ export const ALLOWED_PLACEHOLDERS = new Set(['AWS_ACCOUNT_ID', 'AWS_REGION', 'GI
 
 // Which source folder builds each ECR repository, so ports can be checked against the code.
 export const IMAGES = {
-    'shiphub-api': { dir: 'shiphub-api', config: 'shiphub-api/config/config.js' },
+    'shiphub-api': { dir: 'shiphub-api', config: 'shiphub-api/src/core/config/config.js' },
     'shiphub-tracking': { dir: 'shiphub-tracking', config: 'shiphub-tracking/src/config/env.js' },
     'shiphub-tracking-migrate': { dir: 'shiphub-tracking', config: 'shiphub-tracking/src/config/env.js' },
     'shiphub-carrier': { dir: 'shiphub-carrier', config: 'shiphub-carrier/src/config/env.js' },

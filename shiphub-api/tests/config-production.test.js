@@ -4,7 +4,7 @@
 import './helpers/test-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig, ConfigValidationError } from '../config/config.js';
+import { loadConfig, ConfigValidationError } from '../src/core/config/config.js';
 
 const dummy = 'test-dummy-value-not-a-real-secret-0000';
 

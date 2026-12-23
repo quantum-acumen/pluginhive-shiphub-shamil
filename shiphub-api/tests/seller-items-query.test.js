@@ -2,8 +2,8 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/test-env.js';
 
-const { buildSellerItemsQuery, toSellerItemRows } = await import('../models/read-models/orderStatusView.queries.js');
-const { SELLER_ITEM_INDEXES } = await import('../models/read-models/orderStatusView.model.js');
+const { buildSellerItemsQuery, toSellerItemRows } = await import('../src/modules/orders/read-model/orderStatusView.queries.js');
+const { SELLER_ITEM_INDEXES } = await import('../src/modules/orders/read-model/orderStatusView.model.js');
 
 const stage = (pipeline, name) => pipeline.find((s) => s[name])?.[name];
 

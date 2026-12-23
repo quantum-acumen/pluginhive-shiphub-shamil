@@ -1,7 +1,7 @@
 /**
  * OpenTelemetry tracing for shiphub-tracking and shiphub-tracking-worker.
  * Documented in docs/architecture/tracing.md. shiphub-api has the same
- * file at instrumentation.js (keep the two in step).
+ * file at src/instrumentation.js (keep the two in step).
  *
  * Loaded before the app with `node --import ./src/instrumentation.js`, so the
  * libraries below are patched before anything imports them.

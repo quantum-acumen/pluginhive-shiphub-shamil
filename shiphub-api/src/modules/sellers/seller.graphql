@@ -1,0 +1,76 @@
+type Seller {
+    # Non-null because every seller has a database-generated ID.
+    seller_id: ID!
+
+    # Non-null because the PostgreSQL name column is NOT NULL.
+    name: String!
+
+    # Nullable because a seller can have no pickup address,
+    # and therefore no associated pickup city.
+    email: String
+
+    # Non-null list because the resolver always returns an array.
+    # Individual items are non-null because invalid/null entries
+    # should not be included in the result.
+    shippedItems(limit: Int = 5): ShippedItemPage
+}
+
+type ShippedItemPage {
+    # The page always contains a data array, even when empty.
+    data: [OrderItem!]!
+
+    # The page always contains page info
+    pageInfo: PageInfo!
+}
+
+# Exact filters (status, carrier, trackingNumber prefix, from/to, orderId) run
+# on MongoDB indexes. search/customer/product are free text: OpenSearch with
+# typo tolerance, MongoDB "contains" when search is unavailable.
+input SellerItemFilter {
+    status: String
+    orderId: ID
+    search: String
+    customer: String
+    product: String
+    carrier: String
+    trackingNumber: String
+    # Order date, whole UTC days: YYYY-MM-DD
+    from: String
+    to: String
+}
+
+type SellerItem {
+    item_id: ID!
+    orderId: ID!
+    customer: String!
+    name: String!
+    type: String
+    status: String!
+    pickUpAdress: PickupAdress
+    shipment: Shipment
+    # Order date (ISO 8601)
+    createdAt: String
+    carrier: String
+    trackingNumber: String
+}
+
+type SellerItemPage {
+    data: [SellerItem!]!
+    # The page always contains page info
+    pageInfo: PageInfo!
+}
+
+type StatusCount { status: String!  count: Int! }
+
+type SellerItemSummary {
+    totalItems: Int!
+    byStatus: [StatusCount!]!
+}
+
+extend type Query {
+    seller(id: Int!): Seller
+
+    sellerItems(filters: SellerItemFilter, page: Int = 1, limit: Int = 20): SellerItemPage!
+
+    sellerItemSummary: SellerItemSummary!
+}

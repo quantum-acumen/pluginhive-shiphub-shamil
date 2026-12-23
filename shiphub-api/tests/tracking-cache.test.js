@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import Redis from 'ioredis';
 import './helpers/test-env.js';
 
-const { createTrackingCache, trackingKey } = await import('../services/tracking-cache.service.js');
+const { createTrackingCache, trackingKey } = await import('../src/modules/shipments/tracking/tracking-cache.service.js');
 
 const PORT = 6391;
 const hasRedisServer = ['/usr/bin/redis-server', '/usr/local/bin/redis-server'].some(existsSync);

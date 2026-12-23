@@ -5,11 +5,11 @@
 // Safe to run again: documents are keyed by shipment ID and merged with the
 // same updatedAt guard as live writes, so nothing is duplicated and newer data
 // is never overwritten.
-import { connectToMongoDb, disconnectFromMongodb } from '../config/mongodb.js';
-import { connectToPostgres, disconnectFromPostgres, postgresPool } from '../config/postgres.js';
-import { Order } from '../models/mongoose-models/order-model.js';
-import { SHIPMENTS_INDEX, ensureShipmentsIndex, isSearchEnabled, osRequest } from '../lib/opensearch.js';
-import { toSearchDoc, upsertBody } from '../services/shipment-search.service.js';
+import { connectToMongoDb, disconnectFromMongodb } from '../src/core/config/mongodb.js';
+import { connectToPostgres, disconnectFromPostgres, postgresPool } from '../src/core/config/postgres.js';
+import { Order } from '../src/modules/orders/models/order.model.js';
+import { SHIPMENTS_INDEX, ensureShipmentsIndex, isSearchEnabled, osRequest } from '../src/core/clients/opensearch.js';
+import { toSearchDoc, upsertBody } from '../src/modules/shipments/search/shipment-search.service.js';
 
 const BATCH = 500;
 

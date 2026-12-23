@@ -2,8 +2,8 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/test-env.js';
 
-const { createRateCache, rateKey } = await import('../services/rate-cache.service.js');
-const { shopRates } = await import('../services/carrier-rate.service.js');
+const { createRateCache, rateKey } = await import('../src/modules/carriers/rates/rate-cache.service.js');
+const { shopRates } = await import('../src/modules/carriers/rates/carrier-rate.service.js');
 
 const lane = { fromPincode: '560001', toPincode: '682001', weightKg: 1.25 };
 

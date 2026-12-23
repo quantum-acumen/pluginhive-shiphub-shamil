@@ -7,27 +7,27 @@ const calls = { search: [], db: [] };
 let searchResult = null;   // object, or an Error to throw
 let dbResult = { rows: [], total: 0 };
 
-mock.module('../services/order-search.service.js', {
+// The orders module's public API is the boundary: fake its two backends,
+// keep every other export real.
+const realOrders = await import('../src/modules/orders/index.js');
+mock.module('../src/modules/orders/index.js', {
     namedExports: {
+        ...realOrders,
         async findSellerItemMatches(params) {
             calls.search.push(params);
             if (searchResult instanceof Error) throw searchResult;
             return searchResult;
         },
-    },
-});
-mock.module('../models/read-models/orderStatusView.queries.js', {
-    namedExports: {
         async findSellerItemsPage(params, options) {
             calls.db.push({ params, options });
             return dbResult;
         },
     },
 });
-const realOpenSearch = await import('../lib/opensearch.js');
-mock.module('../lib/opensearch.js', { namedExports: { ...realOpenSearch, isSearchEnabled: () => true } });
+const realOpenSearch = await import('../src/core/clients/opensearch.js');
+mock.module('../src/core/clients/opensearch.js', { namedExports: { ...realOpenSearch, isSearchEnabled: () => true } });
 
-const { getSellerItems, normalizeSellerItemFilters } = await import('../services/seller.service.js');
+const { getSellerItems, normalizeSellerItemFilters } = await import('../src/modules/sellers/seller.service.js');
 
 const reset = () => {
     calls.search.length = 0;

@@ -1,7 +1,7 @@
 
 import mongoose from 'mongoose';
-import { connectToMongoDb } from '../config/mongodb.js';
-import {Order} from '../models/mongoose-models/order-model.js';
+import { connectToMongoDb } from '../src/core/config/mongodb.js';
+import {Order} from '../src/modules/orders/models/order.model.js';
 
 const INDEX_NAME = 'priority_1_createdAt_-1_id_1';
 

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/test-env.js';
 
-const { createLogger, REDACTED } = await import('../lib/logger.js');
-const { runWithCorrelation } = await import('../lib/correlation-context.js');
+const { createLogger, REDACTED } = await import('../src/core/observability/logger.js');
+const { runWithCorrelation } = await import('../src/core/observability/correlation-context.js');
 
 function capture(options = {}) {
     const lines = [];

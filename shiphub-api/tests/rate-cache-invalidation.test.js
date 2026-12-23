@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/test-env.js';
 
-const { createRateCache, rateKey, carrierRatePattern } = await import('../services/rate-cache.service.js');
-const { setCarrierEnabled, carrierRatesChanged } = await import('../services/carrier-admin.service.js');
-const { registry } = await import('../lib/metrics.js');
+const { createRateCache, rateKey, carrierRatePattern } = await import('../src/modules/carriers/rates/rate-cache.service.js');
+const { setCarrierEnabled, carrierRatesChanged } = await import('../src/modules/carriers/admin/carrier-admin.service.js');
+const { registry } = await import('../src/core/observability/metrics.js');
 
 const laneA = { fromPincode: '560001', toPincode: '682001', weightKg: 1 };
 const laneB = { fromPincode: '110001', toPincode: '400001', weightKg: 2.5 };

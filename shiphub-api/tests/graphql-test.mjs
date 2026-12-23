@@ -1,5 +1,5 @@
-import { config } from "../config/config.js";
-import { logger } from "../lib/logger.js";
+import { config } from "../src/core/config/config.js";
+import { logger } from "../src/core/observability/logger.js";
 
 const GRAPHQL_URL = config.graphqlUrl
 

@@ -1,0 +1,20 @@
+# Shared by every module's schema. Modules add their own types and add
+# fields to Query and Mutation with `extend type`, in their <module>.graphql.
+
+type PageInfo {
+      # Non-null because pagination always returns a page number.
+    page: Int!
+
+    # Non-null because the total count is always calculated.
+    total: Int!
+
+    # Non-null because the total page count is always calculated.
+    totalPages: Int!
+
+    # Non-null because pagination always has a limit.
+    limit: Int!
+}
+
+type Query
+
+type Mutation

@@ -1,7 +1,7 @@
 # Message contract: `SHIPMENT.TRACKING_UPDATED` v1
 
 Producer: `shiphub-api` · Consumer: `shiphub-tracking` (and `shiphub-worker`, which
-reads its own copy). Code: `shiphub-api/contracts/tracking-event.contract.js`
+reads its own copy). Code: `shiphub-api/src/modules/shipments/tracking/tracking-event.contract.js`
 (producer) and `shiphub-tracking/src/contracts/tracking-event.v1.js` (consumer).
 
 ## Envelope

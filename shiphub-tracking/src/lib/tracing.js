@@ -4,7 +4,7 @@ import { suppressTracing } from '@opentelemetry/core';
 /**
  * Small tracing helpers shared by the logger and the queue workers.
  * Documented in docs/architecture/tracing.md. shiphub-api has the same
- * file at lib/tracing.js (keep the two in step).
+ * file at src/core/observability/tracing.js (keep the two in step).
  *
  * Every helper is safe when tracing is off: the OpenTelemetry API then
  * returns no-op spans and an all-zero trace ID, which is treated as "none".
