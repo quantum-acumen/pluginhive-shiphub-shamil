@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { getPostgresPool } from "../../config/postgres.js";
 import { getTrackingProfile } from "../../config/tracking-config.js";
+import { config } from "../../config/env.js";
 
 import {
     getTrackingDescription,
@@ -62,7 +63,8 @@ export async function createShipmentRecord(input) {
     try {
         const profile = getTrackingProfile(
             carrierCode,
-            serviceCode
+            serviceCode,
+            config.tracking
         );
 
         await client.query("BEGIN");

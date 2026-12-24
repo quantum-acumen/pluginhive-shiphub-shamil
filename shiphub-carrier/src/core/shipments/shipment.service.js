@@ -1,11 +1,33 @@
 
+import { recordLabel } from "../../shared/metrics.js";
+
 import {
+    ShipmentReferenceConflictError,
     createShipmentRecord,
     findShipmentByTrackingNumber,
     getShipmentTrackingHistory
 } from "./shipment.repository.js";
 
 export async function createCarrierShipment(input) {
+    try {
+        const result = await validateAndCreate(input);
+        recordLabel(input?.carrierCode, result.created ? "created" : "replayed");
+        return result;
+    } catch (error) {
+        const rejected =
+            error instanceof ShipmentReferenceConflictError || error?.code === "INVALID_SHIPMENT";
+        recordLabel(input?.carrierCode, rejected ? "rejected" : "error");
+        throw error;
+    }
+}
+
+function invalid(message) {
+    const error = new Error(message);
+    error.code = "INVALID_SHIPMENT";
+    return error;
+}
+
+async function validateAndCreate(input) {
     const {
         carrierCode,
         reference,
@@ -17,7 +39,7 @@ export async function createCarrierShipment(input) {
     } = input;
 
     if (!carrierCode || !reference || !trackingNumber) {
-        throw new Error(
+        throw invalid(
             "Carrier, reference and tracking number are required"
         );
     }
@@ -26,23 +48,21 @@ export async function createCarrierShipment(input) {
         !/^\d{6}$/.test(fromPincode ?? "") ||
         !/^\d{6}$/.test(toPincode ?? "")
     ) {
-        throw new Error("Invalid shipment pincode");
+        throw invalid("Invalid shipment pincode");
     }
 
     if (
         !Number.isInteger(weightGrams) ||
         weightGrams < 1
     ) {
-        throw new Error("Invalid shipment weight");
+        throw invalid("Invalid shipment weight");
     }
 
     if (!serviceCode) {
-        throw new Error("Shipping service is required");
+        throw invalid("Shipping service is required");
     }
 
     return await createShipmentRecord(input);
-
-    
 }
 
 export async function getCarrierShipment(

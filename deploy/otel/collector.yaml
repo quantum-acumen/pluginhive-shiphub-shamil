@@ -1,0 +1,126 @@
+# ADOT collector, run as a sidecar in every ShipHub task (Day 42).
+#
+#   traces:  app --OTLP/HTTP localhost:4318--> collector --> AWS X-Ray
+#            (shiphub.correlation_id is copied to shiphub_correlation_id,
+#             the searchable annotation)
+#   metrics: collector scrapes the app's own /metrics on localhost
+#            --> an allow-list --> CloudWatch (EMF, namespace ShipHub)
+#
+# Set per task in the task definition:
+#   SHIPHUB_SERVICE         api | api-worker | tracking-api | tracking-worker | carrier | carrier-worker
+#   SHIPHUB_METRICS_TARGET  host:port of the app's /metrics, e.g. localhost:3000
+#   AWS_REGION
+#
+# A broken collector loses telemetry, never orders: the sidecar is not
+# essential, the app does not wait for it, and the OTel SDK drops spans it
+# cannot send. Everything listens on 127.0.0.1 only: nothing outside the task
+# can reach it.
+
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: ${env:SHIPHUB_SERVICE}
+          scrape_interval: 60s
+          scrape_timeout: 10s
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["${env:SHIPHUB_METRICS_TARGET}"]
+          # Keep only what CloudWatch is told about (see the allow-list
+          # below), so nothing else is parsed or held in memory.
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: shiphub_(orders_created_total|labels_purchased_total|graphql_operations_total|webhook_processing_duration_seconds.*|carrier_webhook_deliveries_total|carrier_status_changes_total)
+              action: keep
+
+processors:
+  # Stay well inside the sidecar's 128 MiB: drop data rather than grow.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 100
+    spike_limit_mib: 20
+
+  # X-Ray keeps an annotation key as it is, and its filter expressions only
+  # accept letters, digits and underscores: an annotation named
+  # shiphub.correlation_id is stored but can never be searched (Day 42, first
+  # deploy). Copy it to an underscore name and index that one.
+  attributes/xray_annotation:
+    actions:
+      - key: shiphub_correlation_id
+        from_attribute: shiphub.correlation_id
+        action: insert
+
+  # `up` from the scrape tells the dashboard the task is alive; give it the
+  # same `service` dimension as the application metrics.
+  metrics_transform:
+    transforms:
+      - include: up
+        action: update
+        operations:
+          - action: add_label
+            new_label: service
+            new_value: ${env:SHIPHUB_SERVICE}
+
+exporters:
+  awsxray:
+    region: ${env:AWS_REGION}
+    # Span attribute -> X-Ray annotation, so a trace can be found with:
+    #   annotation.shiphub_correlation_id = "<id>"
+    indexed_attributes:
+      - shiphub_correlation_id
+
+  awsemf:
+    region: ${env:AWS_REGION}
+    namespace: ShipHub
+    log_group_name: /shiphub/metrics
+    log_stream_name: ${env:SHIPHUB_SERVICE}
+    dimension_rollup_option: NoDimensionRollup
+    resource_to_telemetry_conversion:
+      enabled: false
+    # Only these become CloudWatch metrics, with only these dimensions.
+    # Dimensions: service, status, carrier, outcome. Never a route, user or ID.
+    metric_declarations:
+      - dimensions: [[service, outcome]]
+        metric_name_selectors:
+          - shiphub_orders_created_total
+          - shiphub_graphql_operations_total
+      - dimensions: [[service, carrier, outcome]]
+        metric_name_selectors:
+          - shiphub_labels_purchased_total
+          - shiphub_webhook_processing_duration_seconds
+          - shiphub_carrier_webhook_deliveries_total
+      - dimensions: [[service, carrier, status]]
+        metric_name_selectors:
+          - shiphub_carrier_status_changes_total
+        label_matchers:
+          - label_names: [status]
+            regex: ^(DELIVERED|DELIVERY_ATTEMPT_FAILED|RETURNED)$
+      - dimensions: [[service]]
+        metric_name_selectors:
+          - ^up$
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    traces:
+      receivers: [otlp]
+      # No batch processor (deprecated in this release): the app's SDK
+      # already sends spans in batches, and a scrape is one batch.
+      processors: [memory_limiter, attributes/xray_annotation]
+      exporters: [awsxray]
+    metrics:
+      receivers: [prometheus]
+      processors: [memory_limiter, metrics_transform]
+      exporters: [awsemf]

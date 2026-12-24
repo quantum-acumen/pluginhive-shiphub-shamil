@@ -19,6 +19,8 @@
       "essential": true,
       "command": [
         "node",
+        "--import",
+        "./src/instrumentation.js",
         "src/server.js"
       ],
       "portMappings": [
@@ -51,8 +53,12 @@
           "value": "production"
         },
         {
-          "name": "PG_ROOT_USER",
-          "value": "shiphub"
+          "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
+          "value": "http://localhost:4318"
+        },
+        {
+          "name": "OTEL_SERVICE_NAME",
+          "value": "shiphub-carrier"
         },
         {
           "name": "PGPORT",
@@ -67,12 +73,24 @@
           "value": "/app/certs/rds-global-bundle.pem"
         },
         {
+          "name": "PG_ROOT_USER",
+          "value": "shiphub"
+        },
+        {
           "name": "PORT",
           "value": "4000"
         },
         {
           "name": "SHIPHUB_WEBHOOK_URL",
           "value": "http://api.shiphub.local:3000/webhooks/carriers"
+        },
+        {
+          "name": "TRACKING_DEMO_DELAY_MS",
+          "value": "5000"
+        },
+        {
+          "name": "TRACKING_DEMO_MODE",
+          "value": "true"
         },
         {
           "name": "WEBHOOK_ENABLED",
@@ -129,6 +147,38 @@
       },
       "readonlyRootFilesystem": false,
       "stopTimeout": 30
+    },
+    {
+      "name": "otel-collector",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/shiphub-otel-collector:${GIT_SHA}",
+      "essential": false,
+      "memory": 128,
+      "environment": [
+        {
+          "name": "AWS_REGION",
+          "value": "${AWS_REGION}"
+        },
+        {
+          "name": "SHIPHUB_METRICS_TARGET",
+          "value": "localhost:4000"
+        },
+        {
+          "name": "SHIPHUB_SERVICE",
+          "value": "shiphub-carrier"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/shiphub/otel-collector",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "carrier",
+          "mode": "non-blocking",
+          "max-buffer-size": "1m"
+        }
+      },
+      "readonlyRootFilesystem": true,
+      "stopTimeout": 10
     }
   ],
   "tags": [

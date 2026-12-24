@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 
+import { setSpanCorrelationId } from "./tracing.js";
+
 /**
  * Correlation ID for the current request or job, kept in AsyncLocalStorage
  * so the logger and outgoing calls can read it without passing it around.
@@ -22,10 +24,13 @@ export function resolveCorrelationId(candidate) {
     return isSafeCorrelationId(candidate) ? candidate.trim() : randomUUID();
 }
 
-/** Run fn with this correlation ID in scope. */
+/** Run fn with this correlation ID in scope, and put it on the active span. */
 export function runWithCorrelation(correlationId, fn) {
     const id = resolveCorrelationId(correlationId);
-    return storage.run({ correlationId: id }, fn);
+    return storage.run({ correlationId: id }, () => {
+        setSpanCorrelationId(id);
+        return fn();
+    });
 }
 
 export function getCorrelationId() {

@@ -1,0 +1,3 @@
+post-deploy verification of commit 5cf5526045af, 2026-12-23T11:58:16Z
+FAIL  level 1  services   api-worker: rollout is IN_PROGRESS, not COMPLETED
+Stopped at the first failure: levels after 1 were not checked.

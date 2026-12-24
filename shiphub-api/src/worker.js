@@ -5,13 +5,14 @@ import { connectToPostgres, disconnectFromPostgres } from "./core/config/postgre
 import { startTrackingResultWorker, getTrackingResultQueueAttributes } from './modules/shipments/index.js';
 
 import { logger, setLogService } from './core/observability/logger.js';
-import { initMetrics, registerQueueDepth, startMetricsServer } from './core/observability/metrics.js';
+import { initMetrics, primeBusinessSeries, registerQueueDepth, startMetricsServer } from './core/observability/metrics.js';
 
 const SERVICE_NAME = process.env.SERVICE_NAME || 'shiphub-worker';
 const METRICS_PORT = Number(process.env.METRICS_PORT ?? 9464);
 
 setLogService(SERVICE_NAME);
 initMetrics(SERVICE_NAME);
+primeBusinessSeries('worker');
 
 // Log a queue-depth failure once, not on every scrape, then once more when it recovers.
 let queueDepthFailing = false;

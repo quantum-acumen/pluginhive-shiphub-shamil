@@ -7,6 +7,8 @@ import { processOneDueTrackingJob } from "../core/tracking/tracking-job.reposito
 
 import { logger } from "../shared/logger.js";
 import { runWithCorrelation } from "../shared/correlation-context.js";
+import { recordStatusChange } from "../shared/metrics.js";
+import { CORRELATION_ATTRIBUTE, recordSpan, withoutTracing } from "../shared/tracing.js";
 
 
 export function startTrackingWorker({
@@ -30,15 +32,25 @@ export function startTrackingWorker({
     async function workerLoop(workerNumber) {
         while (!signal.aborted) {
             try {
-                const result = await processOneDueTrackingJob();
+                const startedAt = new Date();
+
+                // Polled every few seconds: an empty poll must not start a trace.
+                const result = await withoutTracing(() => processOneDueTrackingJob());
 
                 if (result) {
                     const { shipment, event } = result;
                     const correlationId = shipment.metadata?.correlation_id;
 
-                    // Log under the correlation ID of the request that
-                    // bought the label (stored with the shipment).
                     runWithCorrelation(correlationId, () => {
+                        recordSpan("tracking.advance", {
+                            [CORRELATION_ATTRIBUTE]: correlationId,
+                            "shiphub.carrier": shipment.carrier_code,
+                            "shiphub.shipment.previous_status": event.previous_status,
+                            "shiphub.shipment.status": event.current_status
+                        }, startedAt);
+
+                        recordStatusChange(shipment.carrier_code, event.current_status);
+
                         logger.info("Tracking status updated", {
                             event: "tracking.status.changed",
                             worker: workerNumber,

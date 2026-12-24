@@ -1,0 +1,30 @@
+correlation ID: day42-9f296055-29c2-4bfa-ab1e-31286c311393
+
+[2026-12-23T12:49:34.672Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005012 (Pending), item "Wireless Mouse"
+
+[2026-12-23T12:49:38.247Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T12:49:38.345Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment 051280b2-e2dc-487f-9cf5-230bbb4406c5, reference SHIP-b2f83ff8-90b7-4488-9c49-5ad6d67179e4, status BOOKED
+
+[2026-12-23T12:49:45.493Z] 4. waiting up to 120s for DELIVERED, and the seller told live
+  status BOOKED, 0 events from ORDER_FALLBACK, live: none yet
+  status PICKED_UP, 3 events from TRACKING_SERVICE, live: BOOKED
+  status IN_TRANSIT, 4 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 5 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT
+  status OUT_FOR_DELIVERY, 6 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY -> DELIVERED
+events: LABEL_CREATED -> BOOKED -> PICKED_UP -> IN_TRANSIT -> AT_DESTINATION_HUB -> OUT_FOR_DELIVERY -> DELIVERED
+live updates to the seller: BOOKED@12:49:48, IN_TRANSIT@12:49:50, IN_TRANSIT@12:49:52, IN_TRANSIT@12:49:55, OUT_FOR_DELIVERY@12:49:59, DELIVERED@12:50:03
+
+[2026-12-23T12:50:06.402Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     yes
+  carrier status update reached the api      yes
+  shipment reached DELIVERED                 yes
+  seller told DELIVERED live (Socket.IO)     yes
+CORRELATION_ID=day42-9f296055-29c2-4bfa-ab1e-31286c311393

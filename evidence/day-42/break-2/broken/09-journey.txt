@@ -1,0 +1,31 @@
+correlation ID: day42-6e26c47f-d239-416d-9965-bd7adddbc215
+
+[2026-12-23T11:44:54.512Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005009 (Pending), item "Wireless Mouse"
+
+[2026-12-23T11:44:57.677Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T11:44:58.453Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment e9c485ab-16d8-49f1-9c69-bc29190fe818, reference SHIP-053a75ba-0907-4760-bb21-f890e00ed64c, status BOOKED
+
+[2026-12-23T11:45:03.655Z] 4. waiting up to 300s for DELIVERED, and the seller told live
+  status BOOKED, 1 events from TRACKING_SERVICE, live: none yet
+  status LABEL_CREATED, 2 events from TRACKING_SERVICE, live: none yet
+  status PICKED_UP, 3 events from TRACKING_SERVICE, live: none yet
+  status IN_TRANSIT, 4 events from TRACKING_SERVICE, live: none yet
+  status AT_DESTINATION_HUB, 5 events from TRACKING_SERVICE, live: none yet
+  status OUT_FOR_DELIVERY, 6 events from TRACKING_SERVICE, live: none yet
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: none yet
+events: LABEL_CREATED -> BOOKED -> PICKED_UP -> IN_TRANSIT -> AT_DESTINATION_HUB -> OUT_FOR_DELIVERY -> DELIVERED
+live updates to the seller: none
+
+[2026-12-23T11:50:06.522Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     yes
+  carrier status update reached the api      yes
+  shipment reached DELIVERED                 yes
+  seller told DELIVERED live (Socket.IO)     NO
+FAIL: seller told DELIVERED live (Socket.IO): not seen within 300s
+CORRELATION_ID=day42-6e26c47f-d239-416d-9965-bd7adddbc215

@@ -1,0 +1,35 @@
+
+== telemetry: logs
+Log lines with correlationId day42-543816f0-0bd7-4010-aeff-0071b414b33d, per log group:
+  /shiphub/api                               52 lines
+  /shiphub/api-worker                        21 lines
+  /shiphub/tracking-api                      12 lines
+  /shiphub/tracking-worker                   14 lines
+  /shiphub/carrier                            3 lines
+  /shiphub/carrier-worker                    12 lines
+PASS  logs
+
+== telemetry: traces
+X-Ray: 33 trace(s) with annotation.shiphub_correlation_id = "day42-543816f0-0bd7-4010-aeff-0071b414b33d" (e.g. 1-245c738c-be6fde0d24495b7c19c03907); segments per service:
+  shiphub-api                                34 segments
+  shiphub-worker                              7 segments
+  shiphub-tracking                           12 segments
+  shiphub-tracking-worker                     7 segments
+  shiphub-carrier                             3 segments
+  shiphub-carrier-worker                     12 segments
+PASS  traces
+
+== telemetry: metrics
+CloudWatch (namespace ShipHub) since 2026-12-23T12:06:44.000Z:
+  order created                               1 
+  label purchased                             1 
+  shipment delivered                          1 
+  webhook sent by the carrier                 7 
+  webhook processed by the api-worker         4 
+  shiphub-api reporting                       1 
+  shiphub-worker reporting                    1 
+  shiphub-tracking reporting                  1 
+  shiphub-tracking-worker reporting           1 
+  shiphub-carrier reporting                   1 
+  shiphub-carrier-worker reporting            1 
+PASS  metrics

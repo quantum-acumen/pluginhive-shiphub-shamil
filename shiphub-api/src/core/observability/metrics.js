@@ -130,6 +130,25 @@ export function orderFailureOutcome(err) {
     return status >= 400 && status < 500 ? 'rejected' : 'failed';
 }
 
+// ---- Labels -------------------------------------------------------------
+
+export const labelsPurchasedTotal = new client.Counter({
+    name: 'shiphub_labels_purchased_total',
+    help: 'Shipping label purchases by sellers, by carrier and outcome (purchased, replayed, rejected, failed)',
+    labelNames: ['carrier', 'outcome'],
+    registers: [registry],
+});
+
+const LABEL_OUTCOMES = new Set(['purchased', 'replayed', 'rejected', 'failed']);
+
+/** 'rejected' for client errors (4xx, e.g. foreign quote), 'failed' for the rest (carrier down, timeout). */
+export function recordLabelPurchase(carrierCode, outcome) {
+    labelsPurchasedTotal.inc({
+        carrier: carrierLabel(carrierCode),
+        outcome: LABEL_OUTCOMES.has(outcome) ? outcome : 'failed',
+    });
+}
+
 // ---- Webhooks / queue processing ---------------------------------------
 
 export const webhookProcessingDuration = new client.Histogram({
@@ -324,3 +343,32 @@ export function startMetricsServer(port) {
         });
     });
 }
+
+// ---- Known series start at 0 ---------------------------------------------
+
+/**
+ * A labelled counter only exists after its first increment, and the
+ * CloudWatch EMF exporter sends counters as the change between two scrapes:
+ * the very first increment of a new series would never reach CloudWatch.
+ * Starting the known series at 0 fixes that (and the dashboard shows 0, not
+ * "no data"). Only the real carriers, never 'unknown'.
+ *   process 'api':    orders, labels, GraphQL outcomes
+ *   process 'worker': carrier webhook processing
+ */
+export function primeBusinessSeries(process) {
+    if (process === 'api') {
+        for (const outcome of ['created', 'replayed', 'rejected', 'failed']) ordersCreatedTotal.inc({ outcome }, 0);
+        for (const carrier of CARRIERS) {
+            for (const outcome of LABEL_OUTCOMES) labelsPurchasedTotal.inc({ carrier, outcome }, 0);
+        }
+        for (const outcome of ['success', 'error']) {
+            for (const operation_type of OPERATION_TYPES) graphqlOperationsTotal.inc({ operation_type, outcome }, 0);
+        }
+    }
+    if (process === 'worker') {
+        for (const carrier of CARRIERS) {
+            for (const outcome of ['success', 'duplicate', 'failure']) webhookProcessingDuration.zero({ carrier, outcome });
+        }
+    }
+}
+

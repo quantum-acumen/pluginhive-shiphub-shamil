@@ -15,6 +15,9 @@ import {
     runWithCorrelation
 } from "../../shared/correlation-context.js";
 
+import { CORRELATION_ATTRIBUTE, runInSpan, withoutTracing } from "../../shared/tracing.js";
+
+import { recordWebhookDelivery } from "../../shared/metrics.js";
 import { logger } from "../../shared/logger.js";
 
 
@@ -89,51 +92,70 @@ async function sendWebhook(event) {
 
 
 export async function deliverOneWebhook() {
-    const event = await claimOneWebhook();
+    // Polled every few seconds: an empty claim must not start a trace.
+    const event = await withoutTracing(() => claimOneWebhook());
 
     if (!event) {
         return null;
     }
 
     // Older rows have no correlation ID; a new one is made for them.
-    return runWithCorrelation(event.correlation_id, async () => {
-        try {
-            await sendWebhook(event);
+    return runWithCorrelation(event.correlation_id, () =>
+        runInSpan(
+            "webhook.deliver",
+            {
+                // Set at creation: the span does not exist yet when
+                // runWithCorrelation runs, so it cannot tag it.
+                [CORRELATION_ATTRIBUTE]: getCorrelationId(),
+                "shiphub.carrier": event.carrier_code,
+                "shiphub.webhook.event_type": event.event_type,
+                "shiphub.webhook.event_id": event.event_id,
+                "shiphub.webhook.attempt": event.attempt_count + 1
+            },
+            async () => {
+                try {
+                    await sendWebhook(event);
 
-            await markWebhookDelivered(event.id);
+                    await markWebhookDelivered(event.id);
 
-            logger.info("Webhook delivered", {
-                event: "webhook.delivered",
-                carrier: event.carrier_code,
-                eventType: event.event_type,
-                eventId: event.event_id
-            });
+                    recordWebhookDelivery(event.carrier_code, "delivered");
 
-            return {
-                id: event.id,
-                eventId: event.event_id,
-                eventType: event.event_type,
-                carrier: event.carrier_code,
-                status: "DELIVERED"
-            };
-        } catch (error) {
-            await markWebhookFailed(
-                event.id,
-                error,
-                config.webhook.maxAttempts
-            );
+                    logger.info("Webhook delivered", {
+                        event: "webhook.delivered",
+                        carrier: event.carrier_code,
+                        eventType: event.event_type,
+                        eventId: event.event_id
+                    });
 
-            logger.error("Webhook delivery failed", {
-                event: "webhook.delivery.failed",
-                carrier: event.carrier_code,
-                eventType: event.event_type,
-                eventId: event.event_id,
-                attempt: event.attempt_count + 1,
-                error
-            });
-            error.logged = true;
+                    return {
+                        id: event.id,
+                        eventId: event.event_id,
+                        eventType: event.event_type,
+                        carrier: event.carrier_code,
+                        status: "DELIVERED"
+                    };
+                } catch (error) {
+                    await markWebhookFailed(
+                        event.id,
+                        error,
+                        config.webhook.maxAttempts
+                    );
 
-            throw error;
-        }
-    });
+                    recordWebhookDelivery(event.carrier_code, "failed");
+
+                    logger.error("Webhook delivery failed", {
+                        event: "webhook.delivery.failed",
+                        carrier: event.carrier_code,
+                        eventType: event.event_type,
+                        eventId: event.event_id,
+                        attempt: event.attempt_count + 1,
+                        error
+                    });
+                    error.logged = true;
+
+                    throw error;
+                }
+            }
+        )
+    );
 }

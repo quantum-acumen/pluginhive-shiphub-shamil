@@ -1,4 +1,5 @@
 import { getCorrelationId } from "./correlation-context.js";
+import { getTraceIds } from "./tracing.js";
 
 /**
  * Structured JSON logger: one JSON object per line, the same fields as
@@ -8,7 +9,7 @@ import { getCorrelationId } from "./correlation-context.js";
  *   logger.info("Webhook delivered", { event: "webhook.delivered", eventId });
  *
  * Core fields: timestamp, level, service, message, plus correlationId when
- * one is in scope.
+ * one is in scope and traceId / spanId when a trace is active.
  * Older call styles still work: logger.error("Failed:", error) puts the
  * error under `error`; extra strings are joined into the message.
  *
@@ -110,6 +111,9 @@ export function buildRecord(level, args) {
 
     const correlationId = getCorrelationId();
     if (correlationId) record.correlationId = correlationId;
+
+    const ids = getTraceIds();
+    if (ids) Object.assign(record, ids);
 
     for (const [key, value] of Object.entries(sanitize(fields) ?? {})) {
         if (!CORE_FIELDS.has(key) && value !== undefined) record[key] = value;

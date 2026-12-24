@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { checkTaskDefinition, checkSharedTaskRoles, checkWorkflow, checkService, checkInfraTemplate, scanForCredentials, run } from './check-deploy-plan.mjs';
+import { API_INTERNAL_URL, checkTaskDefinition, checkCollectorSidecar, checkSharedTaskRoles, checkWorkflow, checkService, checkInfraTemplate, scanForCredentials, run } from './check-deploy-plan.mjs';
 
 const api = () => JSON.parse(fs.readFileSync(new URL('../task-definitions/api.json', import.meta.url), 'utf8'));
 const ctx = { kind: 'service', codePorts: { 'shiphub-api': 3000 }, exposed: { 'shiphub-api': [3000] } };
@@ -41,8 +41,47 @@ test('an api-worker without the api\'s Cloud Map address is refused', () => {
     const td = JSON.parse(fs.readFileSync(new URL('../task-definitions/api-worker.json', import.meta.url), 'utf8'));
     const workerCtx = { kind: 'worker', codePorts: {}, exposed: {} };
     assert.deepEqual(checkTaskDefinition(td, workerCtx), []);
+    const url = td.containerDefinitions[0].environment.find((e) => e.name === 'API_URL');
+    url.value = 'http://api.shiphub.local:3001'; // Day 42 break 2: deployed, health checks green, no live updates
+    has(checkTaskDefinition(td, workerCtx), 'API_URL must be the api');
     td.containerDefinitions[0].environment = td.containerDefinitions[0].environment.filter((e) => e.name !== 'API_URL');
     has(checkTaskDefinition(td, workerCtx), 'API_URL must be the api');
+});
+
+test('a worker without a health check on its metrics port is refused (ECS would never call it HEALTHY)', () => {
+    const td = JSON.parse(fs.readFileSync(new URL('../task-definitions/carrier-worker.json', import.meta.url), 'utf8'));
+    const workerCtx = { kind: 'worker', codePorts: {}, exposed: {} };
+    assert.deepEqual(checkTaskDefinition(td, workerCtx), []);
+    const app = td.containerDefinitions.find((c) => c.name === 'carrier-worker');
+    const { healthCheck } = app;
+    delete app.healthCheck;
+    has(checkTaskDefinition(td, workerCtx), 'a worker needs a healthCheck on its metrics port 9464');
+    app.healthCheck = { ...healthCheck, command: healthCheck.command.map((p) => p.replace(':9464', ':4000')) };
+    has(checkTaskDefinition(td, workerCtx), 'health check calls port 4000 but the worker serves metrics on 9464');
+});
+
+test('API_INTERNAL_URL uses the port the api task actually exposes', () => {
+    const apiTd = JSON.parse(fs.readFileSync(new URL('../task-definitions/api.json', import.meta.url), 'utf8'));
+    assert.equal(new URL(API_INTERNAL_URL).port, String(apiTd.containerDefinitions[0].portMappings[0].containerPort));
+});
+
+test('the collector sidecar must never be able to stop the service', () => {
+    const td = api();
+    const [app, sidecar] = td.containerDefinitions;
+    assert.deepEqual(checkCollectorSidecar(sidecar, { app, kind: 'service' }), []);
+    has(checkCollectorSidecar({ ...sidecar, essential: true }, { app, kind: 'service' }), '"essential": false');
+    has(checkCollectorSidecar({ ...sidecar, image: 'public.ecr.aws/aws-observability/aws-otel-collector:latest' }, { app, kind: 'service' }), 'image must be');
+    has(checkCollectorSidecar(sidecar, { app: { ...app, dependsOn: [{ containerName: 'otel-collector', condition: 'START' }] }, kind: 'service' }), 'must not wait');
+    has(checkCollectorSidecar({ ...sidecar, portMappings: [{ containerPort: 4318 }] }, { app, kind: 'service' }), 'must not publish ports');
+});
+
+test('a service without its collector, or with tracing off, is refused', () => {
+    const noSidecar = api();
+    noSidecar.containerDefinitions = noSidecar.containerDefinitions.slice(0, 1);
+    has(checkTaskDefinition(noSidecar, ctx), 'one otel-collector sidecar');
+    const off = api();
+    off.containerDefinitions[0].environment.push({ name: 'OTEL_SDK_DISABLED', value: 'true' });
+    has(checkTaskDefinition(off, ctx), 'OTEL_SDK_DISABLED=true');
 });
 
 test('a secret in plain environment is refused', () => {

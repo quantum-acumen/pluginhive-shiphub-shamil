@@ -1,0 +1,25 @@
+correlation ID: day42-6ffc05c6-8eae-4d00-bd54-fc52d55a5d95
+
+[2026-12-23T11:22:29.770Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005007 (Pending), item "Wireless Mouse"
+
+[2026-12-23T11:22:33.088Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T11:22:33.868Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment d64d6197-b4a3-4ef0-8344-1105d94376bb, reference SHIP-6ac93168-f67f-4f33-a2e0-6f6697f1ab63, status BOOKED
+
+[2026-12-23T11:22:38.866Z] 4. waiting up to 300s for DELIVERED, and the seller told live
+  status BOOKED, 0 events from ORDER_FALLBACK, live: none yet
+events: 
+live updates to the seller: none
+
+[2026-12-23T11:27:39.702Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     NO
+  carrier status update reached the api      NO
+  shipment reached DELIVERED                 NO
+  seller told DELIVERED live (Socket.IO)     NO
+FAIL: history served by the Tracking Service: not seen within 300s
+CORRELATION_ID=day42-6ffc05c6-8eae-4d00-bd54-fc52d55a5d95

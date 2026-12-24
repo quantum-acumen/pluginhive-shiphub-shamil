@@ -1,0 +1,23 @@
+[11:55:25Z] start break.sh config-fix
+
+== Fix 2: back to the newest api-worker revision on http://api.shiphub.local:3000; deregister the broken ones
+shiphub-api-worker	6	INACTIVE
+api-worker back on shiphub-api-worker:5
+
+== Post-deploy verification (verify.sh all) -> evidence/day-42/break-2/fixed
+post-deploy verification of commit 5cf5526045af, 2026-12-23T11:58:16Z
+[11:58:16Z] start verify.sh services
+commit 5cf5526045af
+SERVICE          TASK-DEFINITION            IMAGE         DESIRED RUNNING  ROLLOUT
+api              shiphub-api:6              5cf5526045af       1       1  COMPLETED
+api-worker       shiphub-api-worker:5       5cf5526045af       1       1  IN_PROGRESS
+FAIL  api-worker: rollout is IN_PROGRESS, not COMPLETED
+tracking-api     shiphub-tracking-api:5     5cf5526045af       1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:5  5cf5526045af       1       1  COMPLETED
+carrier          shiphub-carrier:5          5cf5526045af       1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:5   5cf5526045af       1       1  COMPLETED
+ERROR: api-worker: rollout is IN_PROGRESS, not COMPLETED
+[11:58:41Z] end   verify.sh services: FAILED(1) after 25s (recorded in evidence/day-42/break-2/fixed/timings.log)
+FAIL  level 1  services   api-worker: rollout is IN_PROGRESS, not COMPLETED
+Stopped at the first failure: levels after 1 were not checked.
+[11:58:42Z] end   break.sh config-fix: ok after 197s (recorded in evidence/day-42/timings.log)

@@ -1,0 +1,22 @@
+
+== api readiness through the ALB (http://<alb>/health/ready)
+{"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":1,"required":true},"mongo":{"status":"up","latencyMs":151,"required":true},"sqs":{"status":"up","latencyMs":5,"required":true},"redis":{"status":"down","latencyMs":0,"error":"not configured","required":false}},"uptimeSeconds":210}
+
+== tracking-api and carrier from inside the VPC (one-off probe task)
+PROBE http://api.shiphub.local:3000/health/ready 200 {"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":2,"required":true},"mongo":{"status":"up","latencyMs":152,"required":true},"sqs":{"status":"up","latencyMs":7,"required":true},"redis":{"status":"down","latencyMs":2,"error":"not configured","required":false}},"uptimeSeconds":239}
+PROBE http://tracking-api.shiphub.local:3001/health/ready 200 {"status":"ok","service":"shiphub-tracking","checks":{"postgres":{"status":"up","latencyMs":137,"required":true},"sqs":{"status":"up","latencyMs":137,"required":true}},"uptimeSeconds":212}
+PROBE http://carrier.shiphub.local:4000/health 200 {"success":true,"status":"healthy"}
+
+== PostgreSQL connections (db.connected, TLS read from pg_stat_ssl on the server)
+/shiphub/api               {"timestamp":"2026-12-24T02:22:49.368Z","level":"info","service":"shiphub-api","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+/shiphub/api-worker        {"timestamp":"2026-12-24T02:23:20.926Z","level":"info","service":"shiphub-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+/shiphub/tracking-api      {"timestamp":"2026-12-24T02:23:16.653Z","level":"info","service":"shiphub-tracking","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+/shiphub/tracking-worker   {"timestamp":"2026-12-24T02:23:12.540Z","level":"info","service":"shiphub-tracking-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+/shiphub/carrier           {"timestamp":"2026-12-24T02:23:24.084Z","level":"info","service":"shiphub-carrier","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None
+/shiphub/carrier-worker    {"timestamp":"2026-12-24T02:23:30.259Z","level":"info","service":"shiphub-carrier-worker","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None

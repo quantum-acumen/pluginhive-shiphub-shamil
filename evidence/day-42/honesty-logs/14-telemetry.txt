@@ -1,0 +1,12 @@
+
+== telemetry: logs
+  logs: still missing /shiphub/api, /shiphub/api-worker, /shiphub/tracking-api, /shiphub/tracking-worker, /shiphub/carrier, /shiphub/carrier-worker (try 1); waiting 15 s
+  logs: still missing /shiphub/api, /shiphub/api-worker, /shiphub/tracking-api, /shiphub/tracking-worker, /shiphub/carrier, /shiphub/carrier-worker (try 2); waiting 15 s
+Log lines with correlationId day42-never-ran, per log group:
+  /shiphub/api                                0 lines   <- missing
+  /shiphub/api-worker                         0 lines   <- missing
+  /shiphub/tracking-api                       0 lines   <- missing
+  /shiphub/tracking-worker                    0 lines   <- missing
+  /shiphub/carrier                            0 lines   <- missing
+  /shiphub/carrier-worker                     0 lines   <- missing
+FAIL  logs: no log line for day42-never-ran in /shiphub/api, /shiphub/api-worker, /shiphub/tracking-api, /shiphub/tracking-worker, /shiphub/carrier, /shiphub/carrier-worker

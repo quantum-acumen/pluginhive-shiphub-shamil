@@ -307,6 +307,17 @@ export function loadConfig({ source = process.env } = {}) {
             min: 1,
             max: 20,
         }),
+
+        // Demo mode: every shipment takes the happy path to DELIVERED, one
+        // step every demoDelayMs. Off by default; turned on for the AWS
+        // verification run so the journey can wait for DELIVERED
+        // (deploy/verification-levels.md, level 3).
+        demoMode: boolean('TRACKING_DEMO_MODE', false),
+
+        demoDelayMs: integer('TRACKING_DEMO_DELAY_MS', 5000, {
+            min: 250,
+            max: 60000,
+        }),
     };
 
     // --------------------------------------------------

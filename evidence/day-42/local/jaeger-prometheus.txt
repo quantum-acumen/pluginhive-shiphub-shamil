@@ -1,0 +1,25 @@
+Local check after Day 42 (docker compose, 2026-12-23T12:51:02Z), correlation ID day42-9f296055-29c2-4bfa-ab1e-31286c311393
+Journey: evidence/day-42/local/journey.txt (all six steps yes)
+
+== Jaeger (http://localhost:16686, API v3): spans with shiphub.correlation_id=day42-9f296055-29c2-4bfa-ab1e-31286c311393, per service
+  shiphub-api                56 spans in 22 traces
+  shiphub-worker             7 spans in 7 traces
+  shiphub-tracking           14 spans in 7 traces
+  shiphub-tracking-worker    7 spans in 7 traces
+  shiphub-carrier            6 spans in 2 traces
+  shiphub-carrier-worker     12 spans in 12 traces
+
+== Prometheus (http://localhost:9090): scrape targets
+  prometheus                 up
+  shiphub-api                up
+  shiphub-carrier            up
+  shiphub-carrier-worker     up
+  shiphub-tracking           up
+  shiphub-tracking-worker    up
+  shiphub-worker             up
+
+== Prometheus: business counters after the run
+  sum(shiphub_orders_created_total{outcome="created"}) = 1
+  sum(shiphub_labels_purchased_total{outcome="purchased"}) = 1
+  sum(shiphub_carrier_status_changes_total{status="DELIVERED"}) = 1
+  sum(shiphub_carrier_webhook_deliveries_total{outcome="delivered"}) = 7

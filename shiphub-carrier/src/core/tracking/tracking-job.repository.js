@@ -117,7 +117,8 @@ export async function processOneDueTrackingJob() {
 
         const profile = getTrackingProfile(
             shipment.carrier_code,
-            shipment.service_code
+            shipment.service_code,
+            config.tracking
         );
 
         // ----------------------------------
@@ -309,7 +310,7 @@ async function recordJobFailure(jobId, error) {
                 error?.message ?? "Unknown tracking error"
             ).slice(0, 2000),
 
-            config.tracking.maxJobAttempts,
+            config.tracking.maxAttempts,
 
             jobId
         ]

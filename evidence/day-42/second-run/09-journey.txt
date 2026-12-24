@@ -1,0 +1,33 @@
+correlation ID: day42-f80d8306-f182-4d77-ae32-4e7eeeab9dab
+
+[2026-12-23T10:14:03.562Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005004 (Pending), item "Wireless Mouse"
+
+[2026-12-23T10:14:06.984Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T10:14:07.776Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment 01f26391-e917-4401-94ff-f95b578dde5e, reference SHIP-8dd75a00-b0aa-4fdb-a265-8384f347090e, status BOOKED
+
+[2026-12-23T10:14:12.951Z] 4. waiting up to 300s for DELIVERED, and the seller told live
+  status BOOKED, 1 events from TRACKING_SERVICE, live: none yet
+  status LABEL_CREATED, 1 events from TRACKING_SERVICE, live: none yet
+  status PICKED_UP, 2 events from TRACKING_SERVICE, live: BOOKED
+  status PICKED_UP, 2 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT
+  status IN_TRANSIT, 3 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT
+  status IN_TRANSIT, 3 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 3 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 3 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 4 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT
+events: BOOKED -> PICKED_UP -> IN_TRANSIT -> DELIVERED
+live updates to the seller: BOOKED@10:14:17, IN_TRANSIT@10:14:23, IN_TRANSIT@10:14:29, IN_TRANSIT@10:14:35
+
+[2026-12-23T10:19:13.375Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     yes
+  carrier status update reached the api      yes
+  shipment reached DELIVERED                 NO
+  seller told DELIVERED live (Socket.IO)     NO
+FAIL: shipment reached DELIVERED: not seen within 300s
+CORRELATION_ID=day42-f80d8306-f182-4d77-ae32-4e7eeeab9dab

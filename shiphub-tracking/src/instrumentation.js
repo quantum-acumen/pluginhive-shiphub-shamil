@@ -17,6 +17,7 @@ import { register } from 'node:module';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { CORRELATION_ATTRIBUTE, CORRELATION_HEADER, resolveCorrelationId } from './lib/correlation-context.js';
 
 // Requests that would only add noise: Prometheus scrapes and healthchecks.
 const IGNORED_PATHS = new Set(['/metrics', '/health', '/health/live', '/health/ready']);
@@ -45,6 +46,15 @@ if (enabled) {
                 '@opentelemetry/instrumentation-http': {
                     ignoreIncomingRequestHook: (req) =>
                         IGNORED_PATHS.has((req.url ?? '').split('?')[0]),
+                    // Tag the HTTP server span (the X-Ray segment) with the
+                    // correlation ID, and write the resolved ID back to the
+                    // header so the correlation middleware uses the same one.
+                    requestHook: (span, req) => {
+                        if (!req?.headers) return;
+                        const id = resolveCorrelationId(req.headers[CORRELATION_HEADER]);
+                        req.headers[CORRELATION_HEADER] = id;
+                        span.setAttribute(CORRELATION_ATTRIBUTE, id);
+                    },
                 },
             }),
         ],

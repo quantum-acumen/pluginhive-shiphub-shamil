@@ -1,0 +1,127 @@
+[11:38:09Z] start break.sh config
+
+== Would the offline plan check stop API_URL=http://api.shiphub.local:3001? (deploy:check rules, repo file)
+deploy:check: no error, the wrong value would be deployed
+
+== Break 2: new api-worker revision with API_URL=http://api.shiphub.local:3001 (the api listens on 3000)
+good: shiphub-api-worker:5   broken: shiphub-api-worker:6
+
+== Waiting for the rollout: it should COMPLETE, nothing in ECS sees a problem
+rollout of shiphub-api-worker:6: COMPLETED
+
+== Post-deploy verification (verify.sh all) -> evidence/day-42/break-2/broken
+post-deploy verification of commit 5cf5526045af, 2026-12-23T11:41:46Z
+[11:41:46Z] start verify.sh services
+commit 5cf5526045af
+SERVICE          TASK-DEFINITION            IMAGE         DESIRED RUNNING  ROLLOUT
+api              shiphub-api:6              5cf5526045af       1       1  COMPLETED
+api-worker       shiphub-api-worker:6       5cf5526045af       1       1  COMPLETED
+tracking-api     shiphub-tracking-api:5     5cf5526045af       1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:5  5cf5526045af       1       1  COMPLETED
+carrier          shiphub-carrier:5          5cf5526045af       1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:5   5cf5526045af       1       1  COMPLETED
+[11:42:09Z] end   verify.sh services: ok after 23s (recorded in evidence/day-42/break-2/broken/timings.log)
+PASS  level 1  services
+[11:42:10Z] start verify.sh targets
+--------------------------------------------
+|           DescribeTargetHealth           |
++--------------+-------+-----------+-------+
+|  10.41.0.209 |  3000 |  healthy  |  None |
++--------------+-------+-----------+-------+
+[11:42:17Z] end   verify.sh targets: ok after 7s (recorded in evidence/day-42/break-2/broken/timings.log)
+PASS  level 2  targets
+[11:42:18Z] start verify.sh ready
+
+== api readiness through the ALB (http://<alb>/health/ready)
+{"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":1,"required":true},"mongo":{"status":"up","latencyMs":175,"required":true},"sqs":{"status":"up","latencyMs":12,"required":true},"redis":{"status":"down","latencyMs":0,"error":"not configured","required":false}},"uptimeSeconds":5726}
+
+== tracking-api and carrier from inside the VPC (one-off probe task)
+PROBE http://api.shiphub.local:3000/health/ready 200 {"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":2,"required":true},"mongo":{"status":"up","latencyMs":175,"required":true},"sqs":{"status":"up","latencyMs":8,"required":true},"redis":{"status":"down","latencyMs":1,"error":"not configured","required":false}},"uptimeSeconds":5754}
+PROBE http://tracking-api.shiphub.local:3001/health/ready 200 {"status":"ok","service":"shiphub-tracking","checks":{"postgres":{"status":"up","latencyMs":94,"required":true},"sqs":{"status":"up","latencyMs":90,"required":true}},"uptimeSeconds":5742}
+PROBE http://carrier.shiphub.local:4000/health 200 {"success":true,"status":"healthy"}
+
+== PostgreSQL connections (db.connected, TLS read from pg_stat_ssl on the server)
+/shiphub/api               {"timestamp":"2026-12-23T10:06:59.746Z","level":"info","service":"shiphub-api","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+None
+/shiphub/api-worker        {"timestamp":"2026-12-23T11:39:20.581Z","level":"info","service":"shiphub-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+/shiphub/tracking-api      {"timestamp":"2026-12-23T10:07:11.199Z","level":"info","service":"shiphub-tracking","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+None
+None
+/shiphub/tracking-worker   {"timestamp":"2026-12-23T10:07:05.176Z","level":"info","service":"shiphub-tracking-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+None
+None
+/shiphub/carrier           {"timestamp":"2026-12-23T10:07:17.485Z","level":"info","service":"shiphub-carrier","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None
+None
+None
+/shiphub/carrier-worker    {"timestamp":"2026-12-23T10:07:28.698Z","level":"info","service":"shiphub-carrier-worker","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None
+None
+None
+[11:44:00Z] end   verify.sh ready: ok after 102s (recorded in evidence/day-42/break-2/broken/timings.log)
+PASS  level 2  ready
+[11:44:01Z] start verify.sh internal
+
+== Through the ALB: internal paths must answer 404
+GET    /internal/items/updated              404
+POST   /internal/items/updated              404
+GET    /internal/carriers/rates-changed     404
+POST   /internal/carriers/rates-changed     404
+GET    /internal                            404
+POST   /internal                            404
+GET    /metrics                             404
+POST   /metrics                             404
+GET    /metrics/x                           404
+POST   /metrics/x                           404
+
+== The tasks' own public IPs must not answer (security group: ALB only)
+api           <task public ip>:3000  no answer (timed out), as expected
+tracking-api  <task public ip>:3001  no answer (timed out), as expected
+carrier       <task public ip>:4000  no answer (timed out), as expected
+[11:44:44Z] end   verify.sh internal: ok after 43s (recorded in evidence/day-42/break-2/broken/timings.log)
+PASS  level 2  internal
+[11:44:45Z] start verify.sh journey
+correlation ID: day42-6e26c47f-d239-416d-9965-bd7adddbc215
+
+[2026-12-23T11:44:54.512Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005009 (Pending), item "Wireless Mouse"
+
+[2026-12-23T11:44:57.677Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T11:44:58.453Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment e9c485ab-16d8-49f1-9c69-bc29190fe818, reference SHIP-053a75ba-0907-4760-bb21-f890e00ed64c, status BOOKED
+
+[2026-12-23T11:45:03.655Z] 4. waiting up to 300s for DELIVERED, and the seller told live
+  status BOOKED, 1 events from TRACKING_SERVICE, live: none yet
+  status LABEL_CREATED, 2 events from TRACKING_SERVICE, live: none yet
+  status PICKED_UP, 3 events from TRACKING_SERVICE, live: none yet
+  status IN_TRANSIT, 4 events from TRACKING_SERVICE, live: none yet
+  status AT_DESTINATION_HUB, 5 events from TRACKING_SERVICE, live: none yet
+  status OUT_FOR_DELIVERY, 6 events from TRACKING_SERVICE, live: none yet
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: none yet
+events: LABEL_CREATED -> BOOKED -> PICKED_UP -> IN_TRANSIT -> AT_DESTINATION_HUB -> OUT_FOR_DELIVERY -> DELIVERED
+live updates to the seller: none
+
+[2026-12-23T11:50:06.522Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     yes
+  carrier status update reached the api      yes
+  shipment reached DELIVERED                 yes
+  seller told DELIVERED live (Socket.IO)     NO
+FAIL: seller told DELIVERED live (Socket.IO): not seen within 300s
+CORRELATION_ID=day42-6e26c47f-d239-416d-9965-bd7adddbc215
+[11:50:07Z] end   verify.sh journey: FAILED(1) after 322s (recorded in evidence/day-42/break-2/broken/timings.log)
+FAIL  level 3  journey    seller told DELIVERED live (Socket.IO): not seen within 300s
+Stopped at the first failure: levels after 3 were not checked.
+
+== What the api-worker logged (first error since the break)
+{"timestamp":"2026-12-23T11:45:11.507Z","level":"error","service":"shiphub-worker","message":"[SocketNotify] Error reaching shiphub-api: fetch failed","correlationId":"day42-6e26c47f-d239-416d-9965-bd7adddbc215","traceId":"3124a1c5d1553302e79de80f15e60c46","spanId":"e8e211a4d0779fd3"}
+{"timestamp":"2026-12-23T11:45:17.362Z","level":"error","service":"shiphub-worker","message":"[SocketNotify] Error reaching shiphub-api: fetch failed","correlationId":"day42-6e26c47f-d239-416d-9965-bd7adddbc215","traceId":"99a57392568d097c0950bf8c2689c2f2","spanId":"96f13fea211eddd1"}
+{"timestamp":"2026-12-23T11:45:23.377Z","level":"error","service":"shiphub-worker","message":"[SocketNotify] Error reaching shiphub-api: fetch failed","correlationId":"day42-6e26c47f-d239-416d-9965-bd7adddbc215","traceId":"dc296cad84afc2a7896a39a3d7e755b4","spanId":"1d7a0a2647fa1034"}
+[11:50:11Z] end   break.sh config: ok after 722s (recorded in evidence/day-42/timings.log)

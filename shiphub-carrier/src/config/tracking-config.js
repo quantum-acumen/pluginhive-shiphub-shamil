@@ -53,7 +53,20 @@ export const trackingProfiles = Object.freeze({
     }
 });
 
-export function getTrackingProfile(carrierCode, serviceCode) {
+// Demo mode (TRACKING_DEMO_MODE): straight to DELIVERED, no random detours.
+export const DEMO_HAPPY_PATH = Object.freeze({
+    LABEL_CREATED: [{ status: "PICKED_UP", weight: 100 }],
+    PICKED_UP: [{ status: "IN_TRANSIT", weight: 100 }],
+    IN_TRANSIT: [{ status: "AT_DESTINATION_HUB", weight: 100 }],
+    AT_DESTINATION_HUB: [{ status: "OUT_FOR_DELIVERY", weight: 100 }],
+    OUT_FOR_DELIVERY: [{ status: "DELIVERED", weight: 100 }]
+});
+
+export function getTrackingProfile(
+    carrierCode,
+    serviceCode,
+    { demoMode = false, demoDelayMs = 5000 } = {}
+) {
     const key = `${carrierCode}:${serviceCode}`;
 
     const profile = trackingProfiles[key];
@@ -62,6 +75,14 @@ export function getTrackingProfile(carrierCode, serviceCode) {
         throw new Error(
             `Tracking profile not found: ${key}`
         );
+    }
+
+    if (demoMode) {
+        return {
+            minDelayMs: demoDelayMs,
+            maxDelayMs: demoDelayMs,
+            transitionOverrides: DEMO_HAPPY_PATH
+        };
     }
 
     return profile;

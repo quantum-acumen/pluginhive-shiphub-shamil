@@ -1,0 +1,29 @@
+
+== telemetry: logs
+Log lines with correlationId day42-3e2f886f-bb14-4e3b-855f-497b5adac717, per log group:
+  /shiphub/api                               52 lines
+  /shiphub/api-worker                        21 lines
+  /shiphub/tracking-api                      12 lines
+  /shiphub/tracking-worker                   14 lines
+  /shiphub/carrier                            3 lines
+  /shiphub/carrier-worker                    12 lines
+PASS  logs
+
+== telemetry: traces
+  traces: still missing shiphub-api (try 1); waiting 15 s
+  traces: still missing shiphub-api (try 2); waiting 15 s
+  traces: still missing shiphub-api (try 3); waiting 15 s
+  traces: still missing shiphub-api (try 4); waiting 15 s
+  traces: still missing shiphub-api (try 5); waiting 15 s
+  traces: still missing shiphub-api (try 6); waiting 15 s
+  traces: still missing shiphub-api (try 7); waiting 15 s
+  traces: still missing shiphub-api (try 8); waiting 15 s
+  traces: still missing shiphub-api (try 9); waiting 15 s
+X-Ray: 26 trace(s) with annotation.shiphub_correlation_id = "day42-3e2f886f-bb14-4e3b-855f-497b5adac717" (e.g. 1-87e50e82-19ceb539885f5ef5953b881d); segments per service:
+  shiphub-api                                 0 segments   <- missing
+  shiphub-worker                              7 segments
+  shiphub-tracking                           12 segments
+  shiphub-tracking-worker                     7 segments
+  shiphub-carrier                             3 segments
+  shiphub-carrier-worker                     12 segments
+FAIL  traces: no X-Ray segment from shiphub-api for day42-3e2f886f-bb14-4e3b-855f-497b5adac717

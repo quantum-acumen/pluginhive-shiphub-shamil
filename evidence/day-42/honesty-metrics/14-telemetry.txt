@@ -1,0 +1,22 @@
+
+== telemetry: metrics
+  metrics: still missing order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker, shiphub-api reporting, shiphub-tracking-worker reporting, shiphub-carrier reporting, shiphub-carrier-worker reporting (try 1); waiting 15 s
+  metrics: still missing order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker, shiphub-api reporting, shiphub-tracking-worker reporting, shiphub-carrier reporting, shiphub-carrier-worker reporting (try 2); waiting 15 s
+  metrics: still missing order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker, shiphub-api reporting (try 3); waiting 15 s
+  metrics: still missing order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker (try 4); waiting 15 s
+  metrics: still missing order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker (try 5); waiting 15 s
+  metrics: still missing order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker (try 6); waiting 15 s
+  metrics: still missing order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker (try 7); waiting 15 s
+CloudWatch (namespace ShipHub) since 2026-12-23T11:00:16.000Z:
+  order created                               0    <- missing
+  label purchased                             0    <- missing
+  shipment delivered                          0    <- missing
+  webhook sent by the carrier                 0    <- missing
+  webhook processed by the api-worker         0    <- missing
+  shiphub-api reporting                       1 
+  shiphub-worker reporting                    1 
+  shiphub-tracking reporting                  1 
+  shiphub-tracking-worker reporting           1 
+  shiphub-carrier reporting                   1 
+  shiphub-carrier-worker reporting            1 
+FAIL  metrics: no CloudWatch data point since 2026-12-23T11:00:16.000Z for: order created, label purchased, shipment delivered, webhook sent by the carrier, webhook processed by the api-worker

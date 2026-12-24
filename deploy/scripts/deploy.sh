@@ -24,6 +24,7 @@ IMAGES=(
     "shiphub-tracking|shiphub-tracking|runtime"
     "shiphub-tracking-migrate|shiphub-tracking|migrate"
     "shiphub-carrier|shiphub-carrier|"
+    "shiphub-otel-collector|deploy/otel|"
 )
 
 # Fill ${NAME} placeholders from the environment; fail if one is left.
@@ -50,8 +51,8 @@ cmd_preflight() {
     fi
 
     say "Working tree: images must match commit ${GIT_SHA:0:12}"
-    if [ -n "$(git -C "$ROOT" status --porcelain -- shiphub-api shiphub-tracking shiphub-carrier deploy/task-definitions)" ] && [ "${ALLOW_DIRTY:-}" != 1 ]; then
-        git -C "$ROOT" status --short -- shiphub-api shiphub-tracking shiphub-carrier deploy/task-definitions
+    if [ -n "$(git -C "$ROOT" status --porcelain -- shiphub-api shiphub-tracking shiphub-carrier deploy/otel deploy/task-definitions)" ] && [ "${ALLOW_DIRTY:-}" != 1 ]; then
+        git -C "$ROOT" status --short -- shiphub-api shiphub-tracking shiphub-carrier deploy/otel deploy/task-definitions
         die "uncommitted changes would be built into an image tagged ${GIT_SHA:0:12}: commit them first"
     fi
     echo "clean"

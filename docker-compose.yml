@@ -52,6 +52,9 @@ x-carrier-env: &carrier-env
   MOCK_EXPRESS_WEBHOOK_SECRET_FILE: /run/secrets/mock_express_webhook_secret
   SWIFT_POST_WEBHOOK_SECRET_FILE: /run/secrets/swift_post_webhook_secret
 
+  # Traces to Jaeger, like the other services (docs/architecture/tracing.md).
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
 services:
   postgres:
     image: postgres:16-alpine

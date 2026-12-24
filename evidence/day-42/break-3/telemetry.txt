@@ -1,0 +1,166 @@
+[12:09:16Z] start break.sh telemetry
+
+== Break 3: detach shiphub-telemetry from shiphub-api-task (the api's collector loses X-Ray and EMF)
+
+== Waiting for the api's collector to be refused (it exports every scrape, 60 s)
+first export denied: +38.2s after the IAM call
+denial: is not authorized to perform: logs:PutLogEvents on resource: arn:aws:logs:ap-southeast-2:<account>:log-group:/shiphub/metrics:log-stream:shiphub-api because no identity-based policy allows the logs:PutLogEvents action
+
+== The api itself (orders must not notice: the collector is not essential)
+api	1	1
+
+== Post-deploy verification (verify.sh all) -> evidence/day-42/break-3/broken
+post-deploy verification of commit 5cf5526045af, 2026-12-23T12:10:05Z
+[12:10:05Z] start verify.sh services
+commit 5cf5526045af
+SERVICE          TASK-DEFINITION            IMAGE         DESIRED RUNNING  ROLLOUT
+api              shiphub-api:6              5cf5526045af       1       1  COMPLETED
+api-worker       shiphub-api-worker:5       5cf5526045af       1       1  COMPLETED
+tracking-api     shiphub-tracking-api:5     5cf5526045af       1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:5  5cf5526045af       1       1  COMPLETED
+carrier          shiphub-carrier:5          5cf5526045af       1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:5   5cf5526045af       1       1  COMPLETED
+[12:10:34Z] end   verify.sh services: ok after 29s (recorded in evidence/day-42/break-3/broken/timings.log)
+PASS  level 1  services
+[12:10:35Z] start verify.sh targets
+--------------------------------------------
+|           DescribeTargetHealth           |
++--------------+-------+-----------+-------+
+|  10.41.0.209 |  3000 |  healthy  |  None |
++--------------+-------+-----------+-------+
+[12:10:41Z] end   verify.sh targets: ok after 6s (recorded in evidence/day-42/break-3/broken/timings.log)
+PASS  level 2  targets
+[12:10:42Z] start verify.sh ready
+
+== api readiness through the ALB (http://<alb>/health/ready)
+{"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":2,"required":true},"mongo":{"status":"up","latencyMs":176,"required":true},"sqs":{"status":"up","latencyMs":9,"required":true},"redis":{"status":"down","latencyMs":1,"error":"not configured","required":false}},"uptimeSeconds":7430}
+
+== tracking-api and carrier from inside the VPC (one-off probe task)
+PROBE http://api.shiphub.local:3000/health/ready 200 {"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":2,"required":true},"mongo":{"status":"up","latencyMs":176,"required":true},"sqs":{"status":"up","latencyMs":6,"required":true},"redis":{"status":"down","latencyMs":1,"error":"not configured","required":false}},"uptimeSeconds":7460}
+PROBE http://tracking-api.shiphub.local:3001/health/ready 200 {"status":"ok","service":"shiphub-tracking","checks":{"postgres":{"status":"up","latencyMs":113,"required":true},"sqs":{"status":"up","latencyMs":108,"required":true}},"uptimeSeconds":7448}
+PROBE http://carrier.shiphub.local:4000/health 200 {"success":true,"status":"healthy"}
+
+== PostgreSQL connections (db.connected, TLS read from pg_stat_ssl on the server)
+/shiphub/api               {"timestamp":"2026-12-23T10:06:59.746Z","level":"info","service":"shiphub-api","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+None
+/shiphub/api-worker        {"timestamp":"2026-12-23T11:56:45.922Z","level":"info","service":"shiphub-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+None
+/shiphub/tracking-api      {"timestamp":"2026-12-23T10:07:11.199Z","level":"info","service":"shiphub-tracking","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+None
+None
+None
+/shiphub/tracking-worker   {"timestamp":"2026-12-23T10:07:05.176Z","level":"info","service":"shiphub-tracking-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+None
+None
+None
+/shiphub/carrier           {"timestamp":"2026-12-23T10:07:17.485Z","level":"info","service":"shiphub-carrier","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None
+None
+None
+None
+/shiphub/carrier-worker    {"timestamp":"2026-12-23T10:07:28.698Z","level":"info","service":"shiphub-carrier-worker","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None
+None
+None
+None
+[12:12:24Z] end   verify.sh ready: ok after 102s (recorded in evidence/day-42/break-3/broken/timings.log)
+PASS  level 2  ready
+[12:12:25Z] start verify.sh internal
+
+== Through the ALB: internal paths must answer 404
+GET    /internal/items/updated              404
+POST   /internal/items/updated              404
+GET    /internal/carriers/rates-changed     404
+POST   /internal/carriers/rates-changed     404
+GET    /internal                            404
+POST   /internal                            404
+GET    /metrics                             404
+POST   /metrics                             404
+GET    /metrics/x                           404
+POST   /metrics/x                           404
+
+== The tasks' own public IPs must not answer (security group: ALB only)
+api           <task public ip>:3000  no answer (timed out), as expected
+tracking-api  <task public ip>:3001  no answer (timed out), as expected
+carrier       <task public ip>:4000  no answer (timed out), as expected
+[12:13:07Z] end   verify.sh internal: ok after 42s (recorded in evidence/day-42/break-3/broken/timings.log)
+PASS  level 2  internal
+[12:13:08Z] start verify.sh journey
+correlation ID: day42-3e2f886f-bb14-4e3b-855f-497b5adac717
+
+[2026-12-23T12:13:15.382Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005011 (Pending), item "Wireless Mouse"
+
+[2026-12-23T12:13:18.503Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T12:13:19.297Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment f023f4ff-8f2c-4bb9-bc50-85fe3ca0263a, reference SHIP-fe3fe539-8636-47bc-845c-dc8813474c54, status BOOKED
+
+[2026-12-23T12:13:24.082Z] 4. waiting up to 300s for DELIVERED, and the seller told live
+  status BOOKED, 1 events from TRACKING_SERVICE, live: none yet
+  status LABEL_CREATED, 2 events from TRACKING_SERVICE, live: none yet
+  status LABEL_CREATED, 2 events from TRACKING_SERVICE, live: BOOKED
+  status PICKED_UP, 3 events from TRACKING_SERVICE, live: BOOKED
+  status IN_TRANSIT, 4 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 5 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 5 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT
+  status OUT_FOR_DELIVERY, 6 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT
+  status OUT_FOR_DELIVERY, 6 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY -> DELIVERED
+events: LABEL_CREATED -> BOOKED -> PICKED_UP -> IN_TRANSIT -> AT_DESTINATION_HUB -> OUT_FOR_DELIVERY -> DELIVERED
+live updates to the seller: BOOKED@12:13:28, IN_TRANSIT@12:13:34, IN_TRANSIT@12:13:40, IN_TRANSIT@12:13:46, OUT_FOR_DELIVERY@12:13:52, DELIVERED@12:13:58
+
+[2026-12-23T12:14:00.475Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     yes
+  carrier status update reached the api      yes
+  shipment reached DELIVERED                 yes
+  seller told DELIVERED live (Socket.IO)     yes
+CORRELATION_ID=day42-3e2f886f-bb14-4e3b-855f-497b5adac717
+correlation ID saved to evidence/day-42/break-3/broken/correlation-id.txt (next: verify.sh telemetry)
+[12:14:00Z] end   verify.sh journey: ok after 52s (recorded in evidence/day-42/break-3/broken/timings.log)
+PASS  level 3  journey
+[12:14:01Z] start verify.sh telemetry
+
+== telemetry: logs
+Log lines with correlationId day42-3e2f886f-bb14-4e3b-855f-497b5adac717, per log group:
+  /shiphub/api                               52 lines
+  /shiphub/api-worker                        21 lines
+  /shiphub/tracking-api                      12 lines
+  /shiphub/tracking-worker                   14 lines
+  /shiphub/carrier                            3 lines
+  /shiphub/carrier-worker                    12 lines
+PASS  logs
+
+== telemetry: traces
+  traces: still missing shiphub-api (try 1); waiting 15 s
+  traces: still missing shiphub-api (try 2); waiting 15 s
+  traces: still missing shiphub-api (try 3); waiting 15 s
+  traces: still missing shiphub-api (try 4); waiting 15 s
+  traces: still missing shiphub-api (try 5); waiting 15 s
+  traces: still missing shiphub-api (try 6); waiting 15 s
+  traces: still missing shiphub-api (try 7); waiting 15 s
+  traces: still missing shiphub-api (try 8); waiting 15 s
+  traces: still missing shiphub-api (try 9); waiting 15 s
+X-Ray: 26 trace(s) with annotation.shiphub_correlation_id = "day42-3e2f886f-bb14-4e3b-855f-497b5adac717" (e.g. 1-87e50e82-19ceb539885f5ef5953b881d); segments per service:
+  shiphub-api                                 0 segments   <- missing
+  shiphub-worker                              7 segments
+  shiphub-tracking                           12 segments
+  shiphub-tracking-worker                     7 segments
+  shiphub-carrier                             3 segments
+  shiphub-carrier-worker                     12 segments
+FAIL  traces: no X-Ray segment from shiphub-api for day42-3e2f886f-bb14-4e3b-855f-497b5adac717
+[12:19:10Z] end   verify.sh telemetry: FAILED(1) after 309s (recorded in evidence/day-42/break-3/broken/timings.log)
+FAIL  level 4  telemetry  traces: no X-Ray segment from shiphub-api for day42-3e2f886f-bb14-4e3b-855f-497b5adac717
+Stopped at the first failure: levels after 4 were not checked.
+
+== Alarm shiphub-telemetry-missing (3 x 60 s periods with fewer than 6 services reporting)
+ALARM	2026-12-23T12:12:31.715000+00:00	Threshold Crossed: 3 datapoints [5.0 (23/12/26 12:11:00), 5.0 (23/12/26 12:10:00), 5.0 (23/12/26 12:09:00)] were less than the threshold (6.0).
+[12:19:13Z] end   break.sh telemetry: ok after 597s (recorded in evidence/day-42/timings.log)

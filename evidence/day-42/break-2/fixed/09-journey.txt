@@ -1,0 +1,34 @@
+correlation ID: day42-543816f0-0bd7-4010-aeff-0071b414b33d
+
+[2026-12-23T12:06:49.952Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005010 (Pending), item "Wireless Mouse"
+
+[2026-12-23T12:06:53.505Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T12:06:54.301Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment 2b84c6ea-e1b1-45d4-9eae-3441ed0bb1d5, reference SHIP-417156f8-eea2-4ab2-8e07-5cb4b2a6b3dc, status BOOKED
+
+[2026-12-23T12:06:59.804Z] 4. waiting up to 300s for DELIVERED, and the seller told live
+  status LABEL_CREATED, 2 events from TRACKING_SERVICE, live: none yet
+  status PICKED_UP, 3 events from TRACKING_SERVICE, live: BOOKED
+  status PICKED_UP, 3 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT
+  status IN_TRANSIT, 4 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT
+  status IN_TRANSIT, 4 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 5 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT
+  status AT_DESTINATION_HUB, 5 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT
+  status OUT_FOR_DELIVERY, 6 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT
+  status OUT_FOR_DELIVERY, 6 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY
+  status DELIVERED, 7 events from TRACKING_SERVICE, live: BOOKED -> IN_TRANSIT -> IN_TRANSIT -> IN_TRANSIT -> OUT_FOR_DELIVERY -> DELIVERED
+events: LABEL_CREATED -> BOOKED -> PICKED_UP -> IN_TRANSIT -> AT_DESTINATION_HUB -> OUT_FOR_DELIVERY -> DELIVERED
+live updates to the seller: BOOKED@12:07:03, IN_TRANSIT@12:07:10, IN_TRANSIT@12:07:16, IN_TRANSIT@12:07:22, OUT_FOR_DELIVERY@12:07:28, DELIVERED@12:07:34
+
+[2026-12-23T12:07:36.493Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     yes
+  carrier status update reached the api      yes
+  shipment reached DELIVERED                 yes
+  seller told DELIVERED live (Socket.IO)     yes
+CORRELATION_ID=day42-543816f0-0bd7-4010-aeff-0071b414b33d

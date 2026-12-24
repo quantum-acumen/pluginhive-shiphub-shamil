@@ -10,14 +10,32 @@ import {
 import { validateSellerQuote } from './seller-quote.validator.js';
 import { indexNewShipment } from '../search/shipment-search.service.js';
 import { findOrderItemNames } from '../../orders/index.js';
+import { orderFailureOutcome, recordLabelPurchase } from '../../../core/observability/metrics.js';
 
-export async function purchaseShippingLabel({
+/**
+ * Buys a label and counts the outcome in shiphub_labels_purchased_total
+ * (carrier and outcome only; never the seller, quote or shipment).
+ */
+export async function purchaseShippingLabel(args) {
+    const seen = { carrier: null, replayed: false };
+    try {
+        const shipment = await bookLabel(args, seen);
+        recordLabelPurchase(seen.carrier, seen.replayed ? 'replayed' : 'purchased');
+        return shipment;
+    } catch (error) {
+        recordLabelPurchase(seen.carrier, orderFailureOutcome(error));
+        throw error;
+    }
+}
+
+async function bookLabel({
     quoteId,
     idempotencyKey,
     sellerId,
-}) {
+}, seen) {
 
    const sellerQuote = await validateSellerQuote({sellerId, quoteId})
+   seen.carrier = sellerQuote.carrier_code;
 
    // Copied onto the shipment once, so lists and search never need the order again.
    const { customer, itemName } = await findOrderItemNames(sellerQuote.order_id, sellerQuote.item_id);
@@ -33,6 +51,7 @@ export async function purchaseShippingLabel({
     if (reservation.kind !== 'RESERVED') {
         switch (reservation.kind) {
             case 'EXISTING':
+                seen.replayed = true;
                 return reservation.shipment;
 
             case 'NOT_FOUND':

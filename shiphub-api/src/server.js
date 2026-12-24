@@ -7,9 +7,10 @@ import { createApp } from "./app.js";
 import { initSocket } from "./core/config/socket.js";
 import { authenticateSocket } from "./modules/auth/index.js";
 import { registerSocketHandlers } from "./sockets/index.js";
-import { initMetrics } from "./core/observability/metrics.js";
+import { initMetrics, primeBusinessSeries } from "./core/observability/metrics.js";
 
 initMetrics(process.env.SERVICE_NAME || 'shiphub-api');
+primeBusinessSeries('api');
 
 const PORT = Number(config.port) || 3000;
 const HOST = config.host || "0.0.0.0";

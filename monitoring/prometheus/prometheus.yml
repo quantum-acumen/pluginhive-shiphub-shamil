@@ -32,6 +32,17 @@ scrape_configs:
     static_configs:
       - targets: ['tracking-worker:9464']
 
+  # Mock carrier: booking API and its tracking + webhook worker.
+  - job_name: shiphub-carrier
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['shiphub-carrier:4000']
+
+  - job_name: shiphub-carrier-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['shiphub-carrier-worker:9464']
+
   - job_name: prometheus
     static_configs:
       - targets: ['localhost:9090']

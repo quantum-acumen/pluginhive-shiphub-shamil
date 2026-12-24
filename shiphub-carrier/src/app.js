@@ -7,9 +7,10 @@ import { errorHandler } from "./middlewares/error-middleware.js";
 import { failureInjection } from "./middlewares/failure-injection.js";
 import { correlationMiddleware } from "./shared/correlation-context.js";
 import { logger } from "./shared/logger.js";
+import { metricsHandler } from "./shared/metrics.js";
 
-// Health checks would drown the request log.
-const QUIET_PATHS = new Set(["/health"]);
+// Scrapes and health checks would drown the request log.
+const QUIET_PATHS = new Set(["/health", "/metrics"]);
 
 
 const app = express();
@@ -47,6 +48,8 @@ app.use((req, res, next) => {
     next();
 });
 
+// Internal only: the ALB never routes to the carrier.
+app.get("/metrics", metricsHandler);
 
 app.get("/", (req, res) => {
     res.json({

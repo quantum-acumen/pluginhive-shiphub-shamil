@@ -33,6 +33,23 @@ A role with no policy still has to exist: it makes the "two roles" rule hold
 everywhere, and if code starts calling AWS it gets `AccessDenied` in the logs
 instead of silently using broader credentials.
 
+## Telemetry (Day 42): one managed policy on the task roles
+
+Each service task runs an ADOT collector sidecar (`deploy/otel`). The
+collector runs **inside the task**, so it uses the **task role**, never the
+execution role. The managed policy `shiphub-telemetry`
+(`telemetry-policy.json`, created and attached by `infra/shiphub.yml`) is
+attached to the six service roles. The three migration tasks run no collector
+and do not get it.
+
+| Allows | On | Why |
+|---|---|---|
+| `xray:PutTraceSegments`, `PutTelemetryRecords`, `GetSamplingRules`, `GetSamplingTargets` | `*` (X-Ray has no resource-level permissions for these) | the `awsxray` exporter sends spans |
+| `logs:CreateLogStream`, `PutLogEvents`, `DescribeLogStreams` | `/shiphub/metrics` only | the `awsemf` exporter writes the metric lines; it cannot touch the services' log groups |
+
+Detaching the policy from one role silences only that service's telemetry
+(Day 42, break 3). The service keeps running: the sidecar is not essential.
+
 ## No access keys anywhere
 
 - **In AWS:** the SDK gets temporary credentials for the task role from the

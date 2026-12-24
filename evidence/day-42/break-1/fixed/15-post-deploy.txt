@@ -1,0 +1,8 @@
+post-deploy verification of commit 5cf5526045af, 2026-12-23T11:30:17Z
+PASS  level 1  services
+PASS  level 2  targets
+PASS  level 2  ready
+PASS  level 2  internal
+PASS  level 3  journey
+PASS  level 4  telemetry
+All levels passed (1 deploy status, 2 health, 3 critical journey, 4 telemetry).

@@ -1,0 +1,38 @@
+
+== telemetry: logs
+Log lines with correlationId day42-0c58e1da-1d7b-4ac3-9e0c-e7a1d443ca28, per log group:
+  /shiphub/api                               49 lines
+  /shiphub/api-worker                        12 lines
+  /shiphub/tracking-api                      12 lines
+  /shiphub/tracking-worker                    8 lines
+  /shiphub/carrier                            3 lines
+  /shiphub/carrier-worker                    12 lines
+PASS  logs
+
+== telemetry: traces
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 1); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 2); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 3); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 4); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 5); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 6); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 7); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 8); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 9); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 10); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 11); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 12); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 13); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 14); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 15); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 16); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 17); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 18); waiting 15 s
+X-Ray: 0 trace(s) with annotation.shiphub_correlation_id = "day42-0c58e1da-1d7b-4ac3-9e0c-e7a1d443ca28"; segments per service:
+  shiphub-api                                 0 segments   <- missing
+  shiphub-worker                              0 segments   <- missing
+  shiphub-tracking                            0 segments   <- missing
+  shiphub-tracking-worker                     0 segments   <- missing
+  shiphub-carrier                             0 segments   <- missing
+  shiphub-carrier-worker                      0 segments   <- missing
+FAIL  traces: no X-Ray segment from shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker for day42-0c58e1da-1d7b-4ac3-9e0c-e7a1d443ca28

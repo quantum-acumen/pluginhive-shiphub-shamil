@@ -1,0 +1,12 @@
+2026-12-23T11:11:30Z  verify.sh services              26s  ok
+2026-12-23T11:11:57Z  verify.sh targets                8s  ok
+2026-12-23T11:12:06Z  verify.sh ready                 99s  ok
+2026-12-23T11:13:46Z  verify.sh internal              44s  ok
+2026-12-23T11:14:31Z  verify.sh journey               54s  ok
+2026-12-23T11:15:26Z  verify.sh telemetry             29s  ok
+2026-12-23T11:30:17Z  verify.sh services              24s  ok
+2026-12-23T11:30:42Z  verify.sh targets                7s  ok
+2026-12-23T11:30:50Z  verify.sh ready                104s  ok
+2026-12-23T11:32:35Z  verify.sh internal              43s  ok
+2026-12-23T11:33:20Z  verify.sh journey               53s  ok
+2026-12-23T11:34:14Z  verify.sh telemetry             45s  ok

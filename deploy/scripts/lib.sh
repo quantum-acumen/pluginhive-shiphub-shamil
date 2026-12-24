@@ -43,7 +43,8 @@ start_masking() {
 }
 
 # mask < file: for anything saved to the evidence folder.
-mask() { sed "s/${AWS_ACCOUNT_ID:-000000000000}/<account>/g"; }
+# -u: line by line, so a long command (break.sh) shows its output as it runs.
+mask() { sed -u "s/${AWS_ACCOUNT_ID:-000000000000}/<account>/g"; }
 
 # Save a command's output as evidence (masked) and show it.
 evidence() {
@@ -85,6 +86,10 @@ timed() {
     local status="ok"; [ "$rc" -eq 0 ] || status="FAILED($rc)"
     printf '%s  %-28s %5ss  %s\n' "$(date -u -d "@$t0" +%Y-%m-%dT%H:%M:%SZ)" "$name" "$((t1 - t0))" "$status" >> "$TIMINGS"
     echo "[$(date -u +%H:%M:%SZ)] end   $name: $status after $((t1 - t0))s (recorded in ${TIMINGS#"$ROOT"/})"
+    # TIMED_NO_FAIL=1: report through TIMED_RC instead of the return code
+    # (set -e is on again here, so a non-zero return would end the caller).
+    TIMED_RC="$rc"
+    [ "${TIMED_NO_FAIL:-}" = 1 ] && return 0
     return "$rc"
 }
 

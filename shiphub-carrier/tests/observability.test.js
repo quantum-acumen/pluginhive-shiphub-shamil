@@ -8,6 +8,18 @@ import {
     resolveCorrelationId,
     runWithCorrelation
 } from "../src/shared/correlation-context.js";
+import {
+    carrierLabel,
+    labelsTotal,
+    recordLabel,
+    recordStatusChange,
+    recordWebhookDelivery,
+    registry,
+    statusChangesTotal,
+    webhookDeliveriesTotal
+} from "../src/shared/metrics.js";
+import { DEMO_HAPPY_PATH, getTrackingProfile } from "../src/config/tracking-config.js";
+import { getNextTrackingStatus } from "../src/core/tracking/tracking.engine.js";
 
 setLogService("shiphub-carrier");
 
@@ -72,9 +84,70 @@ test("a plain caller ID is kept; anything unsafe is replaced", () => {
 });
 
 test("the correlation ID is only in scope inside runWithCorrelation", async () => {
-    await runWithCorrelation("day41-scope-test", async () => {
+    await runWithCorrelation("day42-scope-test", async () => {
         await new Promise((resolve) => setTimeout(resolve, 1));
-        assert.equal(getCorrelationId(), "day41-scope-test");
+        assert.equal(getCorrelationId(), "day42-scope-test");
     });
     assert.equal(getCorrelationId(), null);
+});
+
+// ---- metrics --------------------------------------------------------------
+
+test("unknown carriers, statuses and outcomes never create new series", async () => {
+    labelsTotal.reset();
+    statusChangesTotal.reset();
+    webhookDeliveriesTotal.reset();
+
+    recordLabel("MOCK_EXPRESS", "created");
+    recordLabel("attacker-carrier", "whatever");
+    recordStatusChange("SWIFT_POST", "NOT_A_STATUS");
+    recordWebhookDelivery("mock_express", "delivered");
+
+    assert.equal(carrierLabel("mock_express"), "MOCK_EXPRESS");
+
+    const labels = (await labelsTotal.get()).values.map((v) => v.labels);
+    assert.deepEqual(labels, [
+        { carrier: "MOCK_EXPRESS", outcome: "created" },
+        { carrier: "unknown", outcome: "error" },
+    ]);
+    assert.deepEqual((await statusChangesTotal.get()).values[0].labels, { carrier: "SWIFT_POST", status: "unknown" });
+
+    const text = await registry.metrics();
+    assert.match(text, /shiphub_carrier_webhook_deliveries_total\{carrier="MOCK_EXPRESS",outcome="delivered"\} 1/);
+});
+
+// ---- demo mode ------------------------------------------------------------
+
+test("demo mode takes every shipment straight to DELIVERED at a fixed pace", () => {
+    const profile = getTrackingProfile("MOCK_EXPRESS", "EXPRESS", { demoMode: true, demoDelayMs: 3000 });
+    assert.equal(profile.minDelayMs, 3000);
+    assert.equal(profile.maxDelayMs, 3000);
+
+    const path = ["LABEL_CREATED"];
+    while (path.length < 10) {
+        // random() at the very top of the range would pick the last option of a
+        // random choice; with one option per step the path cannot vary.
+        const next = getNextTrackingStatus(path.at(-1), {
+            random: () => 0.999,
+            transitionOverrides: DEMO_HAPPY_PATH,
+        });
+        if (!next) break;
+        path.push(next);
+    }
+    assert.deepEqual(path, ["LABEL_CREATED", "PICKED_UP", "IN_TRANSIT", "AT_DESTINATION_HUB", "OUT_FOR_DELIVERY", "DELIVERED"]);
+});
+
+test("without demo mode the normal profile is unchanged", () => {
+    const profile = getTrackingProfile("MOCK_EXPRESS", "STANDARD");
+    assert.equal(profile.minDelayMs, 60_000);
+    assert.notEqual(profile.transitionOverrides, DEMO_HAPPY_PATH);
+});
+
+test("the worker starts the CloudWatch series at 0, for real carriers only", async () => {
+    const { primeWorkerSeries, registry: reg } = await import("../src/shared/metrics.js");
+    primeWorkerSeries();
+    const text = await reg.metrics();
+    assert.match(text, /shiphub_carrier_status_changes_total\{carrier="SWIFT_POST",status="RETURNED"[^}]*\} 0/);
+    assert.match(text, /shiphub_carrier_webhook_deliveries_total\{carrier="MOCK_EXPRESS",outcome="failed"[^}]*\} 0/);
+    assert.doesNotMatch(text, /status="IN_TRANSIT"[^}]*\} 0\n/);
 });

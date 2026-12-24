@@ -1,0 +1,8 @@
+commit 5cf5526045af
+SERVICE          TASK-DEFINITION            IMAGE         DESIRED RUNNING  ROLLOUT
+api              shiphub-api:6              5cf5526045af       1       1  COMPLETED
+api-worker       shiphub-api-worker:6       5cf5526045af       1       1  COMPLETED
+tracking-api     shiphub-tracking-api:5     5cf5526045af       1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:5  5cf5526045af       1       1  COMPLETED
+carrier          shiphub-carrier:5          5cf5526045af       1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:5   5cf5526045af       1       1  COMPLETED

@@ -2,6 +2,7 @@ import app from "./app.js";
 import { connectToPostgres, disconnectFromPostgres, ensurePostgresDatabaseExists } from "./config/postgres.js"
 import { logger } from "./shared/logger.js"
 import { config } from "./config/env.js";
+import { initMetrics } from "./shared/metrics.js";
 
 let server;
 let shuttingDown = false;
@@ -34,6 +35,8 @@ async function shutdown(signal) {
 }
 
 async function main() {
+    initMetrics("shiphub-carrier");
+
     await ensurePostgresDatabaseExists(config.postgres.database)
     await connectToPostgres();
 

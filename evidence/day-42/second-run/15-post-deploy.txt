@@ -1,0 +1,7 @@
+post-deploy verification of commit 5cf5526045af, 2026-12-23T10:10:51Z
+PASS  level 1  services
+PASS  level 2  targets
+PASS  level 2  ready
+PASS  level 2  internal
+FAIL  level 3  journey    shipment reached DELIVERED: not seen within 300s
+Stopped at the first failure: levels after 3 were not checked.

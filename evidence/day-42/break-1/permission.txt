@@ -1,0 +1,124 @@
+[11:19:04Z] start break.sh permission
+
+== Break 1: remove sqs:SendMessage from shiphub-api-task (inline policy shiphub-api), by hand
+  now allows: sqs:GetQueueAttributes
+  now allows: s3:PutObject	s3:GetObject
+changed at 11:19:08Z
+
+== CloudFormation drift of ApiTaskRole (does the stack know about the change?)
+MODIFIED
+/Policies/0/PolicyDocument
+
+== Post-deploy verification (verify.sh all) -> evidence/day-42/break-1/broken
+post-deploy verification of commit 5cf5526045af, 2026-12-23T11:19:19Z
+[11:19:19Z] start verify.sh services
+commit 5cf5526045af
+SERVICE          TASK-DEFINITION            IMAGE         DESIRED RUNNING  ROLLOUT
+api              shiphub-api:6              5cf5526045af       1       1  COMPLETED
+api-worker       shiphub-api-worker:5       5cf5526045af       1       1  COMPLETED
+tracking-api     shiphub-tracking-api:5     5cf5526045af       1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:5  5cf5526045af       1       1  COMPLETED
+carrier          shiphub-carrier:5          5cf5526045af       1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:5   5cf5526045af       1       1  COMPLETED
+[11:19:45Z] end   verify.sh services: ok after 26s (recorded in evidence/day-42/break-1/broken/timings.log)
+PASS  level 1  services
+[11:19:46Z] start verify.sh targets
+--------------------------------------------
+|           DescribeTargetHealth           |
++--------------+-------+-----------+-------+
+|  10.41.0.209 |  3000 |  healthy  |  None |
++--------------+-------+-----------+-------+
+[11:19:55Z] end   verify.sh targets: ok after 9s (recorded in evidence/day-42/break-1/broken/timings.log)
+PASS  level 2  targets
+[11:19:56Z] start verify.sh ready
+
+== api readiness through the ALB (http://<alb>/health/ready)
+{"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":2,"required":true},"mongo":{"status":"up","latencyMs":157,"required":true},"sqs":{"status":"up","latencyMs":6,"required":true},"redis":{"status":"down","latencyMs":1,"error":"not configured","required":false}},"uptimeSeconds":4386}
+
+== tracking-api and carrier from inside the VPC (one-off probe task)
+PROBE http://api.shiphub.local:3000/health/ready 200 {"status":"degraded","service":"shiphub-api","checks":{"postgres":{"status":"up","latencyMs":2,"required":true},"mongo":{"status":"up","latencyMs":154,"required":true},"sqs":{"status":"up","latencyMs":8,"required":true},"redis":{"status":"down","latencyMs":1,"error":"not configured","required":false}},"uptimeSeconds":4415}
+PROBE http://tracking-api.shiphub.local:3001/health/ready 200 {"status":"ok","service":"shiphub-tracking","checks":{"postgres":{"status":"up","latencyMs":89,"required":true},"sqs":{"status":"up","latencyMs":81,"required":true}},"uptimeSeconds":4403}
+PROBE http://carrier.shiphub.local:4000/health 200 {"success":true,"status":"healthy"}
+
+== PostgreSQL connections (db.connected, TLS read from pg_stat_ssl on the server)
+/shiphub/api               {"timestamp":"2026-12-23T10:06:59.746Z","level":"info","service":"shiphub-api","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+None
+/shiphub/api-worker        {"timestamp":"2026-12-23T10:07:10.671Z","level":"info","service":"shiphub-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub","tls":"TLSv1.3"}
+None
+None
+None
+/shiphub/tracking-api      {"timestamp":"2026-12-23T10:07:11.199Z","level":"info","service":"shiphub-tracking","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+None
+None
+/shiphub/tracking-worker   {"timestamp":"2026-12-23T10:07:05.176Z","level":"info","service":"shiphub-tracking-worker","message":"Connected to PostgreSQL","event":"db.connected","database":"shiphub_tracking","tls":"TLSv1.3"}
+None
+None
+None
+/shiphub/carrier           {"timestamp":"2026-12-23T10:07:17.485Z","level":"info","service":"shiphub-carrier","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None
+None
+None
+/shiphub/carrier-worker    {"timestamp":"2026-12-23T10:07:28.698Z","level":"info","service":"shiphub-carrier-worker","message":"Connected to PostgreSQL database \"mock_carrier\" (tls: TLSv1.3)"}
+None
+None
+None
+[11:21:38Z] end   verify.sh ready: ok after 102s (recorded in evidence/day-42/break-1/broken/timings.log)
+PASS  level 2  ready
+[11:21:39Z] start verify.sh internal
+
+== Through the ALB: internal paths must answer 404
+GET    /internal/items/updated              404
+POST   /internal/items/updated              404
+GET    /internal/carriers/rates-changed     404
+POST   /internal/carriers/rates-changed     404
+GET    /internal                            404
+POST   /internal                            404
+GET    /metrics                             404
+POST   /metrics                             404
+GET    /metrics/x                           404
+POST   /metrics/x                           404
+
+== The tasks' own public IPs must not answer (security group: ALB only)
+api           <task public ip>:3000  no answer (timed out), as expected
+tracking-api  <task public ip>:3001  no answer (timed out), as expected
+carrier       <task public ip>:4000  no answer (timed out), as expected
+[11:22:21Z] end   verify.sh internal: ok after 42s (recorded in evidence/day-42/break-1/broken/timings.log)
+PASS  level 2  internal
+[11:22:22Z] start verify.sh journey
+correlation ID: day42-6ffc05c6-8eae-4d00-bd54-fc52d55a5d95
+
+[2026-12-23T11:22:29.770Z] 1. admin creates an order with one of noohmesa@email.com's catalog items
+order ORD-005007 (Pending), item "Wireless Mouse"
+
+[2026-12-23T11:22:33.088Z] 2. seller opens the live view (Socket.IO) and subscribes to their items
+subscribed to seller:2
+
+[2026-12-23T11:22:33.868Z] 3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)
+shipment d64d6197-b4a3-4ef0-8344-1105d94376bb, reference SHIP-6ac93168-f67f-4f33-a2e0-6f6697f1ab63, status BOOKED
+
+[2026-12-23T11:22:38.866Z] 4. waiting up to 300s for DELIVERED, and the seller told live
+  status BOOKED, 0 events from ORDER_FALLBACK, live: none yet
+events: 
+live updates to the seller: none
+
+[2026-12-23T11:27:39.702Z] Result
+  order created by the api                   yes
+  label bought from MOCK_EXPRESS             yes
+  history served by the Tracking Service     NO
+  carrier status update reached the api      NO
+  shipment reached DELIVERED                 NO
+  seller told DELIVERED live (Socket.IO)     NO
+FAIL: history served by the Tracking Service: not seen within 300s
+CORRELATION_ID=day42-6ffc05c6-8eae-4d00-bd54-fc52d55a5d95
+[11:27:40Z] end   verify.sh journey: FAILED(1) after 318s (recorded in evidence/day-42/break-1/broken/timings.log)
+FAIL  level 3  journey    history served by the Tracking Service: not seen within 300s
+Stopped at the first failure: levels after 3 were not checked.
+
+== How long the removal took to apply (api log group, calls after the change)
+last publish still allowed: not seen
+first publish denied:       +213.0s after the IAM call
+denial: is not authorized to perform: sqs:sendmessage on resource: arn:aws:sqs:ap-southeast-2:<account>:tracking-result-queue because no identity-based policy allows the sqs:sendmessage action
+(The change applied between the two. 'Not seen' for allowed means the very first call was already denied.)
+[11:27:50Z] end   break.sh permission: ok after 526s (recorded in evidence/day-42/timings.log)

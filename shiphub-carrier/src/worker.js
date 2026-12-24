@@ -13,9 +13,14 @@ import {
 } from "./workers/webhook.worker.js";
 
 import { logger } from "./shared/logger.js";
+import { initMetrics, primeWorkerSeries, startMetricsServer } from "./shared/metrics.js";
+
+// Same port as the other workers; read by the collector sidecar on localhost.
+const METRICS_PORT = Number(process.env.METRICS_PORT ?? 9464);
 
 let trackingWorker;
 let webhookWorker;
+let metricsServer;
 
 let shuttingDown = false;
 
@@ -32,6 +37,8 @@ async function shutdown(signal) {
             webhookWorker?.stop()
         ]);
 
+        await metricsServer?.close();
+
         await disconnectFromPostgres();
 
         logger.info("All workers stopped");
@@ -45,7 +52,13 @@ async function shutdown(signal) {
 }
 
 async function main() {
+    initMetrics("shiphub-carrier-worker");
+    primeWorkerSeries();
+
     await connectToPostgres();
+
+    metricsServer = await startMetricsServer(METRICS_PORT);
+    logger.info("Worker metrics listening", { event: "metrics.started", port: metricsServer.port });
 
     trackingWorker = startTrackingWorker();
 

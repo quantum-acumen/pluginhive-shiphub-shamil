@@ -1,16 +1,25 @@
-// Day 41 journey through every service, with one correlation ID:
+// The critical journey through every service, with one correlation ID:
 //   admin creates an order (api)
+//   -> the seller opens the live view (Socket.IO, as the web app does)
 //   -> the seller buys a label (api -> carrier, label in S3, events on SQS)
 //   -> tracking history (SQS -> tracking-worker -> tracking-api)
-//   -> a carrier status update (carrier-worker -> api webhook -> SQS -> api-worker)
+//   -> carrier status updates (carrier-worker -> api webhook -> SQS -> api-worker)
+//   -> the shipment reaches DELIVERED and the seller is told live
+//      (api-worker -> api /internal/events/item-updated -> Socket.IO)
+//
+// "Webhook accepted" is not the end: the journey passes only when the
+// shipment is DELIVERED and the seller's socket received that DELIVERED
+// update. Reaching DELIVERED within minutes needs TRACKING_DEMO_MODE=true on
+// the carrier worker (fixed happy path, a few seconds per step).
 //
 // Run by verify.sh journey, which reads the passwords from SSM. Environment:
 //   API_URL, ADMIN_EMAIL, ADMIN_PASSWORD, SELLER_EMAIL, SELLER_PASSWORD
 //   CARRIER (default MOCK_EXPRESS), WAIT_SECONDS (default 300)
 // Prints the correlation ID on the last line (CORRELATION_ID=...). Never
-// prints a password or a token.
+// prints a password or a token. Exits 1 and names the first missing step.
 import { publicEncrypt, constants, randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { connectSocket } from './socketio-lite.mjs';
 
 const API = (process.env.API_URL ?? '').replace(/\/$/, '');
 const CARRIER = process.env.CARRIER ?? 'MOCK_EXPRESS';
@@ -19,7 +28,7 @@ for (const name of ['API_URL', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'SELLER_EMAIL', 
     if (!process.env[name]) throw new Error(`${name} is not set`);
 }
 
-const correlationId = `day41-${randomUUID()}`;
+const correlationId = `day42-${randomUUID()}`;
 const step = (text) => console.log(`\n[${new Date().toISOString()}] ${text}`);
 
 // /auth/login expects the password RSA-OAEP (SHA-256) encrypted with the
@@ -86,7 +95,8 @@ console.log(`correlation ID: ${correlationId}`);
 
 step(`1. admin creates an order with one of ${process.env.SELLER_EMAIL}'s catalog items`);
 // The login response carries the seller ID; catalog items carry the seller_id that owns them.
-const { sellerId } = (await login(process.env.SELLER_EMAIL, process.env.SELLER_PASSWORD)).user;
+const sellerSession = await login(process.env.SELLER_EMAIL, process.env.SELLER_PASSWORD);
+const { sellerId } = sellerSession.user;
 const { catalogItems } = await admin('query { catalogItems(limit: 100) { item_id name seller_id } }');
 const item = catalogItems.find((i) => String(i.seller_id) === String(sellerId));
 if (!item) {
@@ -95,11 +105,20 @@ if (!item) {
 }
 const { createOrder: order } = await admin(
     'mutation($input: CreateOrderInput) { createOrder(input: $input) { id status } }',
-    { input: { customer: 'Day 41 journey', priority: 'normal', items: [{ item_id: item.item_id }] } },
+    { input: { customer: 'Verification journey', priority: 'normal', items: [{ item_id: item.item_id }] } },
 );
 console.log(`order ${order.id} (${order.status}), item "${item.name}"`);
 
-step('2. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)');
+step('2. seller opens the live view (Socket.IO) and subscribes to their items');
+// Same handshake as the web app: the access token in the Socket.IO auth.
+const socket = await connectSocket(API, { token: sellerSession.accessToken });
+const subscribed = await socket.emitWithAck('seller:items:subscribe');
+if (!subscribed?.ok) throw new Error(`seller:items:subscribe refused: ${JSON.stringify(subscribed)}`);
+const liveUpdates = [];
+socket.on('seller:item:updated', (item) => liveUpdates.push({ at: new Date().toISOString(), item }));
+console.log(`subscribed to ${subscribed.room}`);
+
+step('3. seller gets rates and buys a label (api -> carrier; label to S3; events to SQS)');
 // sellerItems reads the order_status_view read model, which the api projects
 // asynchronously after createOrder (a few seconds of lag), so poll for it.
 // The projector adds the item first and sets its status in a second write;
@@ -127,30 +146,46 @@ const quote = getShippingRates.results.find((r) => r.carrier === CARRIER)?.rates
 if (!quote) throw new Error(`no ${CARRIER} quote: ${JSON.stringify(getShippingRates.results)}`);
 const { purchaseShippingLabel: label } = await seller(
     'mutation($input: PurchaseShippingLabelInput!) { purchaseShippingLabel(input: $input) { id shipmentId status } }',
-    { input: { quoteId: quote.quoteId, idempotencyKey: `day41-${randomUUID()}` } },
+    { input: { quoteId: quote.quoteId, idempotencyKey: `journey-${randomUUID()}` } },
 );
 console.log(`shipment ${label.id}, reference ${label.shipmentId}, status ${label.status}`);
 
-step(`3. waiting up to ${WAIT_SECONDS}s for tracking history and a carrier status update`);
+step(`4. waiting up to ${WAIT_SECONDS}s for DELIVERED, and the seller told live`);
 const TRACKING = 'query($id: ID!) { shipmentTracking(shipmentId: $id) { status historySource events { status occurredAt } } }';
 const deadline = Date.now() + WAIT_SECONDS * 1000;
+const mine = () => liveUpdates.filter((u) => String(u.item.item_id ?? u.item.id) === String(orderItem.item_id));
 let tracking;
-let sawTrackingService = false;
-let sawCarrierUpdate = false;
-while (Date.now() < deadline && !(sawTrackingService && sawCarrierUpdate)) {
+const seen = { trackingService: false, carrierUpdate: false, delivered: false, toldLive: false };
+const done = () => Object.values(seen).every(Boolean);
+let lastLine = '';
+while (Date.now() < deadline && !done()) {
     tracking = (await seller(TRACKING, { id: label.id })).shipmentTracking;
-    sawTrackingService ||= tracking.historySource === 'TRACKING_SERVICE' && tracking.events.length > 0;
+    seen.trackingService ||= tracking.historySource === 'TRACKING_SERVICE' && tracking.events.length > 0;
     // The label starts as LABEL_CREATED; any later status came from a carrier webhook.
-    sawCarrierUpdate ||= tracking.status !== label.status;
-    console.log(`  status ${tracking.status}, ${tracking.events.length} events from ${tracking.historySource}`);
-    if (!(sawTrackingService && sawCarrierUpdate)) await sleep(10_000);
+    seen.carrierUpdate ||= tracking.status !== label.status;
+    seen.delivered ||= tracking.status === 'DELIVERED';
+    seen.toldLive ||= mine().some((u) => u.item.status === 'DELIVERED');
+    const line = `  status ${tracking.status}, ${tracking.events.length} events from ${tracking.historySource}, `
+        + `live: ${mine().map((u) => u.item.status).join(' -> ') || 'none yet'}`;
+    if (line !== lastLine) console.log(line);
+    lastLine = line;
+    if (!done()) await sleep(3_000);
 }
+socket.close();
 console.log(`events: ${tracking.events.map((e) => e.status).join(' -> ')}`);
+console.log(`live updates to the seller: ${mine().map((u) => `${u.item.status}@${u.at.slice(11, 19)}`).join(', ') || 'none'}`);
 
 step('Result');
-console.log(`  order created by the api:                      yes`);
-console.log(`  label bought from ${CARRIER}:              yes`);
-console.log(`  history served by the Tracking Service:        ${sawTrackingService ? 'yes' : 'NO'}`);
-console.log(`  carrier status update reached the api:         ${sawCarrierUpdate ? 'yes' : 'NO'}`);
+const checks = [
+    ['order created by the api', true],
+    [`label bought from ${CARRIER}`, true],
+    ['history served by the Tracking Service', seen.trackingService],
+    ['carrier status update reached the api', seen.carrierUpdate],
+    ['shipment reached DELIVERED', seen.delivered],
+    ['seller told DELIVERED live (Socket.IO)', seen.toldLive],
+];
+for (const [name, ok] of checks) console.log(`  ${name.padEnd(42)} ${ok ? 'yes' : 'NO'}`);
+const firstMissing = checks.find(([, ok]) => !ok);
+if (firstMissing) console.log(`FAIL: ${firstMissing[0]}: not seen within ${WAIT_SECONDS}s`);
 console.log(`CORRELATION_ID=${correlationId}`);
-process.exitCode = sawTrackingService && sawCarrierUpdate ? 0 : 1;
+process.exitCode = firstMissing ? 1 : 0;

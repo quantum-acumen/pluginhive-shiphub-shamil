@@ -1,0 +1,12 @@
+
+== telemetry: traces
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 1); waiting 15 s
+  traces: still missing shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker (try 2); waiting 15 s
+X-Ray: 0 trace(s) with annotation.shiphub_correlation_id = "day42-never-ran"; segments per service:
+  shiphub-api                                 0 segments   <- missing
+  shiphub-worker                              0 segments   <- missing
+  shiphub-tracking                            0 segments   <- missing
+  shiphub-tracking-worker                     0 segments   <- missing
+  shiphub-carrier                             0 segments   <- missing
+  shiphub-carrier-worker                      0 segments   <- missing
+FAIL  traces: no X-Ray segment from shiphub-api, shiphub-worker, shiphub-tracking, shiphub-tracking-worker, shiphub-carrier, shiphub-carrier-worker for day42-never-ran

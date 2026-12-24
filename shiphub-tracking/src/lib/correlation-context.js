@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import { trace } from '@opentelemetry/api';
 
 export const CORRELATION_HEADER = 'x-correlation-id';
 
@@ -12,8 +13,18 @@ export function resolveCorrelationId(candidate) {
     return SAFE_ID.test(value) ? value : randomUUID();
 }
 
+// Span attribute shared by every ShipHub service; the collector indexes it in
+// X-Ray as the annotation `shiphub_correlation_id` (copied by deploy/otel/collector.yaml).
+export const CORRELATION_ATTRIBUTE = 'shiphub.correlation_id';
+
+/** Run fn with this correlation ID in scope, and put it on the active span. */
 export function runWithCorrelation(correlationId, fn) {
-    return storage.run({ correlationId: resolveCorrelationId(correlationId) }, fn);
+    const id = resolveCorrelationId(correlationId);
+    return storage.run({ correlationId: id }, () => {
+        // No-op when tracing is off or no span is active.
+        trace.getActiveSpan()?.setAttribute(CORRELATION_ATTRIBUTE, id);
+        return fn();
+    });
 }
 
 export function getCorrelationId() {

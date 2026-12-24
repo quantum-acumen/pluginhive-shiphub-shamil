@@ -165,3 +165,28 @@ test('search index writes record latency from the Postgres write, and failures w
     const updateCount = values.find((v) => v.metricName.endsWith('_count') && v.labels.index === 'orders' && v.labels.operation === 'update');
     assert.equal(updateCount?.value ?? 0, 0);
 });
+
+test('label purchases count carrier and outcome only, from fixed sets', async () => {
+    const { recordLabelPurchase } = await import('../src/core/observability/metrics.js');
+    recordLabelPurchase('MOCK_EXPRESS', 'purchased');
+    recordLabelPurchase('mock_express', 'replayed');
+    recordLabelPurchase(null, 'rejected');
+    recordLabelPurchase('SHIP-1234-made-up', 'something-new');
+
+    assert.equal(await value('shiphub_labels_purchased_total', { carrier: 'MOCK_EXPRESS', outcome: 'purchased' }), 1);
+    assert.equal(await value('shiphub_labels_purchased_total', { carrier: 'MOCK_EXPRESS', outcome: 'replayed' }), 1);
+    assert.equal(await value('shiphub_labels_purchased_total', { carrier: 'unknown', outcome: 'rejected' }), 1);
+    assert.equal(await value('shiphub_labels_purchased_total', { carrier: 'unknown', outcome: 'failed' }), 1);
+    assert.doesNotMatch(await registry.metrics(), /SHIP-1234|something-new/);
+});
+
+test('known business series start at 0, per process, never for unknown carriers', async () => {
+    const { primeBusinessSeries } = await import('../src/core/observability/metrics.js');
+    primeBusinessSeries('api');
+    primeBusinessSeries('worker');
+    const text = await registry.metrics();
+    assert.match(text, /shiphub_orders_created_total\{outcome="rejected",service="test-service"\} 0/);
+    assert.match(text, /shiphub_labels_purchased_total\{carrier="SWIFT_POST",outcome="failed",service="test-service"\} 0/);
+    assert.match(text, /shiphub_webhook_processing_duration_seconds_count\{[^}]*carrier="MOCK_EXPRESS",outcome="duplicate"[^}]*\} 0/);
+    assert.doesNotMatch(text, /shiphub_labels_purchased_total\{carrier="unknown",outcome="purchased"/);
+});

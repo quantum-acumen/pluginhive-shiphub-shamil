@@ -65,12 +65,12 @@
           "value": "production"
         },
         {
-          "name": "OTEL_SDK_DISABLED",
-          "value": "true"
+          "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
+          "value": "http://localhost:4318"
         },
         {
-          "name": "PG_ROOT_USER",
-          "value": "shiphub"
+          "name": "OTEL_SERVICE_NAME",
+          "value": "shiphub-worker"
         },
         {
           "name": "PGDATABASE",
@@ -87,6 +87,10 @@
         {
           "name": "PGSSLROOTCERT",
           "value": "/app/certs/rds-global-bundle.pem"
+        },
+        {
+          "name": "PG_ROOT_USER",
+          "value": "shiphub"
         },
         {
           "name": "PORT",
@@ -207,6 +211,38 @@
       },
       "readonlyRootFilesystem": false,
       "stopTimeout": 30
+    },
+    {
+      "name": "otel-collector",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/shiphub-otel-collector:${GIT_SHA}",
+      "essential": false,
+      "memory": 128,
+      "environment": [
+        {
+          "name": "AWS_REGION",
+          "value": "${AWS_REGION}"
+        },
+        {
+          "name": "SHIPHUB_METRICS_TARGET",
+          "value": "localhost:9464"
+        },
+        {
+          "name": "SHIPHUB_SERVICE",
+          "value": "shiphub-worker"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/shiphub/otel-collector",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "api-worker",
+          "mode": "non-blocking",
+          "max-buffer-size": "1m"
+        }
+      },
+      "readonlyRootFilesystem": true,
+      "stopTimeout": 10
     }
   ],
   "tags": [

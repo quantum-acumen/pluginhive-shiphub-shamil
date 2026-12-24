@@ -1,0 +1,20 @@
+2026-12-24T01:39:36Z  deploy.sh preflight              9s  ok
+2026-12-24T01:39:45Z  deploy.sh build                  4s  FAILED(1)
+2026-12-24T01:39:51Z  deploy.sh seed                   4s  FAILED(1)
+2026-12-24T02:08:06Z  verify.sh services              20s  FAILED(1)
+2026-12-24T02:14:27Z  verify.sh services              37s  FAILED(1)
+2026-12-24T02:16:04Z  deploy.sh preflight              9s  ok
+2026-12-24T02:16:13Z  deploy.sh build                146s  ok
+2026-12-24T02:18:39Z  deploy.sh register              23s  ok
+2026-12-24T02:19:02Z  deploy.sh migrate              182s  ok
+2026-12-24T02:22:04Z  deploy.sh services             160s  ok
+2026-12-24T02:24:45Z  deploy.sh seed                  59s  ok
+2026-12-24T02:25:46Z  verify.sh services              21s  ok
+2026-12-24T02:26:08Z  verify.sh targets                6s  ok
+2026-12-24T02:26:15Z  verify.sh ready                 94s  ok
+2026-12-24T02:27:50Z  verify.sh internal              38s  ok
+2026-12-24T02:28:29Z  verify.sh journey               49s  ok
+2026-12-24T02:29:19Z  verify.sh telemetry             24s  ok
+2026-12-24T03:14:00Z  verify.sh age                    2s  FAILED(1)
+2026-12-24T03:14:19Z  teardown.sh                    278s  ok
+2026-12-24T03:18:59Z  verify.sh nothing-left          23s  ok

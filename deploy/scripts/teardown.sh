@@ -6,7 +6,8 @@
 #   2. any task still running (migrations, probes)
 #   3. the task definitions: deregistered (not billed, just tidy)
 #   4. the stack: ALB, RDS (no final snapshot), ECR with its images, log
-#      groups, roles, Cloud Map, VPC, its String parameters
+#      groups, roles, Cloud Map, VPC, its String parameters, the healthy-task
+#      Lambda and its schedule
 #   5. the SecureString parameters you created by hand under /shiphub/prod
 # Then run: verify.sh nothing-left
 #
@@ -17,7 +18,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 confirm() {
     [ "${1:-}" = "--yes" ] && return 0
-    printf 'This deletes the ShipHub environment in %s (stack %s, cluster %s) and its data. Type delete to go on: ' "$AWS_REGION" "$STACK" "$CLUSTER"
+    # A whole line: the account-ID mask prints complete lines only, so a
+    # prompt without a newline stayed invisible and teardown looked hung.
+    printf 'This deletes the ShipHub environment in %s (stack %s, cluster %s) and its data.\nType delete and press Enter to go on:\n' "$AWS_REGION" "$STACK" "$CLUSTER"
     local answer; read -r answer
     [ "$answer" = delete ] || die "nothing deleted"
 }
