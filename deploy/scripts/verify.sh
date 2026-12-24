@@ -288,6 +288,8 @@ cmd_nothing_left() {
         local stack
         stack="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo DELETED)"
         check "CloudFormation stack $STACK ($stack)" "$([ "$stack" = DELETED ] && echo 0 || echo 1)"
+        stack="$(aws cloudformation describe-stacks --stack-name "$OBS_STACK" --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo DELETED)"
+        check "CloudFormation stack $OBS_STACK ($stack)" "$([ "$stack" = DELETED ] && echo 0 || echo 1)"
         check "ECS clusters (ACTIVE)" "$(count aws ecs describe-clusters --clusters "$CLUSTER" --query "length(clusters[?status=='ACTIVE'])" --output text)"
         check "Fargate tasks running" "$(count aws ecs list-tasks --cluster "$CLUSTER" --query 'length(taskArns)' --output text | sed 's/?/0/')"
         check "Load balancers" "$(count aws elbv2 describe-load-balancers --query 'length(LoadBalancers)' --output text)"

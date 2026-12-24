@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
   ShipHub queue alarms: tracking queue depth and age, and one alarm per DLQ.
-  Thresholds and reasoning: docs/architecture/alerting.md.
+  Thresholds, reasoning and what to do: docs/RUNBOOK.md.
   Deploy: aws cloudformation deploy --stack-name shiphub-alarms
           --template-file infra/cloudwatch/alarms.yml
           --parameter-overrides AlarmEmail=<you@example.com>
@@ -53,9 +53,9 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: shiphub-tracking-queue-depth-high
-      AlarmDescription: >
+      AlarmDescription: >-
+        Runbook: docs/RUNBOOK.md#shiphub-tracking-queue-depth-high. First: `./deploy/scripts/verify.sh services`.
         More than DepthThreshold messages waiting on the tracking queue for 5 minutes.
-        Check tracking-worker is running (docker compose ps tracking-worker) and its logs.
       Namespace: AWS/SQS
       MetricName: ApproximateNumberOfMessagesVisible
       Dimensions:
@@ -77,7 +77,9 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: shiphub-tracking-queue-oldest-message-old
-      AlarmDescription: Oldest message on the tracking queue is older than OldestMessageAgeSeconds for 5 minutes.
+      AlarmDescription: >-
+        Runbook: docs/RUNBOOK.md#shiphub-tracking-queue-oldest-message-old. First: `./deploy/scripts/verify.sh services`.
+        Oldest message on the tracking queue is older than OldestMessageAgeSeconds for 5 minutes.
       Namespace: AWS/SQS
       MetricName: ApproximateAgeOfOldestMessage
       Dimensions:
@@ -100,7 +102,9 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: shiphub-tracking-dlq-not-empty
-      AlarmDescription: Messages in the tracking DLQ. Inspect, fix, then "Start DLQ redrive".
+      AlarmDescription: >-
+        Runbook: docs/RUNBOOK.md#shiphub-tracking-dlq-not-empty. First: `aws sqs get-queue-attributes --queue-url "$(aws sqs get-queue-url --queue-name tracking-result-dlqueue --query QueueUrl --output text)" --attribute-names ApproximateNumberOfMessages`.
+        Messages in the tracking DLQ. Inspect, fix, then "Start DLQ redrive".
       Namespace: AWS/SQS
       MetricName: ApproximateNumberOfMessagesVisible
       Dimensions:
@@ -119,7 +123,9 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: shiphub-webhook-dlq-not-empty
-      AlarmDescription: Messages in the shiphub-worker DLQ. Inspect, fix, then "Start DLQ redrive".
+      AlarmDescription: >-
+        Runbook: docs/RUNBOOK.md#shiphub-webhook-dlq-not-empty. First: `aws sqs get-queue-attributes --queue-url "$(aws sqs get-queue-url --queue-name shiphub-dlqueue --query QueueUrl --output text)" --attribute-names ApproximateNumberOfMessages`.
+        Messages in the shiphub-worker DLQ. Inspect, fix, then "Start DLQ redrive".
       Namespace: AWS/SQS
       MetricName: ApproximateNumberOfMessagesVisible
       Dimensions:

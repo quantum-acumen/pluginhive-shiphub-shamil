@@ -9,6 +9,9 @@
 #   deploy.sh services   create (first time) or update the 6 services, wait until stable
 #   deploy.sh seed       one-off demo data for the journey (sellers, items, an admin)
 #   deploy.sh all        preflight, build, register, migrate, services
+#   deploy.sh rollback <service> [revision]
+#                        put a service back on its previous task definition
+#                        revision (or the one given) and wait until COMPLETED
 #   deploy.sh break-ssm  step 25: roll the api onto a revision with a wrong SSM name
 #   deploy.sh fix-ssm    put the good revision back and deregister the broken one
 #
@@ -259,6 +262,41 @@ cmd_break_ssm() {
         --query "services[0].deployments[?status=='PRIMARY'] | [0].[taskDefinition, rolloutState, runningCount]" --output text
 }
 
+# Day 44: roll one service back to an earlier revision of its task definition
+# (the previous one by default), the same way the circuit breaker does: ECS
+# starts the old revision, waits for it to be healthy, then stops the new one.
+cmd_rollback() {
+    local svc="${1:-}" want="${2:-}" current family rev target image state
+    [[ " ${SERVICES[*]} " == *" $svc "* ]] || die "usage: deploy.sh rollback <$(IFS='|'; echo "${SERVICES[*]}")> [revision]"
+    current="$(aws ecs describe-services --cluster "$CLUSTER" --services "$svc" --query 'services[0].taskDefinition' --output text)"
+    [ -n "$current" ] && [ "$current" != None ] || die "service $svc not found"
+    family="${current##*/}"; rev="${family##*:}"; family="${family%:*}"
+    if [ -n "$want" ]; then
+        target="$family:$want"
+    else
+        # The newest ACTIVE revision older than the current one.
+        target="$(aws ecs list-task-definitions --family-prefix "$family" --status ACTIVE --sort DESC \
+            --query 'taskDefinitionArns' --output text | tr '\t' '\n' | awk -F: -v r="$rev" '$NF < r { print; exit }')"
+        [ -n "$target" ] || die "$family has no ACTIVE revision older than $rev"
+        target="${target##*/}"
+    fi
+    image="$(aws ecs describe-task-definition --task-definition "$target" --query 'taskDefinition.containerDefinitions[0].image' --output text)" \
+        || die "$target is not registered"
+    say "Rolling $svc back: ${current##*/} -> $target (image ${image##*:})"
+    aws ecs update-service --cluster "$CLUSTER" --service "$svc" --task-definition "$target" \
+        --query 'service.serviceName' --output text >/dev/null
+    for ((i = 1; i <= 80; i++)); do
+        state="$(aws ecs describe-services --cluster "$CLUSTER" --services "$svc" \
+            --query "services[0].deployments[?status=='PRIMARY'] | [0].rolloutState" --output text)"
+        [ "$state" = IN_PROGRESS ] || break
+        sleep 15
+    done
+    [ "$state" = COMPLETED ] || die "$svc rollout to $target ended $state (see ECS > $svc > Deployments and events)"
+    echo "$svc: $target COMPLETED"
+    echo "Verify that commit: GIT_SHA=${image##*:} ./deploy/scripts/verify.sh all"
+    echo "Roll forward again: ./deploy/scripts/deploy.sh rollback $svc $rev"
+}
+
 cmd_fix_ssm() {
     say "Fixing the api: back to the last revision that reads the right parameter"
     local good="" arn refs
@@ -281,7 +319,7 @@ cmd_fix_ssm() {
 main() {
     local cmd="${1:-}"
     case "$cmd" in
-        preflight|build|register|migrate|services|seed|break-ssm|fix-ssm) ;;
+        preflight|build|register|migrate|services|seed|rollback|break-ssm|fix-ssm) ;;
         all) ;;
         *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2 ;;
     esac
@@ -289,7 +327,8 @@ main() {
     if [ "$cmd" = all ]; then
         for step in preflight build register migrate services; do timed "deploy.sh $step" "cmd_$step"; done
     else
-        timed "deploy.sh $cmd" "cmd_${cmd//-/_}"
+        shift
+        timed "deploy.sh $cmd${*:+ $*}" "cmd_${cmd//-/_}" "$@"
     fi
 }
 

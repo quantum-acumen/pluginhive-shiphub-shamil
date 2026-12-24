@@ -5,10 +5,13 @@
 #      security groups and Cloud Map instances)
 #   2. any task still running (migrations, probes)
 #   3. the task definitions: deregistered (not billed, just tidy)
-#   4. the stack: ALB, RDS (no final snapshot), ECR with its images, log
-#      groups, roles, Cloud Map, VPC, its String parameters, the healthy-task
-#      Lambda and its schedule
-#   5. the SecureString parameters you created by hand under /shiphub/prod
+#   4. the observability stack (alarms, healthy-task Lambda, dashboard): it
+#      imports the main stack's exports, so it goes first (Day 44)
+#   5. the stack: ALB, RDS (no final snapshot), ECR with its images, log
+#      groups, roles, Cloud Map, VPC, its String parameters
+#   6. the SecureString parameters you created by hand under /shiphub/prod
+# The stack shiphub-alarms (topic and queue alarms) stays: like the queues it
+# watches, it is not billed per hour.
 # Then run: verify.sh nothing-left
 #
 #   teardown.sh          asks before deleting
@@ -62,13 +65,15 @@ deregister() {
     [ -n "$arns" ] || echo "none"
 }
 
+# delete_stack <step> <stack> <note>
 delete_stack() {
-    say "4. Stack $STACK (RDS takes about 5-10 min)"
-    if ! aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then echo "already gone"; return; fi
-    aws cloudformation delete-stack --stack-name "$STACK"
-    if ! wait_for 3 cloudformation wait stack-delete-complete --stack-name "$STACK"; then
-        echo "The stack did not delete. First failure (CloudFormation > $STACK > Events):"
-        aws cloudformation describe-stack-events --stack-name "$STACK" \
+    local step="$1" stack="$2" note="$3"
+    say "$step. Stack $stack ($note)"
+    if ! aws cloudformation describe-stacks --stack-name "$stack" >/dev/null 2>&1; then echo "already gone"; return; fi
+    aws cloudformation delete-stack --stack-name "$stack"
+    if ! wait_for 3 cloudformation wait stack-delete-complete --stack-name "$stack"; then
+        echo "The stack did not delete. First failure (CloudFormation > $stack > Events):"
+        aws cloudformation describe-stack-events --stack-name "$stack" \
             --query "StackEvents[?ResourceStatus=='DELETE_FAILED'] | [0].[LogicalResourceId, ResourceStatusReason]" --output text
         die "fix the resource above, then run teardown.sh again"
     fi
@@ -76,7 +81,7 @@ delete_stack() {
 }
 
 delete_parameters() {
-    say "5. SSM parameters under /shiphub/prod"
+    say "6. SSM parameters under /shiphub/prod"
     local names
     mapfile -t names < <(aws ssm get-parameters-by-path --path /shiphub/prod --recursive --query 'Parameters[].Name' --output text | tr '\t' '\n' | sed '/^$/d')
     if [ "${#names[@]}" -eq 0 ]; then echo "none"; return; fi
@@ -89,7 +94,8 @@ teardown() {
     delete_services
     stop_tasks
     deregister
-    delete_stack
+    delete_stack 4 "$OBS_STACK" "alarms, healthy-task Lambda, dashboard: about 1 min"
+    delete_stack 5 "$STACK" "RDS takes about 5-10 min"
     delete_parameters
     say "Done. Prove it: deploy/scripts/verify.sh nothing-left"
 }

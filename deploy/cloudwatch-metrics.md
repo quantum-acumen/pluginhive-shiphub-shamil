@@ -53,7 +53,7 @@ AWS has no free metric for a service's *healthy* tasks:
   counts until ECS replaces it;
 - `up` only says the collector could scrape its app.
 
-So the stack's `shiphub-healthy-tasks` Lambda runs once a minute (an
+So the `shiphub-healthy-tasks` Lambda (stack `shiphub-observability`, `infra/observability.yml`, since Day 44) runs once a minute (an
 EventBridge schedule). For each of the six services it counts the tasks ECS
 itself reports `healthStatus: HEALTHY`, meaning every essential container
 passes its health check, and publishes that with the service's desired
@@ -112,7 +112,7 @@ ap-southeast-2 before relying on them):
   plus storage, with no `PutMetricData` API charges. Our lines are about 1 KB
   each, every 60 s from each of 5 tasks. That is about 7 MB a day, which is
   cents.
-- **Alarms:** about $0.10 per standard alarm per month. The stack creates 3 (the two DLQ alarms existed before Day 41 and are reused, not duplicated); the telemetry alarm uses metric math over 6 metrics, so it costs about $0.60/month.
+- **Alarms:** about $0.10 per standard alarm per month, $0.10 per metric for a metric-math alarm. Since Day 44 the stack `shiphub-observability` (`infra/observability.yml`) creates 4: `shiphub-api-5xx`, `shiphub-api-no-healthy-target`, and two metric-math alarms over 6 metrics each, `shiphub-telemetry-missing` and `shiphub-service-no-healthy-task` (about $0.60/month each). The 4 queue alarms live in the long-lived stack `shiphub-alarms` (`infra/cloudwatch/alarms.yml`). Each alarm's section is in `docs/RUNBOOK.md`.
 - **Healthy-task counts:** one `PutMetricData` call a minute, 1,440 a day at
   $0.01 per 1,000 requests, about $0.015 a day. The Lambda's 1,440
   invocations a day sit inside the free tier.

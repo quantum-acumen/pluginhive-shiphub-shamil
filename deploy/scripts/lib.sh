@@ -17,6 +17,8 @@ export AWS_REGION="${AWS_REGION:-ap-southeast-2}"
 export AWS_DEFAULT_REGION="$AWS_REGION"
 export AWS_PAGER=""
 STACK="${STACK:-shiphub}"
+# Day 44: alarms, healthy-task counter and dashboard (infra/observability.yml).
+OBS_STACK="${OBS_STACK:-shiphub-observability}"
 CLUSTER="${CLUSTER:-shiphub}"
 EVIDENCE="${EVIDENCE:-$ROOT/evidence/day-41}"
 TIMINGS="$EVIDENCE/timings.log"
