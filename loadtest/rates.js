@@ -9,6 +9,7 @@ import { Rate } from 'k6/metrics';
 import { PROFILE } from './lib/config.js';
 import { SELLER_EMAILS } from './lib/config.js';
 import { Session, fetchPublicKey, gql, gqlErrors } from './lib/session.js';
+import { createPendingOrders, waitForPending } from './lib/orders.js';
 import { scenarioFor, stressStep, thresholdsFor } from './lib/profiles.js';
 import { summaryFor, TREND_STATS } from './lib/summary.js';
 
@@ -16,6 +17,8 @@ import { summaryFor, TREND_STATS } from './lib/summary.js';
 export const TARGET_RPS = Number(__ENV.TARGET_RPS || 2);
 const TARGETS = { p95: 800, p99: 1500, errorRate: 0.01 };
 const ITEMS_PER_SELLER = 40;
+// Orders the admin creates in setup for each seller (0 = use what is there).
+const ORDERS_PER_SELLER = Number(__ENV.ORDERS_PER_SELLER ?? 15);
 const RUN_ID = __ENV.RUN_ID || `${Date.now()}`;
 
 const ratesFailed = new Rate('rates_failed');
@@ -43,9 +46,16 @@ export async function setup() {
     const sellers = [];
     const served = {}; // pickup pincode -> a carrier quoted it
     const skipped = new Set();
+    const logins = [];
     for (const email of SELLER_EMAILS) {
         const session = new Session(email, publicKey);
         await session.login();
+        logins.push(session);
+    }
+    const orders = await createPendingOrders(publicKey, ORDERS_PER_SELLER);
+    if (orders.created) waitForPending(logins, SELLER_ITEMS, Math.min(ORDERS_PER_SELLER, ITEMS_PER_SELLER), orders.sellers);
+    for (const session of logins) {
+        const email = session.email;
         const res = gql(session.token, SELLER_ITEMS, { f: { status: 'PENDING' }, limit: ITEMS_PER_SELLER }, tags);
         const error = gqlErrors(res);
         if (error) throw new Error(`sellerItems for ${email}: ${error}`);
@@ -80,7 +90,7 @@ export async function setup() {
         pool.push(row);
     }
     if (!sellers.length) throw new Error('no seller has pending items a carrier serves: seed the database first');
-    console.log(`rates ${PROFILE}: ${maxVUs} VUs x ${sellers.length} sellers logged in before the test, ${sellers.map((s) => s.items.length).join('/')} shippable pending items`
+    console.log(`rates ${PROFILE}: ${orders.created} orders created for ${orders.sellers} sellers, ${maxVUs} VUs x ${sellers.length} sellers logged in before the test, ${sellers.map((s) => s.items.length).join('/')} shippable pending items`
         + ` (pickup pincodes no carrier serves, left out: ${[...skipped].join(', ') || 'none'}), run ${RUN_ID}`);
     return { publicKey, sellers, pool };
 }

@@ -1,0 +1,51 @@
+695 traces; X-Ray duration p50 166 ms, p95 238 ms, p99 268 ms, max 427 ms
+
+trace 1-25bec022-be938c6987e346398d016168  280 ms  (shiphub-api shiphub-api)
+  self   154 ms  total   154 ms  shiphub@cluster0-shard-00-00.6myx4.mongodb.net shiphub@cluster0-shard-00-00.6myx4.mongodb.net
+  self   153 ms  total   153 ms  shiphub@159.41.160.64    shiphub@159.41.160.64
+  self   114 ms  total   118 ms  shiphub-api              POST
+  self    97 ms  total    97 ms  shiphub-carrier          request handler - /mock-express/rates
+  self    95 ms  total    95 ms  shiphub-carrier          request handler - /swift-post/availability
+  self    10 ms  total    10 ms  shiphub-carrier          middleware - patched
+
+trace 1-9188b55d-03a822612017ef6408a48456  427 ms  (shiphub-api shiphub-api)
+  self   264 ms  total   266 ms  shiphub-api              POST
+  self   162 ms  total   263 ms  shiphub-api              POST
+  self   152 ms  total   152 ms  shiphub@cluster0-shard-00-00.6myx4.mongodb.net shiphub@cluster0-shard-00-00.6myx4.mongodb.net
+  self   151 ms  total   151 ms  shiphub@159.41.160.64    shiphub@159.41.160.64
+  self    99 ms  total   101 ms  shiphub-carrier          middleware - patched
+  self     4 ms  total   425 ms  shiphub-api              request handler - /graphql
+
+trace 1-931ae5f0-5fc8ed118159749bdc82c604  338 ms  (shiphub-api shiphub-api)
+  self   173 ms  total   176 ms  shiphub-api              POST
+  self   154 ms  total   154 ms  shiphub@cluster0-shard-00-00.6myx4.mongodb.net shiphub@cluster0-shard-00-00.6myx4.mongodb.net
+  self   153 ms  total   153 ms  shiphub@159.41.160.64    shiphub@159.41.160.64
+  self    70 ms  total    70 ms  shiphub-carrier          request handler - /mock-express/rates
+  self     3 ms  total   337 ms  shiphub-api              request handler - /graphql
+  self     1 ms  total     3 ms  shiphub-carrier          shiphub-carrier
+
+trace 1-f99e1110-1ba4d09f635c870230459e91  322 ms  (shiphub-api shiphub-api)
+  self   154 ms  total   154 ms  shiphub@cluster0-shard-00-00.6myx4.mongodb.net shiphub@cluster0-shard-00-00.6myx4.mongodb.net
+  self   153 ms  total   153 ms  shiphub@159.41.160.64    shiphub@159.41.160.64
+  self   102 ms  total   102 ms  shiphub@shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com shiphub@shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com
+  self    56 ms  total    56 ms  shiphub@shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com shiphub@shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com
+  self     3 ms  total   320 ms  shiphub-api              request handler - /graphql
+  self     2 ms  total     4 ms  shiphub-api              POST
+
+trace 1-32a9b3cb-a222732b5ff7639e122039df  335 ms  (shiphub-api shiphub-api)
+  self   152 ms  total   152 ms  shiphub@cluster0-shard-00-00.6myx4.mongodb.net shiphub@cluster0-shard-00-00.6myx4.mongodb.net
+  self   151 ms  total   151 ms  shiphub@159.41.160.64    shiphub@159.41.160.64
+  self    93 ms  total    98 ms  shiphub-carrier          shiphub-carrier
+  self    79 ms  total   175 ms  shiphub-api              POST
+  self    72 ms  total    72 ms  shiphub-carrier          request handler - /mock-express/rates
+  self     3 ms  total   333 ms  shiphub-api              request handler - /graphql
+
+Own time summed over the 5 slowest traces:
+     794 ms  shiphub-api POST
+     764 ms  shiphub@cluster0-shard-00-00.6myx4.mongodb.net shiphub@cluster0-shard-00-00.6myx4.mongodb.net
+     762 ms  shiphub@159.41.160.64 shiphub@159.41.160.64
+     238 ms  shiphub-carrier request handler - /mock-express/rates
+     157 ms  shiphub@shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com shiphub@shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com
+     109 ms  shiphub-carrier middleware - patched
+      95 ms  shiphub-carrier request handler - /swift-post/availability
+      94 ms  shiphub-carrier shiphub-carrier

@@ -92,7 +92,7 @@
         },
         {
           "name": "PROJECTION_DELAY_MS",
-          "value": "3000"
+          "value": "0"
         },
         {
           "name": "RATE_CACHE_TTL_SECONDS",

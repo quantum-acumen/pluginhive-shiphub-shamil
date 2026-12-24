@@ -1,0 +1,7 @@
+task 1d9a4dfc27724cda977120127ce2d93e, exit code 0 (99 = a threshold failed)
+time="2026-12-24T05:11:19Z" level=info msg="rates load: 60 orders created for 4 sellers, 8 VUs x 4 sellers logged in before the test, 15/15/12/15 shippable pending items (pickup pincodes no carrier serves, left out: 673525), run rates-load-before-051030-1" source=console
+k6 rates / load against http://shiphub-979413024.ap-southeast-2.elb.amazonaws.com from Fargate in ap-southeast-2, runner 1 of 1, 411 s
+  rates: 695 requests, 1.69/s, p50 168 ms, p95 239 ms, p99 259 ms, max 428 ms, failed 0.00%
+  dropped iterations (the runner could not start them on time): 0
+  RESULT: PASS (every threshold held)
+K6_SUMMARY {"test":"rates","profile":"load","runner":"Fargate in ap-southeast-2, runner 1 of 1","seconds":411.014455662,"main":{"requests":695,"rps":1.6909380933587823,"p50":167.738688,"p95":239.158668,"p99":258.5077107799994,"max":428.286663,"failed":0,"verdicts":"p(99)<1500 ok, p(95)<800 ok, rate<0.01 ok"},"dropped":0,"pass":true,"failedThresholds":[]}

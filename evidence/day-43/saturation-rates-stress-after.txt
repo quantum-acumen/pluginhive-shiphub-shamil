@@ -1,0 +1,12 @@
+Busiest minute 06:07Z: 999 ALB requests (16.65/s), window 05:55–06:08Z
+  ALB (api)          target p95 266 ms, p99 401 ms, 5xx 0, 4xx 483
+  api                CPU 47.9% (max), memory 18.4% (max)
+  api-worker         CPU 12.4% (max), memory 25.4% (max)
+  tracking-api       CPU 2.8% (max), memory 16.8% (max)
+  tracking-worker    CPU 11.5% (max), memory 16.6% (max)
+  carrier            CPU 48.1% (max), memory 22.8% (max)
+  carrier-worker     CPU 7.9% (max), memory 18.2% (max)
+  RDS shiphub        CPU 6.1%, connections 9, free memory 167 MiB, read 0.00 ms / write 1.44 ms latency, CPU credits no data
+  SQS shiphub-queue  depth 0, oldest message 0 s
+  SQS tracking-result-queue depth 0, oldest message 0 s
+  MongoDB Atlas (orders) is outside CloudWatch: see the Atlas metrics for the same minute.

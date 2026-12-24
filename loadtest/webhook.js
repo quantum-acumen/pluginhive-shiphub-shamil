@@ -11,6 +11,7 @@ import exec from 'k6/execution';
 import { Rate } from 'k6/metrics';
 import { API, PROFILE, SELLER_EMAILS, required } from './lib/config.js';
 import { Session, fetchPublicKey, gql, gqlErrors } from './lib/session.js';
+import { createPendingOrders, waitForPending } from './lib/orders.js';
 import { scenarioFor, stressStep, thresholdsFor } from './lib/profiles.js';
 import { summaryFor, TREND_STATS } from './lib/summary.js';
 
@@ -68,19 +69,26 @@ export async function setup() {
     // sellerItems is a read model updated after the purchase, so a bought item
     // stays PENDING there for a few seconds: each item is tried once only.
     let bought = 0;
+    if (shipments.length < MIN_SHIPMENTS) {
+        // Pending items to buy labels for, made by the admin like real orders.
+        const perSeller = Math.ceil((MIN_SHIPMENTS - shipments.length) / 3) + 2;
+        const orders = await createPendingOrders(publicKey, perSeller);
+        if (orders.created) waitForPending(sessions, SHIPPED, perSeller, orders.sellers);
+    }
     const tried = new Set();
+    const skips = [];
     for (let round = 0; shipments.length < MIN_SHIPMENTS && round < 8; round++) {
         for (const session of sessions) {
             if (shipments.length >= MIN_SHIPMENTS) break;
             const pending = must(gql(session.token, SHIPPED, { f: { status: 'PENDING' }, limit: 20 }, tags),
                 'pending items').sellerItems.data;
             const item = pending.find((p) => !tried.has(p.item_id));
-            if (!item) continue;
+            if (!item) { skips.push(`${session.email}: no untried pending item (${pending.length} pending)`); continue; }
             tried.add(item.item_id);
             const rates = gql(session.token, GET_RATES, { input: { itemId: item.item_id } }, tags);
-            if (gqlErrors(rates)) continue;
+            if (gqlErrors(rates)) { skips.push(`${item.item_id}: rates ${gqlErrors(rates)}`); continue; }
             const quote = (rates.json('data.getShippingRates.results').find((r) => r.carrier === CARRIER) || {}).rates;
-            if (!quote || !quote.length) continue; // a pickup pincode Mock Express does not serve
+            if (!quote || !quote.length) { skips.push(`${item.item_id}: no ${CARRIER} quote`); continue; }
             const res = gql(session.token, BUY,
                 { input: { quoteId: quote[0].quoteId, idempotencyKey: `k6-${RUN_ID}-${item.item_id}` } }, tags);
             const error = gqlErrors(res);
@@ -93,7 +101,10 @@ export async function setup() {
             bought++;
         }
     }
-    if (!shipments.length) throw new Error(`no ${CARRIER} shipments and none could be bought: seed the database first`);
+    if (skips.length) console.warn(`setup skipped ${skips.length}: ${skips.slice(0, 8).join('; ')}`);
+    if (shipments.length < Math.min(10, MIN_SHIPMENTS)) {
+        throw new Error(`only ${shipments.length} ${CARRIER} shipments (${bought} bought): too few for realistic events per shipment`);
+    }
     console.log(`webhook ${PROFILE}: ${shipments.length} ${CARRIER} shipments (${bought} bought in setup), run ${RUN_ID}`);
     return { shipments };
 }
