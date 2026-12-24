@@ -34,6 +34,10 @@
         {
           "name": "MOCK_EXPRESS_WEBHOOK_SECRET",
           "valueFrom": "arn:aws:ssm:${AWS_REGION}:${AWS_ACCOUNT_ID}:parameter/shiphub/prod/carrier/mock-express-webhook-secret"
+        },
+        {
+          "name": "ADMIN_PASSWORD",
+          "valueFrom": "arn:aws:ssm:${AWS_REGION}:${AWS_ACCOUNT_ID}:parameter/shiphub/prod/demo/admin-password"
         }
       ],
       "logConfiguration": {

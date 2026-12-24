@@ -41,9 +41,11 @@ function authPost(path, body, cookie) {
 }
 
 export class Session {
-    constructor(email, publicKeyPem) {
+    // passwordVar: the environment variable holding this login's password.
+    constructor(email, publicKeyPem, passwordVar = 'SELLER_PASSWORD') {
         this.email = email;
         this.publicKeyPem = publicKeyPem;
+        this.passwordVar = passwordVar;
         this.token = null;
         this.refresh = null;
         this.sellerId = null;
@@ -51,7 +53,7 @@ export class Session {
     }
 
     async login() {
-        const password = await encryptPassword(this.publicKeyPem, required('SELLER_PASSWORD'));
+        const password = await encryptPassword(this.publicKeyPem, required(this.passwordVar));
         const res = authPost('/auth/login', JSON.stringify({ email: this.email, password }));
         if (res.status !== 200) throw new Error(`login ${this.email}: HTTP ${res.status}`);
         this.token = res.json('data.accessToken');
@@ -71,7 +73,7 @@ export class Session {
     // A session logged in by setup() and handed to one VU (plain data crosses
     // from setup to the VUs, not objects).
     toJSON() {
-        return { email: this.email, token: this.token, refresh: this.refresh, sellerId: this.sellerId, issuedAt: this.issuedAt };
+        return { email: this.email, passwordVar: this.passwordVar, token: this.token, refresh: this.refresh, sellerId: this.sellerId, issuedAt: this.issuedAt };
     }
 
     static restore(saved, publicKeyPem) {
