@@ -65,20 +65,30 @@ export async function setup() {
             }
         }
     }
+    // sellerItems is a read model updated after the purchase, so a bought item
+    // stays PENDING there for a few seconds: each item is tried once only.
     let bought = 0;
-    for (let round = 0; shipments.length < MIN_SHIPMENTS && round < 5; round++) {
+    const tried = new Set();
+    for (let round = 0; shipments.length < MIN_SHIPMENTS && round < 8; round++) {
         for (const session of sessions) {
             if (shipments.length >= MIN_SHIPMENTS) break;
-            const pending = must(gql(session.token, SHIPPED, { f: { status: 'PENDING' }, limit: 5 }, tags),
+            const pending = must(gql(session.token, SHIPPED, { f: { status: 'PENDING' }, limit: 20 }, tags),
                 'pending items').sellerItems.data;
-            const item = pending[round % Math.max(1, pending.length)];
+            const item = pending.find((p) => !tried.has(p.item_id));
             if (!item) continue;
-            const rates = must(gql(session.token, GET_RATES, { input: { itemId: item.item_id } }, tags), 'rates');
-            const quote = (rates.getShippingRates.results.find((r) => r.carrier === CARRIER) || {}).rates;
-            if (!quote || !quote.length) continue;
-            const label = must(gql(session.token, BUY,
-                { input: { quoteId: quote[0].quoteId, idempotencyKey: `k6-${RUN_ID}-${item.item_id}` } }, tags),
-            'label').purchaseShippingLabel;
+            tried.add(item.item_id);
+            const rates = gql(session.token, GET_RATES, { input: { itemId: item.item_id } }, tags);
+            if (gqlErrors(rates)) continue;
+            const quote = (rates.json('data.getShippingRates.results').find((r) => r.carrier === CARRIER) || {}).rates;
+            if (!quote || !quote.length) continue; // a pickup pincode Mock Express does not serve
+            const res = gql(session.token, BUY,
+                { input: { quoteId: quote[0].quoteId, idempotencyKey: `k6-${RUN_ID}-${item.item_id}` } }, tags);
+            const error = gqlErrors(res);
+            if (error) {
+                console.warn(`label for ${item.item_id}: ${error}`);
+                continue;
+            }
+            const label = res.json('data.purchaseShippingLabel');
             shipments.push({ reference: label.shipmentId, trackingNumber: label.trackingNumber });
             bought++;
         }
