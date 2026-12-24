@@ -1,0 +1,14 @@
+[06:54:34Z] start deploy.sh rollback api-worker 8
+
+== Rolling api-worker back: shiphub-api-worker:9 -> shiphub-api-worker:8 (image ac859f669527607cb4610c9c2c257fa89842b479)
+api-worker: shiphub-api-worker:8 COMPLETED
+Verify that commit: GIT_SHA=ac859f669527607cb4610c9c2c257fa89842b479 ./deploy/scripts/verify.sh all
+Roll forward again: ./deploy/scripts/deploy.sh rollback api-worker 9
+[06:58:03Z] end   deploy.sh rollback api-worker 8: ok after 209s (recorded in evidence/day-44/timings.log)
+[07:09:28Z] start deploy.sh rollback api-worker 9
+
+== Rolling api-worker back: shiphub-api-worker:8 -> shiphub-api-worker:9 (image ac859f669527607cb4610c9c2c257fa89842b479)
+api-worker: shiphub-api-worker:9 COMPLETED
+Verify that commit: GIT_SHA=ac859f669527607cb4610c9c2c257fa89842b479 ./deploy/scripts/verify.sh all
+Roll forward again: ./deploy/scripts/deploy.sh rollback api-worker 8
+[07:12:57Z] end   deploy.sh rollback api-worker 9: ok after 209s (recorded in evidence/day-44/timings.log)
