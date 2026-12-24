@@ -77,6 +77,10 @@ jobs:
           npm run deploy:check
           npm run deploy:check:test
 
+      - name: Check the runbook against the alarms (offline, no AWS)
+        timeout-minutes: 2
+        run: npm run docs:check
+
       - name: Run API unit tests
         timeout-minutes: 5
         run: npm test --prefix shiphub-api
