@@ -6,7 +6,7 @@
 |---|---|---|
 | 1. Atlas saturation with the PostgreSQL metrics | Atlas metrics (opcounters, connections, network, 1-minute granularity) for every busiest minute, next to RDS, in the saturation tables below. Atlas was never saturated: at most about 22 ops/s against the M0 limit of 100, and at most 18 connections against 500. Its cost is distance, not load. | `atlas-baselines-0500-0530.png`, `atlas-webhook-before-same.png`, `atlas-webhook-after-same.png`, `atlas-webhook-stress.png` |
 | 2. Before/after on exactly the same data | `webhook.js` now uses exactly 20 shipments, the first by reference, and logs a fingerprint of that set (`d068b2c`). Both reruns used **dataset `3606b5e5c649`**, the same script, rate (3/s) and Fargate runner. "Before" is api-worker revision 8 (3 s delay), restored with `deploy.sh rollback api-worker 8`; "after" is revision 9. | `k6-webhook-load-before-same.txt`, `k6-webhook-load-after-same.txt`, `bottleneck-webhook-same-data.txt`, `xray-webhook-load-*-same.txt` |
-| 3. Teardown | The same stack carried on into the Day 44 drills (agreed with the reviewer). It is torn down once, today, and the proof is added here. | Teardown section below |
+| 3. Teardown | Done the same day, after the Day 44 drills on the same stack (agreed with the reviewer). `verify.sh nothing-left` passed on all 14 lines at 07:43:31Z. | `13-teardown.txt`, `13-nothing-left.txt` |
 | 4. Local app, load tests, tests, CI | Lint, all three test suites and `deploy:check` pass. Both rates profiles pass against the local stack (laptop). The webhook test runs locally after the teardown, because the local api publishes to the same SQS queues. | `local-checks.txt`, `local-k6-*.txt` |
 
 ## Summary
@@ -266,7 +266,7 @@ each.
 
 ## Teardown
 
-The stack was kept for the Day 44 drills (agreed with the reviewer) and is torn down once, the same day. The teardown output (`13-teardown.txt`, `verify.sh nothing-left`) is added to this PR when it has run.
+The stack was kept for the Day 44 drills (agreed with the reviewer) and torn down once, the same day: `./deploy/scripts/teardown.sh --yes` took **307 s** (07:38:22Z to 07:43:29Z). It deleted the services, the tasks, the task definitions, the `shiphub-observability` stack, the `shiphub` stack and the SecureString parameters. The `shiphub` stack was deleted at 07:43:05Z. `verify.sh nothing-left` passed on all 14 lines at 07:43:31Z: both stacks deleted, and 0 clusters, tasks, load balancers, RDS instances, NAT gateways, Elastic IPs, public network interfaces, `shiphub-*` ECR repositories, Lambdas and EventBridge rules, plus no Cloud Map namespace and no `/shiphub/prod` parameters (`13-teardown.txt`, `13-nothing-left.txt`, copied from `evidence/day-44/`). Kept on purpose, and not billed by the hour: `shiphub-alarms`, the SQS queues and the labels bucket. The services went first, so the no-task alarms could reach ALARM before their stack was deleted, as `docs/RECIPES.md#tear-down` says. The stack ran from the Day 43 deploy (first command 03:52:49Z) to 07:43:05Z, about 3 h 50 min.
 
 ## Before this PR: local stack, tests, CI
 
