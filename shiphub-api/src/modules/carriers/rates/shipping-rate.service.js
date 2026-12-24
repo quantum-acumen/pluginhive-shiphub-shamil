@@ -4,12 +4,15 @@ import { shopRates } from './carrier-rate.service.js';
 import { findOrderItemForSeller } from '../../orders/index.js';
 import { getEnabledCarriers } from '../carrier.repository.js';
 import { createShippingQuotes } from './shipping-quote.repository.js';
+import { createOrderItemLookup } from './order-item-cache.js';
+
+const findOrderItem = createOrderItemLookup(findOrderItemForSeller);
 
 export async function getShippingRatesForItem({
     itemId,
     sellerId,
 }) {
-    const { orderId, item } = await findOrderItemForSeller({
+    const { orderId, item } = await findOrderItem({
         itemId,
         sellerId
     }) || {};
