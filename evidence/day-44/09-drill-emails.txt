@@ -1,0 +1,33 @@
+Emails received during the no-task drill (carrier-worker scaled to 0 at 06:43:51Z, back to 1 at about 06:46:40Z).
+Copied from the inbox; the address and the account ID are removed (<account>).
+
+1. ALARM: "shiphub-service-no-healthy-task", 06:46:27 UTC (state change OK -> ALARM, from the alarm history; the
+   email has the same description and actions as the OK email below).
+
+2. ALARM: "shiphub-telemetry-missing" in Asia Pacific (Sydney), 06:47:30 UTC
+- Description:  Runbook: docs/RUNBOOK.md#shiphub-telemetry-missing. First: `aws logs tail /shiphub/otel-collector --since 15m`. At least one service sent no metrics through its collector for 3 minutes.
+- State Change: OK -> ALARM
+- Reason:       Threshold Crossed: 3 datapoints [5.0 (24/12/26 06:46:00), 5.0 (24/12/26 06:45:00), 5.0 (24/12/26 06:44:00)] were less than the threshold (6.0).
+- Alarm Arn:    arn:aws:cloudwatch:ap-southeast-2:<account>:alarm:shiphub-telemetry-missing
+- MetricExpression: FILL(m1,0)+FILL(m2,0)+FILL(m3,0)+FILL(m4,0)+FILL(m5,0)+FILL(m6,0)   (services reporting)
+- OK: [arn:aws:sns:ap-southeast-2:<account>:shiphub-alarms]   ALARM: [arn:aws:sns:ap-southeast-2:<account>:shiphub-alarms]
+
+3. OK: "shiphub-service-no-healthy-task" in Asia Pacific (Sydney), 06:49:27 UTC
+- Description:  Runbook: docs/RUNBOOK.md#shiphub-service-no-healthy-task. First: `./deploy/scripts/verify.sh services`. At least one of the six services has had no healthy task for 2 minutes.
+- State Change: ALARM -> OK
+- Reason:       Threshold Crossed: 1 datapoint [1.0 (24/12/26 06:48:00)] was not less than the threshold (1.0).
+
+4. OK: "shiphub-telemetry-missing" in Asia Pacific (Sydney), 06:49:30 UTC
+- State Change: ALARM -> OK
+- Reason:       Threshold Crossed: 1 datapoint [6.0 (24/12/26 06:48:00)] was not less than the threshold (6.0).
+- Alarm Arn:    arn:aws:cloudwatch:ap-southeast-2:<account>:alarm:shiphub-telemetry-missing
+
+Timeline (alarm history and ECS service events):
+  06:43:51  desired count 0 (carrier-worker)
+  06:43:55  ECS stopped the task
+  06:46:28  shiphub-service-no-healthy-task OK -> ALARM   (2 min 33 s after the task stopped; the loop saw it at 169 s)
+  06:46:46  desired count 1: ECS started a new task
+  06:47:30  shiphub-telemetry-missing OK -> ALARM         (3 periods with 5 of 6 collectors reporting)
+  06:47:45  carrier-worker steady
+  06:49:28  shiphub-service-no-healthy-task ALARM -> OK   (169 s after the scale-up, 1 min 43 s after steady)
+  06:49:30  shiphub-telemetry-missing ALARM -> OK

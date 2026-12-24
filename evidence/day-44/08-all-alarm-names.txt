@@ -1,0 +1,8 @@
+shiphub-api-5xx
+shiphub-api-no-healthy-target
+shiphub-service-no-healthy-task
+shiphub-telemetry-missing
+shiphub-tracking-dlq-not-empty
+shiphub-tracking-queue-depth-high
+shiphub-tracking-queue-oldest-message-old
+shiphub-webhook-dlq-not-empty

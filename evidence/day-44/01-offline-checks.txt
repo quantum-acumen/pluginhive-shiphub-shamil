@@ -1,0 +1,280 @@
+
+> shiphub-capstone@1.0.0 deploy:check
+> node deploy/scripts/check-deploy-plan.mjs
+
+  ✔ shiphub-api/Dockerfile: puts the RDS CA bundle at /app/certs/rds-global-bundle.pem
+  ✔ shiphub-tracking/Dockerfile: puts the RDS CA bundle at /app/certs/rds-global-bundle.pem
+  ✔ shiphub-carrier/Dockerfile: puts the RDS CA bundle at /app/certs/rds-global-bundle.pem
+  ✔ deploy/task-definitions/api-demo-seed.json: seed, two roles, SHA image, awslogs, 16 secrets by name
+  ✔ deploy/task-definitions/api-migrate.json: migrate, two roles, SHA image, awslogs, 14 secrets by name
+  ✔ deploy/task-definitions/api-worker.json: worker, two roles, SHA image, awslogs, 14 secrets by name
+  ✔ deploy/task-definitions/api.json: service, two roles, SHA image, awslogs, 14 secrets by name
+  ✔ deploy/task-definitions/carrier-migrate.json: migrate, two roles, SHA image, awslogs, 6 secrets by name
+  ✔ deploy/task-definitions/carrier-worker.json: worker, two roles, SHA image, awslogs, 6 secrets by name
+  ✔ deploy/task-definitions/carrier.json: service, two roles, SHA image, awslogs, 6 secrets by name
+  ✔ deploy/task-definitions/tracking-api.json: service, two roles, SHA image, awslogs, 4 secrets by name
+  ✔ deploy/task-definitions/tracking-migrate.json: migrate, two roles, SHA image, awslogs, 4 secrets by name
+  ✔ deploy/task-definitions/tracking-worker.json: worker, two roles, SHA image, awslogs, 4 secrets by name
+  ✔ 10 task definitions cover every service, worker and migration
+  ✔ every service and worker has its own task role
+  ✔ 16 SSM parameter names, all listed in deploy/settings.md
+  ✔ deploy/services/api-worker.json: circuit breaker with rollback
+  ✔ deploy/services/api.json: circuit breaker with rollback
+  ✔ deploy/services/carrier-worker.json: circuit breaker with rollback
+  ✔ deploy/services/carrier.json: circuit breaker with rollback
+  ✔ deploy/services/tracking-api.json: circuit breaker with rollback
+  ✔ deploy/services/tracking-worker.json: circuit breaker with rollback
+  ✔ infra/shiphub.yml: creates 10 log groups, 8 roles, 5 immutable ECR repositories and outputs 7 service placeholders
+  ✔ IAM policies parse and grant no Action "*"
+  ✔ .github/workflows/deploy.yml: after green CI on main, OIDC, SHA tags, migrate then rollout, waits for healthy
+  ✔ no access keys, private keys or secret-looking values in deploy/, infra/ or the workflow
+Deployment plan check passed (offline, no AWS calls).
+
+> shiphub-capstone@1.0.0 deploy:check:test
+> node --test deploy/scripts/check-deploy-plan.test.mjs deploy/scripts/telemetry-check.test.mjs deploy/scripts/check-runbook.test.mjs
+
+TAP version 13
+# Subtest: the committed plan passes
+ok 1 - the committed plan passes
+  ---
+  duration_ms: 21.053367
+  type: 'test'
+  ...
+# Subtest: the committed api task definition passes on its own
+ok 2 - the committed api task definition passes on its own
+  ---
+  duration_ms: 0.88923
+  type: 'test'
+  ...
+# Subtest: :latest is refused
+ok 3 - :latest is refused
+  ---
+  duration_ms: 1.246998
+  type: 'test'
+  ...
+# Subtest: one role for both jobs is refused
+ok 4 - one role for both jobs is refused
+  ---
+  duration_ms: 0.890181
+  type: 'test'
+  ...
+# Subtest: two services sharing a task role are refused, migrations may share
+ok 5 - two services sharing a task role are refused, migrations may share
+  ---
+  duration_ms: 0.513948
+  type: 'test'
+  ...
+# Subtest: an api-worker without the api's Cloud Map address is refused
+ok 6 - an api-worker without the api's Cloud Map address is refused
+  ---
+  duration_ms: 1.235916
+  type: 'test'
+  ...
+# Subtest: a worker without a health check on its metrics port is refused (ECS would never call it HEALTHY)
+ok 7 - a worker without a health check on its metrics port is refused (ECS would never call it HEALTHY)
+  ---
+  duration_ms: 0.991246
+  type: 'test'
+  ...
+# Subtest: API_INTERNAL_URL uses the port the api task actually exposes
+ok 8 - API_INTERNAL_URL uses the port the api task actually exposes
+  ---
+  duration_ms: 0.745544
+  type: 'test'
+  ...
+# Subtest: the collector sidecar must never be able to stop the service
+ok 9 - the collector sidecar must never be able to stop the service
+  ---
+  duration_ms: 1.602351
+  type: 'test'
+  ...
+# Subtest: a service without its collector, or with tracing off, is refused
+ok 10 - a service without its collector, or with tracing off, is refused
+  ---
+  duration_ms: 1.609153
+  type: 'test'
+  ...
+# Subtest: a secret in plain environment is refused
+ok 11 - a secret in plain environment is refused
+  ---
+  duration_ms: 1.301572
+  type: 'test'
+  ...
+# Subtest: static AWS keys are refused even as secrets
+ok 12 - static AWS keys are refused even as secrets
+  ---
+  duration_ms: 1.032926
+  type: 'test'
+  ...
+# Subtest: a port that does not match the code, the health check or the Dockerfile is refused
+ok 13 - a port that does not match the code, the health check or the Dockerfile is refused
+  ---
+  duration_ms: 0.928956
+  type: 'test'
+  ...
+# Subtest: a localhost address is refused
+ok 14 - a localhost address is refused
+  ---
+  duration_ms: 0.992048
+  type: 'test'
+  ...
+# Subtest: a missing database address is refused
+ok 15 - a missing database address is refused
+  ---
+  duration_ms: 1.012717
+  type: 'test'
+  ...
+# Subtest: a service without rollback is refused
+ok 16 - a service without rollback is refused
+  ---
+  duration_ms: 0.548254
+  type: 'test'
+  ...
+# Subtest: a pipeline with stored keys or no CI gate is refused
+ok 17 - a pipeline with stored keys or no CI gate is refused
+  ---
+  duration_ms: 0.438413
+  type: 'test'
+  ...
+# Subtest: a literal access key is found
+ok 18 - a literal access key is found
+  ---
+  duration_ms: 0.206317
+  type: 'test'
+  ...
+# Subtest: a database connection without verified TLS is refused
+ok 19 - a database connection without verified TLS is refused
+  ---
+  duration_ms: 1.080477
+  type: 'test'
+  ...
+# Subtest: the infrastructure template must match the plan
+ok 20 - the infrastructure template must match the plan
+  ---
+  duration_ms: 2.648422
+  type: 'test'
+  ...
+# Subtest: the committed templates and runbook pass
+ok 21 - the committed templates and runbook pass
+  ---
+  duration_ms: 18.495239
+  type: 'test'
+  ...
+# Subtest: an alarm, its section and its commands that agree pass
+ok 22 - an alarm, its section and its commands that agree pass
+  ---
+  duration_ms: 1.411393
+  type: 'test'
+  ...
+# Subtest: an alarm without a section is refused
+ok 23 - an alarm without a section is refused
+  ---
+  duration_ms: 0.739051
+  type: 'test'
+  ...
+# Subtest: a section without an alarm is refused
+ok 24 - a section without an alarm is refused
+  ---
+  duration_ms: 0.419667
+  type: 'test'
+  ...
+# Subtest: a section missing one of its five parts is refused
+ok 25 - a section missing one of its five parts is refused
+  ---
+  duration_ms: 0.579203
+  type: 'test'
+  ...
+# Subtest: a description that does not start with its runbook section is refused
+ok 26 - a description that does not start with its runbook section is refused
+  ---
+  duration_ms: 1.469115
+  type: 'test'
+  ...
+# Subtest: a command that does not exist is refused: script, subcommand, npm script
+ok 27 - a command that does not exist is refused: script, subcommand, npm script
+  ---
+  duration_ms: 0.800048
+  type: 'test'
+  ...
+# Subtest: parsing: folded descriptions, sections, commands and subcommands
+ok 28 - parsing: folded descriptions, sections, commands and subcommands
+  ---
+  duration_ms: 0.804877
+  type: 'test'
+  ...
+# Subtest: no log lines at all means every log group is missing
+ok 29 - no log lines at all means every log group is missing
+  ---
+  duration_ms: 2.85532
+  type: 'test'
+  ...
+# Subtest: one silent log group is named
+ok 30 - one silent log group is named
+  ---
+  duration_ms: 2.351913
+  type: 'test'
+  ...
+# Subtest: no traces means every service is missing; one missing service is named
+ok 31 - no traces means every service is missing; one missing service is named
+  ---
+  duration_ms: 0.807943
+  type: 'test'
+  ...
+# Subtest: a worker segment counts for the service in its metadata, not its operation name
+ok 32 - a worker segment counts for the service in its metadata, not its operation name
+  ---
+  duration_ms: 0.564194
+  type: 'test'
+  ...
+# Subtest: an unreadable segment document is ignored, not counted
+ok 33 - an unreadable segment document is ignored, not counted
+  ---
+  duration_ms: 0.914288
+  type: 'test'
+  ...
+# Subtest: no CloudWatch data points, or only zeros, is a failure for every expected metric
+ok 34 - no CloudWatch data points, or only zeros, is a failure for every expected metric
+  ---
+  duration_ms: 1.41981
+  type: 'test'
+  ...
+# Subtest: counters are summed, `up` takes the maximum
+ok 35 - counters are summed, `up` takes the maximum
+  ---
+  duration_ms: 0.841838
+  type: 'test'
+  ...
+# Subtest: a running total that does not grow in the window is missing (it would pass any later window)
+ok 36 - a running total that does not grow in the window is missing (it would pass any later window)
+  ---
+  duration_ms: 1.574568
+  type: 'test'
+  ...
+# Subtest: counter points before the window are not counted
+ok 37 - counter points before the window are not counted
+  ---
+  duration_ms: 0.755783
+  type: 'test'
+  ...
+1..37
+# tests 37
+# suites 0
+# pass 37
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 181.843592
+
+> shiphub-capstone@1.0.0 docs:check
+> node deploy/scripts/check-runbook.mjs
+
+  ✔ shiphub-api-5xx                              docs/RUNBOOK.md#shiphub-api-5xx
+  ✔ shiphub-api-no-healthy-target                docs/RUNBOOK.md#shiphub-api-no-healthy-target
+  ✔ shiphub-service-no-healthy-task              docs/RUNBOOK.md#shiphub-service-no-healthy-task
+  ✔ shiphub-telemetry-missing                    docs/RUNBOOK.md#shiphub-telemetry-missing
+  ✔ shiphub-tracking-queue-depth-high            docs/RUNBOOK.md#shiphub-tracking-queue-depth-high
+  ✔ shiphub-tracking-queue-oldest-message-old    docs/RUNBOOK.md#shiphub-tracking-queue-oldest-message-old
+  ✔ shiphub-tracking-dlq-not-empty               docs/RUNBOOK.md#shiphub-tracking-dlq-not-empty
+  ✔ shiphub-webhook-dlq-not-empty                docs/RUNBOOK.md#shiphub-webhook-dlq-not-empty
+Runbook check passed: 8 alarms, 8 sections, every command exists.

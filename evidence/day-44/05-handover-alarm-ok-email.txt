@@ -1,0 +1,27 @@
+OK email after the stack handover (06:37:27Z). The old healthy-task Lambda was deleted when the shiphub
+update cleaned up (06:33); the new one in shiphub-observability first published at 06:36. The
+missing minutes counted as breaching, so the alarm fired once at 06:35:28 (INSUFFICIENT_DATA -> ALARM),
+then went to OK. Copied from the email; the address, account ID and unsubscribe link are removed.
+
+Subject: OK: "shiphub-service-no-healthy-task" in Asia Pacific (Sydney)
+From: AWS Notifications <no-reply@sns.amazonaws.com>
+
+Alarm Details:
+- Name:                       shiphub-service-no-healthy-task
+- Description:                Runbook: docs/RUNBOOK.md#shiphub-service-no-healthy-task. First: `./deploy/scripts/verify.sh services`. At least one of the six services has had no healthy task for 2 minutes.
+- State Change:               ALARM -> OK
+- Reason for State Change:    Threshold Crossed: 1 datapoint [1.0 (24/12/26 06:36:00)] was not less than the threshold (1.0).
+- Timestamp:                  Thursday 24 December, 2026 06:37:27 UTC
+- AWS Account:                <account>
+- Alarm Arn:                  arn:aws:cloudwatch:ap-southeast-2:<account>:alarm:shiphub-service-no-healthy-task
+
+Threshold:
+- The alarm is in the ALARM state when the metric is LessThanThreshold 1.0 for at least 2 of the last 2 period(s) of 60 seconds.
+
+Monitored Metrics:
+- MetricExpression:           MIN([FILL(h1,0),FILL(h2,0),FILL(h3,0),FILL(h4,0),FILL(h5,0),FILL(h6,0)])
+- MetricLabel:                healthy tasks of the service with the fewest
+
+State Change Actions:
+- OK: [arn:aws:sns:ap-southeast-2:<account>:shiphub-alarms]
+- ALARM: [arn:aws:sns:ap-southeast-2:<account>:shiphub-alarms]

@@ -1,0 +1,8 @@
+commit ac859f669527
+SERVICE          TASK-DEFINITION            IMAGE         DESIRED RUNNING  ROLLOUT
+api              shiphub-api:9              ac859f669527       1       1  COMPLETED
+api-worker       shiphub-api-worker:9       ac859f669527       1       1  COMPLETED
+tracking-api     shiphub-tracking-api:8     ac859f669527       1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:8  ac859f669527       1       1  COMPLETED
+carrier          shiphub-carrier:8          ac859f669527       1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:8   ac859f669527       1       1  COMPLETED

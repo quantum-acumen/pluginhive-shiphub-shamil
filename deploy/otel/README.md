@@ -15,7 +15,7 @@ app ◀──scrape localhost:<port>/metrics── collector ──▶ CloudWatc
 | Image | `Dockerfile`: ADOT `v0.52.0`, pinned by digest, plus the config. `deploy.sh build` pushes it as `shiphub-otel-collector:<commit SHA>` |
 | Permissions | `shiphub-telemetry` on the **task** roles (`deploy/iam/README.md`) |
 | Metric list and cost | `deploy/cloudwatch-metrics.md` |
-| Dashboard and alarms | `infra/shiphub.yml` (`Dashboard`, `Alarm*`) |
+| Dashboard, service alarms, healthy-task Lambda | `infra/observability.yml` (stack `shiphub-observability`: `Dashboard`, `Alarm*`, `HealthyTasks*`); queue alarms and the topic in `infra/cloudwatch/alarms.yml`; what to do: `docs/RUNBOOK.md` |
 
 ## Rules (checked by `npm run deploy:check`)
 

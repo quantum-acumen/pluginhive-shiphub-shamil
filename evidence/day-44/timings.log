@@ -1,0 +1,17 @@
+2026-12-24T06:36:29Z  verify.sh services              27s  ok
+2026-12-24T06:36:57Z  verify.sh targets                7s  ok
+2026-12-24T06:37:05Z  verify.sh ready                 93s  ok
+2026-12-24T06:38:39Z  verify.sh internal              40s  ok
+2026-12-24T06:39:20Z  verify.sh journey               45s  ok
+2026-12-24T06:40:06Z  verify.sh telemetry             57s  ok
+2026-12-24T06:49:36Z  verify.sh services              21s  ok
+2026-12-24T06:54:34Z  deploy.sh rollback api-worker 8   209s  ok
+2026-12-24T07:09:28Z  deploy.sh rollback api-worker 9   209s  ok
+2026-12-24T07:31:50Z  verify.sh services              24s  ok
+2026-12-24T07:32:15Z  verify.sh targets                6s  ok
+2026-12-24T07:32:22Z  verify.sh ready                101s  ok
+2026-12-24T07:34:04Z  verify.sh internal              39s  ok
+2026-12-24T07:34:44Z  verify.sh journey               45s  ok
+2026-12-24T07:35:30Z  verify.sh telemetry             46s  ok
+2026-12-24T07:38:22Z  teardown.sh                    307s  ok
+2026-12-24T07:43:31Z  verify.sh nothing-left          26s  ok

@@ -1,3 +1,24 @@
+# ShipHub
+
+ShipHub lets sellers create orders, buy shipping labels from carriers and follow each parcel's tracking.
+Six Node.js services (api, api-worker, tracking-api, tracking-worker, carrier, carrier-worker) with
+PostgreSQL, MongoDB and SQS; on AWS they run on ECS Fargate in ap-southeast-2.
+
+## Start here
+
+| You want to | Read |
+|---|---|
+| Run it on your laptop | [Quick Start](#quick-start) below |
+| Know what runs where on AWS | [deploy/README.md](deploy/README.md) |
+| Respond to an alarm or an outage | [docs/RUNBOOK.md](docs/RUNBOOK.md): the first five minutes, then the alarm's own section |
+| Start, deploy, roll back, rotate a secret, tear down | [docs/RECIPES.md](docs/RECIPES.md) (with durations) |
+| Know what is ready for real users and what is not | [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md) |
+| Find a setting or secret's name | [deploy/settings.md](deploy/settings.md) (names only; values live in SSM) |
+| Understand a design decision | [docs/adr/](docs/adr/) |
+
+Before you open a pull request: `npm run lint`, `npm run deploy:check`, `npm run deploy:check:test` and `npm run docs:check`
+(CI runs them too). Never commit a secret, an `.env` file or an account ID.
+
 ### Why adding CQRS worth
 
 Before the implimentation of CQRS i were aggregating mongodb to get the items by seller inside the Order model, its almost taking 1s (showed by opentelamtry). When i made the dashboard fetch to  direct read ItemStatusView it the latency almost down to 100ms. Also the ItemViewShape is easly matches my need. Instead of get dashboard/summary -> query sellerItemSummary, that only read from itemStatusView.
