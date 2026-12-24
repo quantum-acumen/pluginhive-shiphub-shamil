@@ -1,0 +1,7 @@
+task 7420549d6c254e38ade90eade5c54ec0, exit code 0 (99 = a threshold failed)
+time="2026-12-24T07:24:04Z" level=info msg="webhook load: 20 of 22 MOCK_EXPRESS shipments (0 bought in setup), dataset 3606b5e5c649, run webhook-load-after-same-072348-1" source=console
+k6 webhook / load against http://shiphub-979413024.ap-southeast-2.elb.amazonaws.com from Fargate in ap-southeast-2, runner 1 of 1, 380 s
+  webhook: 1042 requests, 2.74/s, p50 19 ms, p95 58 ms, p99 115 ms, max 185 ms, failed 0.00%
+  dropped iterations (the runner could not start them on time): 0
+  RESULT: PASS (every threshold held)
+K6_SUMMARY {"test":"webhook","profile":"load","runner":"Fargate in ap-southeast-2, runner 1 of 1","seconds":380.032574724,"main":{"requests":1042,"rps":2.741870221932307,"p50":19.079186,"p95":57.728296699999746,"p99":114.71560296999982,"max":184.707145,"failed":0,"verdicts":"p(95)<300 ok, p(99)<800 ok, rate<0.005 ok"},"dropped":0,"pass":true,"failedThresholds":[]}

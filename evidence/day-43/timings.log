@@ -46,3 +46,6 @@
 2026-12-24T05:44:35Z  loadtest.sh run webhook load after   563s  ok
 2026-12-24T05:55:02Z  loadtest.sh run rates stress after   831s  FAILED(126)
 2026-12-24T06:09:04Z  loadtest.sh run webhook stress after   941s  FAILED(1)
+2026-12-24T06:59:15Z  loadtest.sh build               20s  ok
+2026-12-24T06:59:37Z  loadtest.sh run webhook load before-same   563s  ok
+2026-12-24T07:23:40Z  loadtest.sh run webhook load after-same   562s  ok

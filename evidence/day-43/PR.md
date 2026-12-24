@@ -1,5 +1,14 @@
 # Day 43: load tests from inside AWS, one bottleneck fixed, the stress ceiling
 
+## After review (2026-12-24)
+
+| Review point | What was done | Evidence |
+|---|---|---|
+| 1. Atlas saturation with the PostgreSQL metrics | Atlas metrics (opcounters, connections, network, 1-minute granularity) for every busiest minute, next to RDS, in the saturation tables below. Atlas was never saturated: at most about 22 ops/s against the M0 limit of 100, and at most 18 connections against 500. Its cost is distance, not load. | `atlas-baselines-0500-0530.png`, `atlas-webhook-before-same.png`, `atlas-webhook-after-same.png`, `atlas-webhook-stress.png` |
+| 2. Before/after on exactly the same data | `webhook.js` now uses exactly 20 shipments, the first by reference, and logs a fingerprint of that set (`d068b2c`). Both reruns used **dataset `3606b5e5c649`**, the same script, rate (3/s) and Fargate runner. "Before" is api-worker revision 8 (3 s delay), restored with `deploy.sh rollback api-worker 8`; "after" is revision 9. | `k6-webhook-load-before-same.txt`, `k6-webhook-load-after-same.txt`, `bottleneck-webhook-same-data.txt`, `xray-webhook-load-*-same.txt` |
+| 3. Teardown | The same stack carried on into the Day 44 drills (agreed with the reviewer). It is torn down once, today, and the proof is added here. | Teardown section below |
+| 4. Local app, load tests, tests, CI | Lint, all three test suites and `deploy:check` pass. Both rates profiles pass against the local stack (laptop). The webhook test runs locally after the teardown, because the local api publishes to the same SQS queues. | `local-checks.txt`, `local-k6-*.txt` |
+
 ## Summary
 
 ShipHub was deployed again from infrastructure code on 2026-12-24, with the AWS
@@ -59,8 +68,9 @@ as `<account>`. The full write-up is `evidence/day-43/runbook.md`.
 | RDS CPU, connections | 4.2%, 3 | 4.8%, 5 |
 | **SQS shiphub-queue depth, oldest** | 0, 0 s | **212, 76 s (peak 852, 12.8 min)** |
 | SQS tracking-result-queue | 0, 0 s | 0, 0 s |
+| **MongoDB Atlas primary: opcounters, connections** (Atlas metrics, `atlas-baselines-0500-0530.png`) | about 2 ops/s, 11 | about 2–3 ops/s, 13 |
 
-MongoDB Atlas is outside CloudWatch; this is noted in every saturation file.
+MongoDB Atlas is outside CloudWatch, so its numbers come from the Atlas metrics pages at 1-minute granularity. M0 limits: 100 ops/s, 500 connections. Atlas was not saturated in any run: the most was about 22 ops/s and 18 connections, after the fix (`atlas-webhook-after-same.png`). In the stress test the backlog drained at about 10–15 ops/s (`atlas-webhook-stress.png`).
 
 ## What failed first, then what was slow
 
@@ -86,7 +96,54 @@ the api, api-worker, api-migrate and api-demo-seed task definitions. It is
 config only: the images stayed at `ac859f6`. Rolled out with
 `deploy.sh all` and `verify.sh all`, all PASS.
 
-## Before / after: the same test (`webhook load`, 3/s, from Fargate)
+## Before / after on the same data (review point 2): the comparison
+
+The same 20 shipments (dataset `3606b5e5c649`), script, rate (3/s) and runner (Fargate in ap-southeast-2).
+The one difference is the api-worker task definition: revision 8 (`PROJECTION_DELAY_MS=3000`) and revision 9 (`0`),
+the same image `ac859f6`.
+
+| webhook load, 3/s | before-same (rev 8) | after-same (rev 9) |
+|---|---|---|
+| k6 requests, failed, result | 1,042, 0%, PASS | 1,042, 0%, PASS |
+| k6 p50 / p95 / p99 | 20 / 55 / 110 ms | 19 / 58 / 115 ms |
+| shiphub-queue removed per minute | 45–47 (flat) | 179–180, as many as arrive |
+| messages waiting: busiest minute / peak | 82 / 737 | 1 / 3 |
+| oldest message | rising to 487 s | at most 2 s |
+| api-worker time per message, p50 / p95 / p99 | 3,808 / 4,072 / 4,540 ms | 886 / 1,213 / 1,523 ms |
+| webhook in to worker done (X-Ray), p50 / p95 | 423 s / 480 s | 1.0 s / 1.9 s |
+| api-worker CPU (max) | 31.6% | 58.3% |
+| Atlas primary opcounters (Atlas metrics) | about 2–3 ops/s | about 10–22 ops/s |
+| Atlas connections | 17–18 | 18 |
+| RDS CPU, connections | 4.9%, 7 | 5.6%, 7 |
+
+One trace from each side (`xray-webhook-load-before-same.txt`, `xray-webhook-load-after-same.txt`):
+
+```
+before-same  trace 1-3dff9afb-7f744745e59e7d4ee68f04f8 (revision 8)
+  start  length  span
+      0    3808  shiphub-queue process
+     22     153  MongoDB Atlas query
+    175     152  MongoDB Atlas query
+    327    3465  projection order_status_view   <- 3,000 ms with no child span: the sleep
+   3327     154  MongoDB Atlas query
+   3481     154  MongoDB Atlas query
+   3636     156  MongoDB Atlas query
+   3802       6  SQS
+
+after-same   trace 1-a4bd132d-677b7ab2df661639391ad502 (revision 9)
+      0     902  shiphub-queue process
+     19     174  MongoDB Atlas query
+    193     175  MongoDB Atlas query
+    368     529  projection order_status_view
+    368     174  MongoDB Atlas query
+    543     174  MongoDB Atlas query
+    718     178  MongoDB Atlas query
+```
+
+Dashboards: `dashboard-webhook-load-before-same*.png` (the queue climbing), `dashboard-webhook-load-after-same*.png` (0 waiting).
+The result is the same as in the first pair below, which used 20 and 21 shipments: the fix holds on identical data.
+
+## First before / after pair (20 and 21 shipments, kept for the record)
 
 | | before (`k6-webhook-load-before.txt`) | after (`k6-webhook-load-after.txt`) |
 |---|---|---|
@@ -209,15 +266,21 @@ each.
 
 ## Teardown
 
-Pending: added after the teardown, the same day (`13-teardown.txt`, `verify.sh nothing-left`).
+The stack was kept for the Day 44 drills (agreed with the reviewer) and is torn down once, the same day. The teardown output (`13-teardown.txt`, `verify.sh nothing-left`) is added to this PR when it has run.
 
 ## Before this PR: local stack, tests, CI
 
-- `npx eslint .` passes in shiphub-api, shiphub-tracking and shiphub-carrier.
-- Tests pass: api 221 (220 pass, 0 fail), tracking 57 (52 pass, 0 fail), carrier 45 (45 pass, 0 fail).
-- `npm run deploy:check` passes (offline plan check, the same one CI runs).
-- The k6 tests against the local stack (laptop) are in `local-checks.txt`. They are run after the
-  teardown, because the local workers share the SQS queues with AWS.
+All of it is in `local-checks.txt`:
+
+- Lint passes in shiphub-api, shiphub-tracking and shiphub-carrier.
+- Tests: api 221 (220 pass, 0 fail), tracking 57 (52 pass, 0 fail), carrier 45 (all pass).
+- `npm run deploy:check` passes.
+- The app runs locally.
+- k6 against the local stack (**laptop** numbers):
+  - rates smoke: 120 requests, p95 59 ms, 0% failed, PASS;
+  - rates load: 334 requests, p50 34 ms, p95 74 ms, p99 114 ms, 0% failed, PASS;
+  - webhook: run against the local stack after the AWS teardown, because the local api publishes to the same SQS queues the AWS api-worker reads; the result is added to this PR.
+- CI on this PR: see the Checks tab (`ci.yml`: lint, the three test suites, `deploy:check`).
 
 ## Commits
 
@@ -227,3 +290,5 @@ Pending: added after the teardown, the same day (`13-teardown.txt`, `verify.sh n
 - `8043610` perf(rates): order-item cache, then `137543d` reverts it before it is deployed: not measured, so not kept (reason in the commit)
 - `4f6f356` fix(deploy): turn off the Day 38 projection delay, **the one change**, with the hypothesis in the message
 - `a134ffd` fix(loadtest): read the k6 log through stdin, so a long stress log is saved
+- `d068b2c` fix(loadtest): webhook test uses exactly the same 20 shipments on every run (review point 2)
+- `16ba34c` fix(loadtest): make loadtest.sh executable in Git

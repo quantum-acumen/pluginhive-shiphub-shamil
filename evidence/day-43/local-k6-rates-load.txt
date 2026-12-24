@@ -1,0 +1,5 @@
+time="2026-12-24T07:20:19Z" level=info msg="rates load: 60 orders created for 4 sellers, 8 VUs x 4 sellers logged in before the test, 40/38/34/40 shippable pending items (pickup pincodes no carrier serves, left out: 600017, 673525), run 1798096808807" source=console
+k6 rates / load against http://localhost:3000 from laptop, 211 s
+  rates: 334 requests, 1.58/s, p50 34 ms, p95 74 ms, p99 114 ms, max 181 ms, failed 0.00%
+  dropped iterations (the runner could not start them on time): 0
+  RESULT: PASS (every threshold held)

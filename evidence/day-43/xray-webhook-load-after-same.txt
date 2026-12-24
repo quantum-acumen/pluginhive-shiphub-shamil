@@ -1,0 +1,11 @@
+trace 1-a4bd132d-677b7ab2df661639391ad502: api-worker processing one carrier webhook (spans >= 5 ms; each Atlas call shown once)
+  start  length  span
+      0     902  shiphub-queue process
+     10       6  shiphub@shiphub.cpwa0mims04l.ap-southeast-2.rds.amazonaws.com
+     19     174  MongoDB Atlas query
+    193     175  MongoDB Atlas query
+    368     529  projection order_status_view
+    368     174  MongoDB Atlas query
+    543     174  MongoDB Atlas query
+    718     178  MongoDB Atlas query
+  Atlas total 875 ms of 902 ms

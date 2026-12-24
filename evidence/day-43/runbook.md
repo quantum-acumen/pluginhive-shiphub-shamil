@@ -86,6 +86,21 @@ in both runs. The improvement is behind the 202. While the before backlog
 drained on the new task definition, the worker removed 212 a minute, which is
 **3.5/s, the ceiling predicted in the hypothesis**. The change is kept.
 
+### Rerun on exactly the same data (after review)
+
+The first pair used 20 and 21 shipments. `webhook.js` now takes exactly 20, the first by reference, and logs a
+fingerprint. Both reruns used dataset `3606b5e5c649` with the same script, rate (3/s) and Fargate runner. "Before" was
+restored with `deploy.sh rollback api-worker 8` (the 3 s delay); "after" is revision 9.
+
+- The queue removed 45–47 a minute before and 179–180 after.
+- Peak waiting was 737 before and 3 after.
+- The worker took p50 3,808 ms per message before and 886 ms after.
+- From webhook in to worker done, p50 was 423 s before and 1.0 s after.
+
+Atlas, from its metrics pages: about 2–3 ops/s before and 10–22 ops/s after on the primary, 18 connections, against M0
+limits of 100 ops/s and 500 connections. Atlas is not saturated. It costs about 150 ms per round trip, five round
+trips per message (`bottleneck-webhook-same-data.txt`, `atlas-*.png`).
+
 ## What was decided not to change, and why
 
 - **Rates: one MongoDB Atlas round trip of about 152 ms per request**, more than
@@ -184,7 +199,7 @@ runners, so 2 source IPs:
   - Indexes and query plans at 5,000 orders say little about 5 million.
 - **One region and one AZ path:** ap-southeast-2, one task per service, one
   load-generator subnet. No cross-region client latency was tested.
-- **MongoDB Atlas M0 (free) is outside AWS and outside CloudWatch.** About
+- **MongoDB Atlas M0 (free) is outside AWS and outside CloudWatch.** Its saturation is read from the Atlas metrics pages (screenshots, 1-minute granularity), not from `saturation.mjs`. About
   150 ms per round trip dominates rates and webhook processing. M0 has its own
   shared limits (ops/s, connections) that could not be watched here.
 - **Free and burstable tiers:**

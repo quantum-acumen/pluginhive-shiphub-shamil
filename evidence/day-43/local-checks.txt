@@ -1,0 +1,15 @@
+Local checks before the PR (laptop, WSL2, Docker Compose stack; 2026-12-24). Laptop numbers: functional only, not capacity.
+
+1. Lint (npx eslint .): shiphub-api ok, shiphub-tracking ok, shiphub-carrier ok.
+2. Tests (npm test):
+   shiphub-api       221 tests, 220 pass, 0 fail (1 skipped)
+   shiphub-tracking   57 tests,  52 pass, 0 fail (5 skipped)
+   shiphub-carrier    45 tests,  45 pass, 0 fail
+3. npm run deploy:check: "Deployment plan check passed (offline, no AWS calls)." (the same check CI runs)
+4. The app runs locally: api /health 200; api, tracking-api, carrier, web, postgres, mongo, redis, opensearch up.
+5. k6 against the local stack (from laptop, grafana/k6:2.4.0, same scripts as AWS):
+   rates smoke: 120 requests, 0.90/s, p50 37 ms, p95 59 ms, p99 75 ms, max 84 ms, failed 0.00%  PASS  (local-k6-rates-smoke.txt)
+   rates load:  334 requests, 1.58/s, p50 34 ms, p95 74 ms, p99 114 ms, max 181 ms, failed 0.00% PASS  (local-k6-rates-load.txt)
+   (4 local sellers have pickup addresses carriers serve; 60 orders created by the admin in setup.)
+   webhook: run against the local stack after the AWS teardown, because the local api publishes to the
+   same SQS queues the AWS api-worker reads (local-k6-webhook-*.txt).
