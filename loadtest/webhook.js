@@ -102,11 +102,17 @@ export async function setup() {
         }
     }
     if (skips.length) console.warn(`setup skipped ${skips.length}: ${skips.slice(0, 8).join('; ')}`);
-    if (shipments.length < Math.min(10, MIN_SHIPMENTS)) {
-        throw new Error(`only ${shipments.length} ${CARRIER} shipments (${bought} bought): too few for realistic events per shipment`);
+    if (shipments.length < MIN_SHIPMENTS) {
+        throw new Error(`only ${shipments.length} ${CARRIER} shipments (${bought} bought), need ${MIN_SHIPMENTS}`);
     }
-    console.log(`webhook ${PROFILE}: ${shipments.length} ${CARRIER} shipments (${bought} bought in setup), run ${RUN_ID}`);
-    return { shipments };
+    // The same data on every run (Day 43 review): exactly MIN_SHIPMENTS, the
+    // first by shipment reference, however many exist. The fingerprint in the
+    // log shows two runs used the same set.
+    const used = shipments.sort((a, b) => String(a.reference).localeCompare(String(b.reference))).slice(0, MIN_SHIPMENTS);
+    const fingerprint = k6crypto.sha256(used.map((s) => s.reference).join(','), 'hex').slice(0, 12);
+    console.log(`webhook ${PROFILE}: ${used.length} of ${shipments.length} ${CARRIER} shipments (${bought} bought in setup), `
+        + `dataset ${fingerprint}, run ${RUN_ID}`);
+    return { shipments: used };
 }
 
 // Mid-journey scans: carriers send many of these per shipment, between hubs.
