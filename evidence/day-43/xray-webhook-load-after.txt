@@ -1,0 +1,15 @@
+1042 traces; X-Ray duration p50 827 ms, p95 1129 ms, p99 1480 ms, max 1658 ms
+  (X-Ray duration here runs from the webhook arriving to the worker finishing, so it includes the time the message waited in shiphub-queue.)
+
+trace 1-8566128f-757021475300c346869f0d41: api-worker processing one carrier webhook (spans >= 5 ms; each Atlas call shown once)
+  start  length  span
+      0     796  shiphub-queue process
+     10     154  MongoDB Atlas query
+    165     153  MongoDB Atlas query
+    319     467  projection order_status_view
+    319     153  MongoDB Atlas query
+    473     155  MongoDB Atlas query
+    628     157  MongoDB Atlas query
+    789       8  SQS
+    789       7  POST
+  Atlas total 772 ms of 796 ms (96%)

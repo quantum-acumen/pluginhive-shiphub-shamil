@@ -1,0 +1,8 @@
+task b4cd0ef7159c47be9b8faace11e176f9, exit code 0 (99 = a threshold failed)
+time="2026-12-24T05:21:06Z" level=warning msg="setup skipped 5: aronle@email.com: no untried pending item (0 pending); aronle@email.com: no untried pending item (0 pending); aronle@email.com: no untried pending item (0 pending); aronle@email.com: no untried pending item (0 pending); aronle@email.com: no untried pending item (0 pending)" source=console
+time="2026-12-24T05:21:06Z" level=info msg="webhook load: 20 MOCK_EXPRESS shipments (17 bought in setup), run webhook-load-before-052027-1" source=console
+k6 webhook / load against http://shiphub-979413024.ap-southeast-2.elb.amazonaws.com from Fargate in ap-southeast-2, runner 1 of 1, 401 s
+  webhook: 1042 requests, 2.60/s, p50 16 ms, p95 54 ms, p99 117 ms, max 225 ms, failed 0.00%
+  dropped iterations (the runner could not start them on time): 0
+  RESULT: PASS (every threshold held)
+K6_SUMMARY {"test":"webhook","profile":"load","runner":"Fargate in ap-southeast-2, runner 1 of 1","seconds":401.268323421,"main":{"requests":1042,"rps":2.5967661516774188,"p50":15.7310785,"p95":54.22143614999997,"p99":117.13335627999993,"max":224.891163,"failed":0,"verdicts":"p(95)<300 ok, p(99)<800 ok, rate<0.005 ok"},"dropped":0,"pass":true,"failedThresholds":[]}

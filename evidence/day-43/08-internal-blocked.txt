@@ -1,0 +1,17 @@
+
+== Through the ALB: internal paths must answer 404
+GET    /internal/items/updated              404
+POST   /internal/items/updated              404
+GET    /internal/carriers/rates-changed     404
+POST   /internal/carriers/rates-changed     404
+GET    /internal                            404
+POST   /internal                            404
+GET    /metrics                             404
+POST   /metrics                             404
+GET    /metrics/x                           404
+POST   /metrics/x                           404
+
+== The tasks' own public IPs must not answer (security group: ALB only)
+api           <task public ip>:3000  no answer (timed out), as expected
+tracking-api  <task public ip>:3001  no answer (timed out), as expected
+carrier       <task public ip>:4000  no answer (timed out), as expected
