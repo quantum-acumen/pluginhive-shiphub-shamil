@@ -15,7 +15,7 @@ is a finding: open the runbook section and find out why.
 |---|---|---|
 | [Start the environment](#start-the-environment) | about 25 to 35 min | none if done in order; one OK email per alarm when the alarms are created |
 | [Deploy](#deploy) | about 6 to 15 min | none |
-| [Roll back](#roll-back) | about 3 to 5 min per service | none |
+| [Roll back](#roll-back) | about 3.5 min per service (rehearsed on Day 44: 209 s back, 209 s forward) | none |
 | [Rotate one secret](#rotate-one-secret) | about 5 min | none (sellers have to log in again) |
 | [Tear down](#tear-down) | about 5 to 6 min, then 20 s to check | `shiphub-service-no-healthy-task`, `shiphub-api-no-healthy-target`, `shiphub-telemetry-missing` (ALARM, no OK: they are deleted) |
 
@@ -97,7 +97,8 @@ Migrations are not undone: the previous image must work with the current schema 
    ```bash
    ./deploy/scripts/verify.sh services
    ```
-2. Roll back one service, to the revision before the current one (about 3 to 5 min, most of it the rollout):
+2. Roll back one service, to the revision before the current one (about 3.5 min, most of it the rollout; rehearsed on Day 44:
+   `rollback api-worker 8` 209 s, `rollback api-worker 9` 209 s, `evidence/day-44/10-rollback.txt`):
    ```bash
    ./deploy/scripts/deploy.sh rollback api
    ```
@@ -110,6 +111,16 @@ Migrations are not undone: the previous image must work with the current schema 
 4. Write down that the service runs an older commit than `main`; the next deploy brings it back in line.
 
 **Alarms it sets off:** none (the old task serves until the rolled-back one is healthy).
+
+## Move the alarms between stacks (done once, Day 44)
+
+Updating a running `shiphub` stack to a template without the healthy-task Lambda, then creating
+`shiphub-observability`, took 3 min: update 06:33:09 to 06:34:06 (57 s, most of it deleting the moved resources), create 06:34:14 to 06:36:09 (1 min 55 s) (`evidence/day-44/04-stack-update.txt`, `06-observability.txt`).
+
+**Alarms it sets off:** `shiphub-service-no-healthy-task` once. The old Lambda is deleted in the update's cleanup and the
+new one publishes its first count about 3 minutes later; missing data is breaching, so the alarm went
+INSUFFICIENT_DATA -> ALARM at 06:35:28 and back to OK at 06:37:27 (`evidence/day-44/05-handover-alarm-ok-email.txt`).
+Expected, not an outage: check `./deploy/scripts/verify.sh services` and wait for the OK.
 
 ## Rotate one secret
 
