@@ -22,6 +22,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 FAMILY=shiphub-loadtest
 REPO=shiphub-loadtest
 TASK_DEF="$ROOT/loadtest/task-definition.json"
+# The image is named after the last commit that changed loadtest/, not HEAD:
+# a fix elsewhere (the api) then runs against the very same test image, so
+# "before" and "after" are provably the same test.
+TEST_SHA="$(git -C "$ROOT" log -1 --format=%H -- loadtest)"
 
 render() {
     node -e '
@@ -43,16 +47,16 @@ cmd_build() {
     load_outputs
     say "ECR login"
     aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
-    local ref="$REGISTRY/$REPO:$GIT_SHA"
-    say "$REPO:${GIT_SHA:0:12}"
-    if aws ecr describe-images --repository-name "$REPO" --image-ids imageTag="$GIT_SHA" >/dev/null 2>&1; then
+    local ref="$REGISTRY/$REPO:$TEST_SHA"
+    say "$REPO:${TEST_SHA:0:12} (last commit that changed loadtest/)"
+    if aws ecr describe-images --repository-name "$REPO" --image-ids imageTag="$TEST_SHA" >/dev/null 2>&1; then
         echo "already in ECR, not rebuilding"
     else
         docker buildx build --platform linux/amd64 --provenance=false \
-            --label "org.opencontainers.image.revision=$GIT_SHA" -t "$ref" --push "$ROOT/loadtest"
+            --label "org.opencontainers.image.revision=$TEST_SHA" -t "$ref" --push "$ROOT/loadtest"
     fi
     say "Register $FAMILY"
-    export AWS_ACCOUNT_ID AWS_REGION GIT_SHA API_URL="http://$OUT_AlbDnsName"
+    export AWS_ACCOUNT_ID AWS_REGION API_URL="http://$OUT_AlbDnsName" GIT_SHA="$TEST_SHA"
     aws ecs register-task-definition --cli-input-json "$(render "$TASK_DEF")" \
         --query 'taskDefinition.[family,revision]' --output text
 }
@@ -81,7 +85,7 @@ cmd_run() {
     read -r td image < <(aws ecs describe-task-definition --task-definition "$FAMILY" \
         --query 'taskDefinition.[taskDefinitionArn, containerDefinitions[0].image]' --output text 2>/dev/null) \
         || die "$FAMILY is not registered: run loadtest.sh build"
-    [ "${image##*:}" = "$GIT_SHA" ] || die "$FAMILY runs ${image##*:}, not $GIT_SHA: run loadtest.sh build"
+    [ "${image##*:}" = "$TEST_SHA" ] || die "$FAMILY runs ${image##*:}, not ${TEST_SHA:0:12} (loadtest/ changed): run loadtest.sh build"
     scale="$(node -e "console.log(1 / $runners)")"
     run_id="$test-$profile-$label-$(date -u +%H%M%S)"
 
@@ -106,13 +110,16 @@ cmd_run() {
     t1="$(date +%s)"
     echo "stopped $(date -u +%H:%M:%SZ)"
 
-    local rc=0 code file
+    local rc=0 code file suffix=""
     for ((i = 1; i <= runners; i++)); do
         task="${tasks[$((i - 1))]}"
-        file="$EVIDENCE/k6-$test-$profile-$label$([ "$runners" -gt 1 ] && echo "-$i").txt"
+        # Not $([ ... ] && echo): with one runner that returns 1 and set -e
+        # ended the script before the k6 output was saved (Day 43 smoke).
+        if [ "$runners" -gt 1 ]; then suffix="-$i"; fi
+        file="$EVIDENCE/k6-$test-$profile-$label$suffix.txt"
         code="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" --query 'tasks[0].containers[0].exitCode' --output text)"
         { echo "task ${task##*/}, exit code $code (99 = a threshold failed)"; task_log "${task##*/}"; } | mask > "$file"
-        say "runner $i: $(basename "$file")"
+        say "runner $i: $(basename "$file") (test image ${TEST_SHA:0:12}, system ${GIT_SHA:0:12})"
         grep -v '^K6_SUMMARY' "$file" | grep -E '^task |^k6 |^  ' || tail -20 "$file"
         [ "$code" = 0 ] || rc=1
     done
