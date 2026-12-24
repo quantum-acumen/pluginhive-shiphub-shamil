@@ -67,9 +67,11 @@ task_log() {
     while :; do
         page="$(aws logs get-log-events --log-group-name /shiphub/loadtest --log-stream-name "k6/k6/$id" \
             --start-from-head ${token:+--next-token "$token"} --output json 2>/dev/null)" || return 0
-        node -e 'const p = JSON.parse(process.argv[1]); for (const e of p.events) console.log(e.message);' "$page"
+        # Through stdin, not as an argument: a stress run logs one line per
+        # 429 and a page then exceeds the argument limit (exit 126, Day 43).
+        node -e 'const p = JSON.parse(require("fs").readFileSync(0, "utf8")); for (const e of p.events) console.log(e.message);' <<<"$page"
         local next
-        next="$(node -e 'console.log(JSON.parse(process.argv[1]).nextForwardToken)' "$page")"
+        next="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).nextForwardToken)' <<<"$page")"
         [ "$next" = "$token" ] && break
         token="$next"
     done
