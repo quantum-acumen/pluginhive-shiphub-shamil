@@ -209,6 +209,11 @@ The rest of the dashboard at the same time, all alarms OK:
 `review-fix/dashboard-business-queues.png` and
 `review-fix/dashboard-alarms-errors.png`.
 
+Torn down the same day: `teardown.sh` took 278 s, and `verify.sh
+nothing-left` printed PASS on every line, including the two new ones (no
+`shiphub-*` Lambda function or EventBridge rule left)
+(`review-fix/13-teardown.txt`, `review-fix/timings.log`).
+
 ## The three breaks and their failure messages
 
 Run one at a time; each was followed by its fix and a green `verify.sh all`.

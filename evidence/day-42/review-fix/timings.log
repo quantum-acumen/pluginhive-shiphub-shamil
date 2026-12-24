@@ -15,3 +15,6 @@
 2026-12-24T02:27:50Z  verify.sh internal              38s  ok
 2026-12-24T02:28:29Z  verify.sh journey               49s  ok
 2026-12-24T02:29:19Z  verify.sh telemetry             24s  ok
+2026-12-24T03:14:00Z  verify.sh age                    2s  FAILED(1)
+2026-12-24T03:14:19Z  teardown.sh                    278s  ok
+2026-12-24T03:18:59Z  verify.sh nothing-left          23s  ok
