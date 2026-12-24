@@ -171,6 +171,44 @@ tasks:
 - `deploy:check` and its 29 tests pass;
 - `nothing-left` prints PASS on the two new lines.
 
+**Checked in AWS** (redeployed from commit `978c11f` on 2026-12-24, evidence
+in `review-fix/`):
+- `verify.sh all`: every level PASS (`review-fix/15-post-deploy.txt`);
+- the Lambda's log, once a minute (`review-fix/healthy-tasks-lambda.txt`):
+
+  ```
+  02:31:01Z healthy/desired: api 1/1, api-worker 1/1, tracking-api 1/1, tracking-worker 1/1, carrier 1/1, carrier-worker 1/1
+  ```
+- **negative test:** the carrier-worker task was stopped with
+  `aws ecs stop-task`. The count dropped and came back once ECS had started a
+  new task and its health check passed (`review-fix/healthy-tasks-stop-one.txt`):
+
+  ```
+  02:41:01Z ... carrier 1/1, carrier-worker 1/1
+  02:42:01Z ... carrier 1/1, carrier-worker 0/1
+  02:43:01Z ... carrier 1/1, carrier-worker 1/1
+  ```
+
+The widget after the deploy (`dashboard-healthy-tasks.png`, account ID
+masked):
+- *tasks missing* is 0 before the services exist (nothing desired);
+- it jumps to 6 when the six services are created and their first tasks are
+  not yet healthy;
+- it falls to 0 once all six are HEALTHY, and every service stays at 1. The
+  six lines lie on top of each other at 1, so only the last one drawn,
+  carrier-worker, is visible.
+
+![Healthy tasks per service after the deploy](https://github.com/quantum-acumen/pluginhive-shiphub-shamil/blob/day-42/evidence/day-42/dashboard-healthy-tasks-widget.png?raw=true)
+
+After the negative test (`dashboard-healthy-tasks-dip.png`): carrier-worker
+dips to 0 and *tasks missing* rises to 1 for one data point, then both return.
+
+![Healthy tasks per service with the stopped carrier-worker task](https://github.com/quantum-acumen/pluginhive-shiphub-shamil/blob/day-42/evidence/day-42/dashboard-healthy-tasks-dip-widget.png?raw=true)
+
+The rest of the dashboard at the same time, all alarms OK:
+`review-fix/dashboard-business-queues.png` and
+`review-fix/dashboard-alarms-errors.png`.
+
 ## The three breaks and their failure messages
 
 Run one at a time; each was followed by its fix and a green `verify.sh all`.
@@ -264,7 +302,7 @@ All of them are in the runbook, with the evidence kept (`first-run/`,
 | Honesty runs | `honesty-logs/`, `honesty-traces/`, `honesty-metrics/` |
 | X-Ray trace | `xray-trace.png`, `xray-trace-tracking-query.png` |
 | Dashboard | `dashboard-1`…`dashboard-6` (before the review fix) |
-| Healthy-task count per service (review fix) | `infra/shiphub.yml` (`HealthyTasks*`, dashboard), `deploy/cloudwatch-metrics.md` |
+| Healthy-task count per service (review fix) | `infra/shiphub.yml` (`HealthyTasks*`, dashboard), `deploy/cloudwatch-metrics.md`, `dashboard-healthy-tasks*.png`, `review-fix/` |
 | Alarms | `alarms.png`, `dashboard-6-break3-alarm.png` |
 | Breaks: output, fix, timing | `break-1/`, `break-2/`, `break-3/` |
 | Same-day teardown | `13-teardown.txt`, `timings.log`, `stack-deleted-same-day.png` (created 14:34:56, deleted 18:12:28 IST; drift `IN_SYNC`) |

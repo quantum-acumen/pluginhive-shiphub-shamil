@@ -32,6 +32,9 @@ What Day 42 adds to Day 41:
     shows all six, plus *tasks missing*. carrier-worker gained the container
     health check it lacked, without which ECS reports `UNKNOWN`
     (`deploy/cloudwatch-metrics.md`, "Healthy tasks per service").
+    Checked in AWS on 2026-12-24: all six at `1/1`; with the carrier-worker
+    task stopped, `0/1` for one minute, then `1/1` again
+    (`review-fix/healthy-tasks-*.txt`, `dashboard-healthy-tasks*.png`).
 - **`verify.sh all`** checks levels 1–4 (`deploy/verification-levels.md`). It
   prints the first failure and exits 1.
 - **`break.sh`** runs the three deliberate failures and their fixes

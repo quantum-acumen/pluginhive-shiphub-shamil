@@ -1,0 +1,8 @@
+commit 978c11fcd602
+SERVICE          TASK-DEFINITION            IMAGE         DESIRED RUNNING  ROLLOUT
+api              shiphub-api:7              978c11fcd602       1       1  COMPLETED
+api-worker       shiphub-api-worker:7       978c11fcd602       1       1  COMPLETED
+tracking-api     shiphub-tracking-api:6     978c11fcd602       1       1  COMPLETED
+tracking-worker  shiphub-tracking-worker:6  978c11fcd602       1       1  COMPLETED
+carrier          shiphub-carrier:6          978c11fcd602       1       1  COMPLETED
+carrier-worker   shiphub-carrier-worker:6   978c11fcd602       1       1  COMPLETED
