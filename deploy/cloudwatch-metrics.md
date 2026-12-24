@@ -60,9 +60,12 @@ passes its health check, and publishes that with the service's desired
 count. A missing service publishes 0 healthy, so it shows as down, not as a
 gap. Every service, workers included, has a container health check: without
 one ECS reports `UNKNOWN` and the task would never count (`deploy:check`
-refuses a worker without one). The dashboard widget shows the six healthy
-counts and one red line, tasks missing = desired − healthy over all services,
-which is 0 when everything is healthy.
+refuses a worker without one). The dashboard widget stacks the six healthy
+counts, so each service is its own band and the top is 6 when every service
+is healthy. A black band, tasks missing = desired − healthy over all
+services, takes the place of a service that drops out, and is 0 otherwise.
+(Day 43: on Day 42 the six lines lay on top of each other at 1 and the
+missing line shared tracking-worker's colour.)
 
 The carrier status counter has 12 statuses in the code. The collector keeps
 only three of them (a `label_matchers` regex in the ADOT config). All 12 would

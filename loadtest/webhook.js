@@ -1,0 +1,136 @@
+// Carrier webhook: Mock Express tracking scans for real shipments, signed the
+// way shiphub-carrier signs them (HMAC-SHA256 of "<timestamp>.<raw body>"
+// with the carrier's webhook secret). Only ShipHub's own mock carrier is
+// impersonated; never a real carrier.
+//
+//   API_URL=... SELLER_PASSWORD=... MOCK_EXPRESS_WEBHOOK_SECRET=... PROFILE=smoke k6 run webhook.js
+import http from 'k6/http';
+import { check } from 'k6';
+import k6crypto from 'k6/crypto';
+import exec from 'k6/execution';
+import { Rate } from 'k6/metrics';
+import { API, PROFILE, SELLER_EMAILS, required } from './lib/config.js';
+import { Session, fetchPublicKey, gql, gqlErrors } from './lib/session.js';
+import { scenarioFor, stressStep, thresholdsFor } from './lib/profiles.js';
+import { summaryFor, TREND_STATS } from './lib/summary.js';
+
+// Busiest expected traffic and targets: see loadtest/targets.md.
+export const TARGET_RPS = Number(__ENV.TARGET_RPS || 3);
+const TARGETS = { p95: 300, p99: 800, errorRate: 0.005 };
+const MIN_SHIPMENTS = Number(__ENV.MIN_SHIPMENTS || 20);
+const RUN_ID = __ENV.RUN_ID || `${Date.now()}`;
+const CARRIER = 'MOCK_EXPRESS';
+
+const webhookFailed = new Rate('webhook_failed');
+
+export const options = {
+    scenarios: { webhook: { ...scenarioFor(TARGET_RPS), exec: 'webhook' } },
+    thresholds: thresholdsFor('webhook', TARGETS),
+    summaryTrendStats: TREND_STATS,
+    setupTimeout: '3m',
+};
+
+const SHIPPED = `query($f: SellerItemFilter, $limit: Int) {
+  sellerItems(filters: $f, limit: $limit) {
+    data { item_id shipment { shipmentReference carrier trackingNumber status } } } }`;
+const GET_RATES = `mutation($input: ShippingRateInput!) {
+  getShippingRates(input: $input) { results { carrier status rates { quoteId } } } }`;
+const BUY = `mutation($input: PurchaseShippingLabelInput!) {
+  purchaseShippingLabel(input: $input) { shipmentId trackingNumber status } }`;
+
+function must(res, what) {
+    const error = gqlErrors(res);
+    if (error) throw new Error(`${what}: ${error}`);
+    return res.json('data');
+}
+
+// Real Mock Express shipments of the seeded sellers. When there are fewer than
+// MIN_SHIPMENTS, labels are bought for pending items (from ShipHub's own mock
+// carrier) until there are enough, so every event names a real shipment.
+export async function setup() {
+    required('MOCK_EXPRESS_WEBHOOK_SECRET'); // fail early, never print it
+    const publicKey = fetchPublicKey();
+    const tags = { tags: { name: 'setup' } };
+    const shipments = [];
+    const sessions = [];
+    for (const email of SELLER_EMAILS) {
+        const session = new Session(email, publicKey);
+        await session.login();
+        sessions.push(session);
+        const data = must(gql(session.token, SHIPPED, { f: { carrier: CARRIER }, limit: 50 }, tags), `shipments of ${email}`);
+        for (const item of data.sellerItems.data) {
+            const s = item.shipment;
+            if (s && s.carrier === CARRIER && s.shipmentReference) {
+                shipments.push({ reference: s.shipmentReference, trackingNumber: s.trackingNumber });
+            }
+        }
+    }
+    let bought = 0;
+    for (let round = 0; shipments.length < MIN_SHIPMENTS && round < 5; round++) {
+        for (const session of sessions) {
+            if (shipments.length >= MIN_SHIPMENTS) break;
+            const pending = must(gql(session.token, SHIPPED, { f: { status: 'PENDING' }, limit: 5 }, tags),
+                'pending items').sellerItems.data;
+            const item = pending[round % Math.max(1, pending.length)];
+            if (!item) continue;
+            const rates = must(gql(session.token, GET_RATES, { input: { itemId: item.item_id } }, tags), 'rates');
+            const quote = (rates.getShippingRates.results.find((r) => r.carrier === CARRIER) || {}).rates;
+            if (!quote || !quote.length) continue;
+            const label = must(gql(session.token, BUY,
+                { input: { quoteId: quote[0].quoteId, idempotencyKey: `k6-${RUN_ID}-${item.item_id}` } }, tags),
+            'label').purchaseShippingLabel;
+            shipments.push({ reference: label.shipmentId, trackingNumber: label.trackingNumber });
+            bought++;
+        }
+    }
+    if (!shipments.length) throw new Error(`no ${CARRIER} shipments and none could be bought: seed the database first`);
+    console.log(`webhook ${PROFILE}: ${shipments.length} ${CARRIER} shipments (${bought} bought in setup), run ${RUN_ID}`);
+    return { shipments };
+}
+
+// Mid-journey scans: carriers send many of these per shipment, between hubs.
+const SCANS = [
+    ['AT_TRANSIT_HUB', 'IN_TRANSIT', 'Shipment is in transit'],
+    ['IN_TRANSIT', 'AT_TRANSIT_HUB', 'Shipment arrived at transit hub'],
+];
+
+export function webhook(data) {
+    const i = exec.scenario.iterationInTest;
+    const shipment = data.shipments[i % data.shipments.length];
+    const [previous, current, description] = SCANS[Math.floor(i / data.shipments.length) % SCANS.length];
+    const step = stressStep();
+    const eventId = crypto.randomUUID();
+
+    const body = JSON.stringify({
+        event_id: eventId,
+        event_type: 'shipment.status_changed',
+        carrier: CARRIER,
+        occurred_at: new Date().toISOString(),
+        data: {
+            tracking_number: shipment.trackingNumber,
+            reference: shipment.reference,
+            previous_status: previous,
+            current_status: current,
+            description,
+        },
+    });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = k6crypto.hmac('sha256', __ENV.MOCK_EXPRESS_WEBHOOK_SECRET, `${timestamp}.${body}`, 'hex');
+
+    const res = http.post(`${API}/webhooks/carriers`, body, {
+        tags: { name: 'webhook', step },
+        responseCallback: http.expectedStatuses(202),
+        headers: {
+            'content-type': 'application/json',
+            'x-carrier-event-id': eventId,
+            'x-carrier-timestamp': timestamp,
+            'x-carrier-signature': `sha256=${signature}`,
+            'x-correlation-id': `k6-webhook-${RUN_ID}-${i}`,
+        },
+    });
+    const ok = check(res, { 'webhook: accepted (202)': (r) => r.status === 202 });
+    if (!ok && res.status !== 429) console.warn(`webhook ${shipment.reference}: HTTP ${res.status}`);
+    webhookFailed.add(!ok, { step });
+}
+
+export const handleSummary = summaryFor('webhook');

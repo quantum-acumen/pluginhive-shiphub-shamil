@@ -1,0 +1,5 @@
+*.md
+results/
+task-definition.json
+Dockerfile
+.dockerignore
