@@ -1,0 +1,7 @@
+task 9a80196c2aa942fe89370cb1a09814de, exit code 0 (99 = a threshold failed)
+time="2026-12-24T04:37:46Z" level=info msg="rates smoke: 4 VUs x 1 sellers logged in before the test, 1 shippable pending items (pickup pincodes no carrier serves, left out: none), run rates-smoke-baseline-043730-1" source=console
+k6 rates / smoke against http://shiphub-979413024.ap-southeast-2.elb.amazonaws.com from Fargate in ap-southeast-2, runner 1 of 1, 32 s
+  rates: 31 requests, 0.98/s, p50 171 ms, p95 204 ms, p99 242 ms, max 258 ms, failed 0.00%
+  dropped iterations (the runner could not start them on time): 0
+  RESULT: PASS (every threshold held)
+K6_SUMMARY {"test":"rates","profile":"smoke","runner":"Fargate in ap-southeast-2, runner 1 of 1","seconds":31.658511084,"main":{"requests":31,"rps":0.9791995560924276,"p50":171.406856,"p95":203.6486605,"p99":242.24708619999998,"max":258.176458,"failed":0,"verdicts":"p(95)<800 ok, p(99)<1500 ok, rate<0.01 ok"},"dropped":0,"pass":true,"failedThresholds":[]}

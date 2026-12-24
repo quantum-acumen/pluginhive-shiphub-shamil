@@ -1,0 +1,54 @@
+{
+  "family": "shiphub-loadtest",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "networkMode": "awsvpc",
+  "runtimePlatform": {
+    "operatingSystemFamily": "LINUX",
+    "cpuArchitecture": "X86_64"
+  },
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/shiphub-ecs-execution",
+  "containerDefinitions": [
+    {
+      "name": "k6",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/shiphub-loadtest:${GIT_SHA}",
+      "essential": true,
+      "environment": [
+        {
+          "name": "API_URL",
+          "value": "${API_URL}"
+        },
+        {
+          "name": "RUNNER",
+          "value": "Fargate in ${AWS_REGION}"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SELLER_PASSWORD",
+          "valueFrom": "arn:aws:ssm:${AWS_REGION}:${AWS_ACCOUNT_ID}:parameter/shiphub/prod/demo/seller-password"
+        },
+        {
+          "name": "MOCK_EXPRESS_WEBHOOK_SECRET",
+          "valueFrom": "arn:aws:ssm:${AWS_REGION}:${AWS_ACCOUNT_ID}:parameter/shiphub/prod/carrier/mock-express-webhook-secret"
+        },
+        {
+          "name": "ADMIN_PASSWORD",
+          "valueFrom": "arn:aws:ssm:${AWS_REGION}:${AWS_ACCOUNT_ID}:parameter/shiphub/prod/demo/admin-password"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/shiphub/loadtest",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "k6"
+        }
+      },
+      "readonlyRootFilesystem": true
+    }
+  ]
+}

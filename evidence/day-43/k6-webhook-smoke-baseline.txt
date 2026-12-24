@@ -1,0 +1,7 @@
+task 0f57089fd5f34a9884acf0774018dc42, exit code 0 (99 = a threshold failed)
+time="2026-12-24T04:54:45Z" level=info msg="webhook smoke: 3 MOCK_EXPRESS shipments (0 bought in setup), run webhook-smoke-baseline-045424-1" source=console
+k6 webhook / smoke against http://shiphub-979413024.ap-southeast-2.elb.amazonaws.com from Fargate in ap-southeast-2, runner 1 of 1, 37 s
+  webhook: 45 requests, 1.20/s, p50 17 ms, p95 59 ms, p99 86 ms, max 104 ms, failed 0.00%
+  dropped iterations (the runner could not start them on time): 0
+  RESULT: PASS (every threshold held)
+K6_SUMMARY {"test":"webhook","profile":"smoke","runner":"Fargate in ap-southeast-2, runner 1 of 1","seconds":37.442786061999996,"main":{"requests":45,"rps":1.2018336436152566,"p50":16.993174,"p95":58.90857799999997,"p99":85.9861864400001,"max":103.639063,"failed":0,"verdicts":"p(95)<300 ok, p(99)<800 ok, rate<0.005 ok"},"dropped":0,"pass":true,"failedThresholds":[]}

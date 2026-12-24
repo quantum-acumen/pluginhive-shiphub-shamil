@@ -1,0 +1,5 @@
+time="2026-12-24T07:18:04Z" level=info msg="rates smoke: 60 orders created for 4 sellers, 4 VUs x 4 sellers logged in before the test, 40/36/37/40 shippable pending items (pickup pincodes no carrier serves, left out: 600017, 673525), run 1798096671283" source=console
+k6 rates / smoke against http://localhost:3000 from laptop, 133 s
+  rates: 120 requests, 0.90/s, p50 37 ms, p95 59 ms, p99 75 ms, max 84 ms, failed 0.00%
+  dropped iterations (the runner could not start them on time): 0
+  RESULT: PASS (every threshold held)

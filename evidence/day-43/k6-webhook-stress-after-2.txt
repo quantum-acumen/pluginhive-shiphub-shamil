@@ -1,0 +1,14 @@
+task 9a18a3ada0be4c209449f5dff370e78b, exit code 99 (99 = a threshold failed)
+time="2026-12-24T06:09:28Z" level=info msg="webhook stress: 21 MOCK_EXPRESS shipments (0 bought in setup), run webhook-stress-after-060909-2" source=console
+k6 webhook / stress against http://shiphub-979413024.ap-southeast-2.elb.amazonaws.com from Fargate in ap-southeast-2, runner 2 of 2, 741 s
+  webhook: 4333 requests, 5.84/s, p50 17 ms, p95 72 ms, p99 178 ms, max 1586 ms, failed 31.85%
+  dropped iterations (the runner could not start them on time): 2
+  step 1x: 179 requests, p50 20 ms, p95 74 ms, p99 149 ms, failed 0.00%
+  step 2x: 345 requests, p50 19 ms, p95 51 ms, p99 104 ms, failed 0.00%
+  step 3x: 525 requests, p50 20 ms, p95 85 ms, p99 136 ms, failed 0.00%
+  step 4x: 705 requests, p50 18 ms, p95 72 ms, p99 142 ms, failed 13.62%
+  step 6x: 1050 requests, p50 15 ms, p95 67 ms, p99 132 ms, failed 42.86%
+  step 8x: 1529 requests, p50 4 ms, p95 79 ms, p99 437 ms, failed 54.55%
+  RESULT: FAIL (webhook_failed{step:6x} rate<0.005; http_req_failed{name:webhook} rate<0.005; webhook_failed rate<0.005; webhook_failed{step:4x} rate<0.005; webhook_failed{step:8x} rate<0.005)
+K6_SUMMARY {"test":"webhook","profile":"stress","runner":"Fargate in ap-southeast-2, runner 2 of 2","seconds":741.485184522,"main":{"requests":4333,"rps":5.843677109736558,"p50":16.557416,"p95":72.22937979999998,"p99":178.43028220000014,"max":1585.917644,"failed":0.31848603738749137,"verdicts":"p(95)<300 ok, p(99)<800 ok, rate<0.005 FAILED"},"dropped":2,"pass":false,"failedThresholds":["webhook_failed{step:6x} rate<0.005","http_req_failed{name:webhook} rate<0.005","webhook_failed rate<0.005","webhook_failed{step:4x} rate<0.005","webhook_failed{step:8x} rate<0.005"]}
+time="2026-12-24T06:21:49Z" level=error msg="thresholds on metrics 'http_req_failed{name:webhook}, webhook_failed, webhook_failed{step:4x}, webhook_failed{step:6x}, webhook_failed{step:8x}' have been crossed"
